@@ -174,7 +174,6 @@ namespace HandheldCompanion.Managers
         {
             controllerState.AxisState[AxisFlags.GyroX] = 0;
             controllerState.AxisState[AxisFlags.GyroY] = 0;
-            controllerState.GyroState.MappedOutput = Vector2.Zero;
 
             // TODO: handle this race condition gracefully. LayoutManager might be updating currentlayout as we land here
             Layout? currentLayout = ManagerFactory.layoutManager.GetCurrent();
@@ -290,15 +289,9 @@ namespace HandheldCompanion.Managers
                 output.Y *= sensitivityY;
             }
 
-            controllerState.GyroState.MappedOutput = output;
-
-            // Clamp to output range
-            short outputX = (short)Math.Clamp(output.X, short.MinValue, short.MaxValue);
-            short outputY = (short)Math.Clamp(output.Y, short.MinValue, short.MaxValue);
-
             // fill the final calculated state for further use in the remapper
-            controllerState.AxisState[AxisFlags.GyroX] = outputX;
-            controllerState.AxisState[AxisFlags.GyroY] = outputY;
+            controllerState.AxisState.SetValue(AxisFlags.GyroX, output.X);
+            controllerState.AxisState.SetValue(AxisFlags.GyroY, output.Y);
         }
     }
 }

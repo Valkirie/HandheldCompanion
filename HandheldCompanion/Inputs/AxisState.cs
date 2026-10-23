@@ -28,7 +28,7 @@ public partial class AxisState : ICloneable, IDisposable
 
     // Runtime storage (no locks, no dictionaries)
     [JsonIgnore]
-    private short[] _values = new short[MaxValue];
+    private float[] _values = new float[MaxValue];
     private const int MaxValue = (int)AxisFlags.Max;
 
     // Kept only so existing JSON (de)serialization does not break.
@@ -38,7 +38,7 @@ public partial class AxisState : ICloneable, IDisposable
 
     public AxisState(Dictionary<AxisFlags, short> state)
     {
-        _values = new short[MaxValue];
+        _values = new float[MaxValue];
         if (state != null)
         {
             for (int i = 0; i < MaxValue; i++)
@@ -48,7 +48,7 @@ public partial class AxisState : ICloneable, IDisposable
 
     public AxisState()
     {
-        _values = new short[MaxValue];
+        _values = new float[MaxValue];
     }
 
     ~AxisState() => Dispose(false);
@@ -59,18 +59,25 @@ public partial class AxisState : ICloneable, IDisposable
     public short this[AxisFlags axis]
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get
-        {
-            int idx = (int)axis;
-            return (idx < _values.Length && idx >= 0) ? _values[idx] : (short)0;
-        }
+        get => (short)Math.Clamp(GetValue(axis), short.MinValue, short.MaxValue);
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set
-        {
-            int idx = (int)axis;
-            if (idx < _values.Length && idx >= 0)
-                _values[idx] = value;
-        }
+        set => SetValue(axis, value);
+    }
+
+    // Layout processing retains full precision; short access is the bounded controller view.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal float GetValue(AxisFlags axis)
+    {
+        int idx = (int)axis;
+        return (idx < _values.Length && idx >= 0) ? _values[idx] : 0f;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void SetValue(AxisFlags axis, float value)
+    {
+        int idx = (int)axis;
+        if (idx < _values.Length && idx >= 0)
+            _values[idx] = float.IsFinite(value) ? value : 0f;
     }
 
     [JsonIgnore]
@@ -154,7 +161,7 @@ public partial class AxisState : ICloneable, IDisposable
     {
         int h = 17;
         for (int i = 0; i < _values.Length; i++)
-            if (_values[i] != 0) h = (h * 31) ^ (_values[i] + i + 1);
+            if (_values[i] != 0) h = (h * 31) ^ (_values[i].GetHashCode() + i + 1);
         return h;
     }
 
@@ -197,7 +204,7 @@ public partial class AxisState : ICloneable, IDisposable
         if (disposing)
         {
             Array.Clear(_values, 0, _values.Length);
-            _values = Array.Empty<short>();
+            _values = Array.Empty<float>();
             State?.Clear(); // kept for JSON compatibility only
         }
         _disposed = true;
@@ -210,14 +217,14 @@ public partial class AxisState : ICloneable, IDisposable
     {
         State = new Dictionary<AxisFlags, short>(MaxValue);
         for (int i = 0; i < MaxValue; i++)
-            State[(AxisFlags)i] = _values[i];
+            State[(AxisFlags)i] = this[(AxisFlags)i];
     }
 
     [OnDeserialized]
     private void OnDeserialized(StreamingContext _)
     {
         if (_values == null || _values.Length != MaxValue)
-            _values = new short[MaxValue];
+            _values = new float[MaxValue];
 
         if (State == null || State.Count == 0)
         {

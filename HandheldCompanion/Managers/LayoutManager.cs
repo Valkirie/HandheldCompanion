@@ -615,8 +615,8 @@ public class LayoutManager : IManager
             var xyIn = _axisXY[flag];
             var layout = AxisLayout.Layouts[flag];
 
-            layout.vector.X = state.AxisState[xyIn.X];
-            layout.vector.Y = state.AxisState[xyIn.Y];
+            layout.vector.X = state.AxisState.GetValue(xyIn.X);
+            layout.vector.Y = state.AxisState.GetValue(xyIn.Y);
 
             foreach (var action in actions)
             {
@@ -777,8 +777,8 @@ public class LayoutManager : IManager
 
             var xyIn = _axisXY[flag];
             var layout = AxisLayout.Layouts[flag];
-            layout.vector.X = state.AxisState[xyIn.X];
-            layout.vector.Y = state.AxisState[xyIn.Y];
+            layout.vector.X = state.AxisState.GetValue(xyIn.X);
+            layout.vector.Y = state.AxisState.GetValue(xyIn.Y);
 
             switch (action.actionType)
             {
@@ -803,9 +803,6 @@ public class LayoutManager : IManager
                 case ActionType.Mouse:
                     if (action is MouseActions mA)
                     {
-                        if (mA.UsesGyroVelocity)
-                            layout.vector = state.GyroState.MappedOutput;
-
                         bool touched = false;
                         if (ControllerState.AxisTouchButtons.TryGetValue(layout.flags, out var touchButton))
                             touched = state.ButtonState[touchButton];

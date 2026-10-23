@@ -181,7 +181,7 @@ namespace HandheldCompanion.Actions
         {
             if (TargetType == TouchpadTargetType.Axis)
             {
-                outVector = layout.vector;
+                outVector = Vector2.Clamp(layout.vector, new Vector2(short.MinValue), new Vector2(short.MaxValue));
                 base.Execute(layout, shiftSlot, delta);
                 ApplyAxisDeadzones();
                 ApplyResponseCurve();
@@ -193,7 +193,7 @@ namespace HandheldCompanion.Actions
                 return;
             }
 
-            outVector = layout.vector;
+            outVector = Vector2.Clamp(layout.vector, new Vector2(short.MinValue), new Vector2(short.MaxValue));
             base.Execute(layout, shiftSlot, delta);
             ApplyResponseCurve();
 

@@ -65,7 +65,7 @@ namespace HandheldCompanion.Actions
 
         public void Execute(AxisLayout layout, bool touched, ShiftSlot shiftSlot, float delta)
         {
-            outVector = layout.vector;
+            outVector = Vector2.Clamp(layout.vector, new Vector2(short.MinValue), new Vector2(short.MaxValue));
             base.Execute(layout, shiftSlot, delta);
 
             ApplyAxisModifiers();
