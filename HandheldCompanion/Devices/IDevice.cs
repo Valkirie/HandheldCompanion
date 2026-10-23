@@ -1541,12 +1541,13 @@ public abstract class IDevice
     public GlyphIconInfo GetGlyphIconInfo(ButtonFlags button, int fontIconSize = 14)
     {
         string? glyph = GetGlyph(button);
+        string fontFamily = GetFontFamily(button);
         return new GlyphIconInfo
         {
             Name = GetButtonName(button),
             Glyph = glyph is not null ? glyph : defaultGlyph,
             FontSize = fontIconSize,
-            FontFamily = GlyphFontFamily,
+            FontFamily = fontFamily == "PromptFont" ? GlyphFontFamily : new FontFamily(fontFamily),
             Color = Colors.White
         };
     }

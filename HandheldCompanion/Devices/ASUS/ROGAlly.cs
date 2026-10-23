@@ -24,6 +24,8 @@ public class ROGAlly : AsusDevice
         { 166, ButtonFlags.OEM1 },
         { 147, ButtonFlags.OEM5 }, // XBOX Rog Ally
         { 56, ButtonFlags.OEM2 },
+        { 0xA0, ButtonFlags.OEM2 }, // X20 screenshot: Click
+        { 0xA4, ButtonFlags.OEM2 }, // X20 screenshot: Hold
         { 165, ButtonFlags.OEM3 },
         { 167, ButtonFlags.OEM4 },
         { 168, ButtonFlags.OEM4 },
@@ -432,6 +434,8 @@ public class ROGAlly : AsusDevice
             case 56:    // Armory crate: Click
             case 166:   // Command center: Click
             case 147:   // Library: Click
+            case 0xA0:  // X20 screenshot: Click
+            case 0xA4:  // X20 screenshot: Hold notification, not a key-down/up pair
                 KeyPressAndRelease(button, KeyPressDelay);
                 break;
         }
@@ -564,8 +568,9 @@ public class ROGAlly : AsusDevice
             case ButtonFlags.OEM1:
                 return "\uE006";
             case ButtonFlags.OEM2:
-            case ButtonFlags.OEM5:
                 return "\uE005";
+            case ButtonFlags.OEM5:
+                return "\uE8F1";
             case ButtonFlags.OEM3:
                 return "\u2212";
             case ButtonFlags.OEM4:

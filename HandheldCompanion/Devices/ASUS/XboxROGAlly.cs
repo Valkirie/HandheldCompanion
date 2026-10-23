@@ -1,4 +1,5 @@
-﻿using HandheldCompanion.Misc;
+﻿using HandheldCompanion.Inputs;
+using HandheldCompanion.Misc;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -33,5 +34,26 @@ public class XboxROGAlly : ROGAlly
             PowerProfile? profile = DevicePowerProfiles.FirstOrDefault(p => p.Guid == kvp.Key);
             profile?.TDPOverrideValues = kvp.Value;
         }
+    }
+
+    public override string GetGlyph(ButtonFlags button)
+    {
+        switch (button)
+        {
+            case ButtonFlags.OEM1:
+                return "\uE005";
+            case ButtonFlags.OEM2:
+                return "\uE738";
+        }
+
+        return base.GetGlyph(button);
+    }
+
+    public override string GetFontFamily(ButtonFlags button)
+    {
+        if (button == ButtonFlags.OEM2)
+            return "Segoe Fluent Icons";
+
+        return base.GetFontFamily(button);
     }
 }
