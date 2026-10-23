@@ -16,11 +16,7 @@ namespace HandheldCompanion.Actions
 
         public float gyroWeight = DefaultGyroWeight;
 
-        // Gyro velocity scaling mode
-        public GyroVelocityMode VelocityMode = GyroVelocityMode.Default;
-
-        // Velocity scaling factor (only used when VelocityMode is enabled)
-        // Higher values = faster movements produce more displacement
+        // Linear angular-rate multiplier; ignored for joystick steering.
         public float VelocityScale = DefaultVelocityScale;
 
         // Defaults shared with derived classes
@@ -36,9 +32,4 @@ namespace HandheldCompanion.Actions
 
     }
 
-    public enum GyroVelocityMode
-    {
-        Default = 0,      // Legacy behavior (no delta scaling)
-        Velocity = 1      // Scale by delta time (velocity-based)
-    }
 }

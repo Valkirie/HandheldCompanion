@@ -1348,22 +1348,11 @@
                 </ComboBox>
             </ui:SettingsCard>
 
-            <!--  Velocity Mode  -->
+            <!--  Velocity Scale  -->
             <ui:SettingsCard
-                Description="Enable velocity-based scaling: faster gyro movements produce more cursor/stick displacement"
-                Header="Velocity mode"
-                IsEnabled="{Binding HasTarget, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                <ComboBox SelectedIndex="{Binding VelocityModeIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                    <ComboBoxItem Content="Default (Legacy)" />
-                    <ComboBoxItem Content="Velocity-based" />
-                </ComboBox>
-            </ui:SettingsCard>
-
-            <!--  Velocity Scale (only visible when Velocity Mode is enabled)  -->
-            <ui:SettingsCard
-                Description="Adjust how much faster gyro movements are amplified (1.0 = balanced, higher = more sensitive)"
+                Description="Multiply gyro angular velocity (1.0 = unchanged, higher = more sensitive). Does not affect joystick steering."
                 Header="Velocity scale"
-                Visibility="{Binding IsVelocityModeEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
+                IsEnabled="{Binding HasTarget, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
                 <DockPanel>
                     <TextBox Text="{Binding VelocityScale, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, StringFormat=N1}" TextAlignment="Center" />
                     <Slider

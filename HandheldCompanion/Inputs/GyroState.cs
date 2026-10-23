@@ -19,6 +19,9 @@ namespace HandheldCompanion.Inputs
         private readonly Vector3[] _accelerometer = new Vector3[SensorStates.Length];
         private readonly Vector3[] _gyroscope = new Vector3[SensorStates.Length];
 
+        // Mouse movement must retain rates beyond the virtual stick range.
+        internal Vector2 MappedOutput;
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int Idx(SensorState s) => (int)s;
 
@@ -59,12 +62,14 @@ namespace HandheldCompanion.Inputs
         {
             Array.Clear(_accelerometer, 0, _accelerometer.Length);
             Array.Clear(_gyroscope, 0, _gyroscope.Length);
+            MappedOutput = Vector2.Zero;
         }
 
         public void CopyFrom(GyroState src)
         {
             Array.Copy(src._accelerometer, _accelerometer, _accelerometer.Length);
             Array.Copy(src._gyroscope, _gyroscope, _gyroscope.Length);
+            MappedOutput = src.MappedOutput;
         }
 
         public object Clone()

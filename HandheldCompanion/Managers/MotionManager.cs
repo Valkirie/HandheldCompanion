@@ -14,11 +14,7 @@ namespace HandheldCompanion.Managers
 {
     public static class MotionManager
     {
-        private static GyroActions gyroAction = new();
         private static Inclination inclination = new();
-        // Accumulates displacement across frames for velocity mode
-        // Allows fast movements to spread across multiple frames without losing precision
-        private static Vector2 accumulatedDisplacement = Vector2.Zero;
 
         public static event SettingsMode0EventHandler? SettingsMode0Update;
         public delegate void SettingsMode0EventHandler(Vector3 gyrometer);
@@ -30,15 +26,6 @@ namespace HandheldCompanion.Managers
 
         public static event InitializedEventHandler? Initialized;
         public delegate void InitializedEventHandler();
-
-        static MotionManager()
-        {
-#if DEBUG
-            Vector2 testDisplacement = new(50000.0f, -50000.0f);
-            ConsumeVelocityOutput(ref testDisplacement, short.MaxValue, short.MinValue, 1.0f, 1.0f);
-            System.Diagnostics.Debug.Assert(testDisplacement == new Vector2(17233.0f, -17232.0f));
-#endif
-        }
 
         public static void Start()
         {
@@ -79,7 +66,7 @@ namespace HandheldCompanion.Managers
         public static void UpdateReport(ControllerState controllerState, GamepadMotion gamepadMotion, float delta = 0.016f)
         {
             SetupMotion(controllerState, gamepadMotion);
-            ProcessMotion(controllerState, gamepadMotion, delta);
+            ProcessMotion(controllerState, gamepadMotion);
         }
 
         // this function sets some basic motion settings, sensitivity and inverts
@@ -183,29 +170,30 @@ namespace HandheldCompanion.Managers
 
         // this function is used for advanced motion calculations used by
         // gyro to joy/mouse mappings and by UI that configures them
-        private static void ProcessMotion(ControllerState controllerState, GamepadMotion gamepadMotion, float delta)
+        private static void ProcessMotion(ControllerState controllerState, GamepadMotion gamepadMotion)
         {
+            controllerState.AxisState[AxisFlags.GyroX] = 0;
+            controllerState.AxisState[AxisFlags.GyroY] = 0;
+            controllerState.GyroState.MappedOutput = Vector2.Zero;
+
             // TODO: handle this race condition gracefully. LayoutManager might be updating currentlayout as we land here
             Layout? currentLayout = ManagerFactory.layoutManager.GetCurrent();
-            if (currentLayout is null)
-                return;
-
             Profile currentProfile = ManagerFactory.profileManager.GetCurrent();
 
             ButtonState buttonState = controllerState.ButtonState;
             GyroState gyroState = controllerState.GyroState;
             string currentPageName = MainWindow.CurrentPageName;
 
-            if (currentLayout.GyroLayout.TryGetValue(AxisLayoutFlags.Gyroscope, out IActions? action))
-                if (action is not null)
-                    gyroAction = (GyroActions)action;
+            IActions? action = null;
+            currentLayout?.GyroLayout.TryGetValue(AxisLayoutFlags.Gyroscope, out action);
+            GyroActions? gyroAction = action as GyroActions;
 
-            MotionMode motionMode = gyroAction.MotionMode;
-            MotionInput motionInput = gyroAction.MotionInput;
-            bool motionTriggerPressed = buttonState.ContainsTrue(gyroAction.MotionTrigger);
+            MotionMode motionMode = gyroAction?.MotionMode ?? MotionMode.Off;
+            MotionInput motionInput = gyroAction?.MotionInput ?? MotionInput.LocalSpace;
+            bool motionTriggerPressed = gyroAction is not null && buttonState.ContainsTrue(gyroAction.MotionTrigger);
 
             //toggle motion when trigger is pressed
-            if (motionMode == MotionMode.Toggle)
+            if (motionMode == MotionMode.Toggle && gyroAction is not null)
             {
                 if (gyroAction.MotionTogglePressed)
                 {
@@ -228,9 +216,9 @@ namespace HandheldCompanion.Managers
             bool MotionTriggered =
                 (motionMode == MotionMode.Off && motionTriggerPressed) ||
                 (motionMode == MotionMode.On && !motionTriggerPressed) ||
-                (motionMode == MotionMode.Toggle && gyroAction.MotionToggleStatus);
+                (motionMode == MotionMode.Toggle && gyroAction?.MotionToggleStatus == true);
 
-            bool MotionMapped = action?.actionType != ActionType.Disabled;
+            bool MotionMapped = gyroAction is not null && gyroAction.actionType != ActionType.Disabled;
             Vector3 defaultAccelerometer = gyroState.GetAccelerometer(SensorState.Default);
 
             // update inclination only when needed
@@ -248,16 +236,8 @@ namespace HandheldCompanion.Managers
             }
 
             // after this point the code only makes sense if we're actively using mapped gyro
-            // if we are not, nullify the last state to remove drift
-            if (!MotionTriggered || !MotionMapped)
-            {
-                controllerState.AxisState[AxisFlags.GyroX] = 0;
-                controllerState.AxisState[AxisFlags.GyroY] = 0;
-
-                // Reset accumulator when motion is disabled to prevent drift
-                accumulatedDisplacement = Vector2.Zero;
+            if (gyroAction is null || !MotionTriggered || !MotionMapped)
                 return;
-            }
 
             Vector2 output = Vector2.Zero;
             switch (motionInput)
@@ -297,25 +277,9 @@ namespace HandheldCompanion.Managers
             if (controllerState.ButtonState.Contains(currentProfile.AimingSightsTrigger))
                 output *= currentProfile.AimingSightsMultiplier;
 
-            // apply velocity-based scaling if enabled
-            bool velocityModeEnabled = gyroAction.VelocityMode == GyroVelocityMode.Velocity && motionInput != MotionInput.JoystickSteering;
-            if (velocityModeEnabled)
-            {
-                // Calculate intended displacement from angular velocity
-                // Normalize to 60 FPS baseline (delta * 60) so existing sensitivity values still work
-                Vector2 intendedDisplacement = output * delta * 60.0f * gyroAction.VelocityScale;
-
-                // Add to accumulator (preserves displacement that couldn't fit in previous frames)
-                accumulatedDisplacement += intendedDisplacement;
-
-                // Use accumulated displacement instead of raw output
-                output = accumulatedDisplacement;
-            }
-            else
-            {
-                // Default mode: reset accumulator to prevent interference
-                accumulatedDisplacement = Vector2.Zero;
-            }
+            // Keep angular rates here: mouse output integrates time, while stick/pad outputs are held values.
+            if (motionInput != MotionInput.JoystickSteering)
+                output *= gyroAction.VelocityScale;
 
             // apply sensivity
             float sensitivityX = currentProfile.GetSensitivityX();
@@ -326,23 +290,15 @@ namespace HandheldCompanion.Managers
                 output.Y *= sensitivityY;
             }
 
+            controllerState.GyroState.MappedOutput = output;
+
             // Clamp to output range
             short outputX = (short)Math.Clamp(output.X, short.MinValue, short.MaxValue);
             short outputY = (short)Math.Clamp(output.Y, short.MinValue, short.MaxValue);
 
-            // Consume what we successfully output from the accumulator (before sensitivity was applied)
-            if (velocityModeEnabled)
-                ConsumeVelocityOutput(ref accumulatedDisplacement, outputX, outputY, sensitivityX, sensitivityY);
-
             // fill the final calculated state for further use in the remapper
             controllerState.AxisState[AxisFlags.GyroX] = outputX;
             controllerState.AxisState[AxisFlags.GyroY] = outputY;
-        }
-
-        private static void ConsumeVelocityOutput(ref Vector2 displacement, short outputX, short outputY, float sensitivityX, float sensitivityY)
-        {
-            displacement.X = sensitivityX == 0.0f ? 0.0f : displacement.X - outputX / sensitivityX;
-            displacement.Y = sensitivityY == 0.0f ? 0.0f : displacement.Y - outputY / sensitivityY;
         }
     }
 }

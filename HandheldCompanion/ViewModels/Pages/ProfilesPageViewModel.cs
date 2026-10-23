@@ -595,15 +595,17 @@ namespace HandheldCompanion.ViewModels
 
                     SelectedProfile.Layout.GyroLayout.TryGetValue(AxisLayoutFlags.Gyroscope, out IActions? gyroActions);
 
-                    // Preserve existing MotionInput and MotionMode if switching between output types
+                    // Preserve shared gyro settings when switching between output types
                     MotionInput preservedMotionInput = MotionInput.LocalSpace;
                     MotionMode preservedMotionMode = Utils.MotionMode.Off;
                     float preservedGyroWeight = GyroActions.DefaultGyroWeight;
+                    float preservedVelocityScale = GyroActions.DefaultVelocityScale;
                     if (gyroActions is GyroActions existingGyroAction)
                     {
                         preservedMotionInput = existingGyroAction.MotionInput;
                         preservedMotionMode = existingGyroAction.MotionMode;
                         preservedGyroWeight = existingGyroAction.gyroWeight;
+                        preservedVelocityScale = existingGyroAction.VelocityScale;
                     }
 
                     MotionOutput motionOutput = (MotionOutput)value;
@@ -623,7 +625,8 @@ namespace HandheldCompanion.ViewModels
                                     MotionTrigger = (ButtonState)GyroHotkey.inputsChord.ButtonState.Clone(),
                                     MotionInput = preservedMotionInput,
                                     MotionMode = preservedMotionMode,
-                                    gyroWeight = preservedGyroWeight
+                                    gyroWeight = preservedGyroWeight,
+                                    VelocityScale = preservedVelocityScale
                                 };
                             }
                             else if (gyroActions is AxisActions aa)
@@ -641,7 +644,8 @@ namespace HandheldCompanion.ViewModels
                                     MotionTrigger = (ButtonState)GyroHotkey.inputsChord.ButtonState.Clone(),
                                     MotionInput = preservedMotionInput,
                                     MotionMode = preservedMotionMode,
-                                    gyroWeight = preservedGyroWeight
+                                    gyroWeight = preservedGyroWeight,
+                                    VelocityScale = preservedVelocityScale
                                 };
                             }
                             else if (gyroActions is AxisActions aa)
@@ -661,7 +665,8 @@ namespace HandheldCompanion.ViewModels
                                     MotionTrigger = (ButtonState)GyroHotkey.inputsChord.ButtonState.Clone(),
                                     MotionInput = preservedMotionInput,
                                     MotionMode = preservedMotionMode,
-                                    gyroWeight = preservedGyroWeight
+                                    gyroWeight = preservedGyroWeight,
+                                    VelocityScale = preservedVelocityScale
                                 };
                             }
                             break;
@@ -682,7 +687,8 @@ namespace HandheldCompanion.ViewModels
                                     MotionTrigger = (ButtonState)GyroHotkey.inputsChord.ButtonState.Clone(),
                                     MotionInput = preservedMotionInput,
                                     MotionMode = preservedMotionMode,
-                                    gyroWeight = preservedGyroWeight
+                                    gyroWeight = preservedGyroWeight,
+                                    VelocityScale = preservedVelocityScale
                                 };
                             }
                             break;

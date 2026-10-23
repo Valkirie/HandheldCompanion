@@ -48,6 +48,9 @@ namespace HandheldCompanion.Actions
         public bool Filtering = false;     // pad only
         public float FilterCutoff = 0.05f;    // pad only
 
+        internal bool UsesGyroVelocity => MotionInput != MotionInput.JoystickSteering &&
+            MouseType is MouseActionsType.Move or MouseActionsType.Scroll;
+
         // MoveTo settings
         public double MoveToX = 0;
         public double MoveToY = 0;
@@ -217,8 +220,18 @@ namespace HandheldCompanion.Actions
 
             Vector2 deltaVector;
             float sensitivityScale;
+            bool isGyroVelocity = layout.flags == AxisLayoutFlags.Gyroscope && UsesGyroVelocity;
 
-            switch (layout.flags)
+            if (isGyroVelocity)
+            {
+                if (!float.IsFinite(outVector.X) || !float.IsFinite(outVector.Y) || !float.IsFinite(delta) || delta <= 0f)
+                    return;
+
+                // Preserve angular rates: no stick deadzone, short clipping, or pad smoothing.
+                deltaVector = outVector / short.MaxValue;
+                sensitivityScale = MouseType == MouseActionsType.Move ? 0.3f : 0.1f;
+            }
+            else switch (layout.flags)
             {
                 default:
                 case AxisLayoutFlags.LeftStick:
@@ -238,14 +251,17 @@ namespace HandheldCompanion.Actions
                     break;
             }
 
-            if (Filtering)
+            if (Filtering && !isGyroVelocity)
             {
                 mouseFilter.SetFilterCutoff(FilterCutoff);
                 deltaVector.X = (float)mouseFilter.axis1Filter.Filter(deltaVector.X, 1);
                 deltaVector.Y = (float)mouseFilter.axis2Filter.Filter(deltaVector.Y, 1);
             }
 
-            deltaVector = ApplyAcceleration(deltaVector, delta);
+            deltaVector = ApplyAcceleration(deltaVector, delta, isGyroVelocity);
+            if (isGyroVelocity)
+                deltaVector *= delta / 1000f * ExpectedTicksPerSecond;
+
             deltaVector *= Sensivity * sensitivityScale;
 
             // Accumulate fractional pixels to maintain sub-pixel precision
@@ -281,20 +297,24 @@ namespace HandheldCompanion.Actions
             return x * x * (3f - 2f * x);
         }
 
-        private Vector2 ApplyAcceleration(Vector2 delta, float deltaMs)
+        private Vector2 ApplyAcceleration(Vector2 delta, float deltaMs, bool isGyroVelocity)
         {
             float s = MathF.Max(0f, Acceleration - 1f);
             if (s <= 0f) return delta;
 
-            // Half-life grows with s: ~24 ms at s→0, ~144 ms at s=1 (Acceleration=2)
-            float halfLifeMs = 24f + 120f * s;
-            float decay = (float)Math.Exp(-0.693147f * (deltaMs / halfLifeMs));
-
             float mag = delta.Length();
-            if (mag > accelMemory) accelMemory = mag;
-            else accelMemory *= decay;
+            if (!isGyroVelocity)
+            {
+                // Half-life grows with s: ~24 ms at s→0, ~144 ms at s=1 (Acceleration=2)
+                float halfLifeMs = 24f + 120f * s;
+                float decay = (float)Math.Exp(-0.693147f * (deltaMs / halfLifeMs));
 
-            float t = Smooth01(MathF.Min(1f, accelMemory));
+                if (mag > accelMemory) accelMemory = mag;
+                else accelMemory *= decay;
+                mag = accelMemory;
+            }
+
+            float t = Smooth01(MathF.Min(1f, mag));
             float gainMax = 1f + 2.6f * s;
             float gain = 1f + (gainMax - 1f) * t;
 

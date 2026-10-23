@@ -803,6 +803,9 @@ public class LayoutManager : IManager
                 case ActionType.Mouse:
                     if (action is MouseActions mA)
                     {
+                        if (mA.UsesGyroVelocity)
+                            layout.vector = state.GyroState.MappedOutput;
+
                         bool touched = false;
                         if (ControllerState.AxisTouchButtons.TryGetValue(layout.flags, out var touchButton))
                             touched = state.ButtonState[touchButton];
