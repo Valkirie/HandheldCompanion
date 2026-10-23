@@ -41,7 +41,7 @@ namespace HandheldCompanion.Commands.Functions.HC
                 case SettingsName:
                     Update();
 
-                    LayoutModes LayoutMode = ManagerFactory.layoutManager.GetCurrentMode();
+                    LayoutModes LayoutMode = (LayoutModes)Convert.ToInt32(value);
                     Dictionary<string, string> activationParameters = new()
                     {
                         { "layoutMode", ((int)LayoutMode).ToString() }
