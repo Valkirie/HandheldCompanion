@@ -28,6 +28,7 @@ namespace HandheldCompanion.Managers
 
         private static readonly SemaphoreSlim controllerLock = new SemaphoreSlim(1, 1);
         private static int controllerOperationCount;
+        public static bool IsBusy => Volatile.Read(ref controllerOperationCount) != 0;
 
         private static readonly Notification controllerStatusNotification = new(
             "Virtual controller warning",

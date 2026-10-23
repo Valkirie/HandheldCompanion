@@ -159,6 +159,9 @@ public sealed class ControllerSlotHelper
             return SlotProbeResult.Unavailable;
         try
         {
+            if (!VirtualManager.IsInitialized || VirtualManager.IsBusy)
+                return SlotProbeResult.Unavailable;
+
             Dictionary<byte, IController> owners = new();
             List<IController> invalid = new();
             Task[] tasks = GetSlotControllers().Where(c => !c.IsBusy).Select(controller => Task.Run(() =>
@@ -182,6 +185,9 @@ public sealed class ControllerSlotHelper
                 }
             })).ToArray();
             await Task.WhenAll(tasks).ConfigureAwait(false);
+            if (VirtualManager.IsBusy)
+                return SlotProbeResult.Unavailable;
+
             invalidAssignments.Clear();
             invalidAssignments.AddRange(invalid);
             bool ensureVirtual = VirtualManager.HIDmode == HIDmode.Xbox360Controller && VirtualManager.HIDstatus == HIDstatus.Connected && (HasSlotController(true) || HasSlotController(false));
@@ -206,7 +212,7 @@ public sealed class ControllerSlotHelper
                 updateStatus(ControllerManager.ControllerManagerStatus.Busy, attempt);
 
                 SlotProbeResult probe = await ProbeAsync().ConfigureAwait(false);
-                if (!probe.IsAvailable) { await Task.Delay(100).ConfigureAwait(false); continue; }
+                if (!probe.IsAvailable) { attempt--; await Task.Delay(100).ConfigureAwait(false); continue; }
                 if (!probe.NeedsFix) { MarkSuccess(); return; }
                 if (probe.HasInvalidControllers) await FixDuplicates(probe).ConfigureAwait(false);
                 if (probe.EnsureVirtualSlot1 && !probe.VirtualInSlot1 && !await FixVirtualSlot(attempt).ConfigureAwait(false)) break;
