@@ -246,7 +246,7 @@ namespace HandheldCompanion.ViewModels
         }
 
         public double HeroHeight => ManagerFactory.settingsManager.GetBoolean("LibraryBigArtMode")
-            ? Math.Max(250.0, ViewportHeight - 144.0)
+            ? Math.Max(250.0, ViewportHeight - 250)
             : 350.0;
 
         public bool IsLibraryConnected => ManagerFactory.libraryManager.IsConnected;
