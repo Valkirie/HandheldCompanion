@@ -84,8 +84,7 @@ namespace HandheldCompanion.Actions
             }
 
             if (!float.IsFinite(layout.vector.X) || !float.IsFinite(layout.vector.Y) ||
-                !float.IsFinite(GyroMaxTurnSpeed) || GyroMaxTurnSpeed <= 0f ||
-                !float.IsFinite(gyroWeight) || gyroWeight <= 0f)
+                !float.IsFinite(GyroMaxTurnSpeed) || GyroMaxTurnSpeed <= 0f)
                 return current;
 
             // MotionManager encodes sensitivity-adjusted degrees/second with a 1000x gain.
@@ -98,7 +97,7 @@ namespace HandheldCompanion.Actions
             int deadzone = Math.Clamp(AxisAntiDeadZone, 0, 100);
             Vector2 stickVelocity = InputUtils.ThumbScaledRadialInnerOuterDeadzone(current, deadzone, 0);
             // ponytail: assume linear game response outside its radial inner deadzone; nonlinear calibration needs a measured inverse curve.
-            Vector2 combined = InputUtils.ImproveCircularity(stickVelocity + outVector * gyroWeight);
+            Vector2 combined = InputUtils.ImproveCircularity(stickVelocity + outVector);
             // Do not amplify floating-point cancellation residue into the game's deadzone edge.
             if (stickVelocity != Vector2.Zero && combined.LengthSquared() < 0.25f)
                 return Vector2.Zero;
