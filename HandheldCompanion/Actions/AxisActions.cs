@@ -28,6 +28,8 @@ namespace HandheldCompanion.Actions
         public int AxisDeadZoneOuter = 0;
         public OutputShape OutputShape = OutputShape.Default;
 
+        public float GyroMaxTurnSpeed = 360.0f;
+
         public bool InvertHorizontal = false;
         public bool InvertVertical = false;
 
@@ -72,7 +74,38 @@ namespace HandheldCompanion.Actions
             UpdateMovementHaptics(layout.flags, touched && !axisSlotDisabled, outVector);
         }
 
-        private void ApplyAxisModifiers()
+        public Vector2 ExecuteGyro(AxisLayout layout, Vector2 current, ShiftSlot shiftSlot, float delta)
+        {
+            if (MotionInput == MotionInput.JoystickSteering)
+            {
+                Execute(layout, shiftSlot, delta);
+                float stickNorm = Math.Clamp(current.Length() / short.MaxValue, 0f, 1f);
+                return current + outVector * MathF.Max(0f, gyroWeight - stickNorm);
+            }
+
+            if (!float.IsFinite(layout.vector.X) || !float.IsFinite(layout.vector.Y) ||
+                !float.IsFinite(GyroMaxTurnSpeed) || GyroMaxTurnSpeed <= 0f ||
+                !float.IsFinite(gyroWeight) || gyroWeight <= 0f)
+                return current;
+
+            // MotionManager encodes sensitivity-adjusted degrees/second with a 1000x gain.
+            outVector = layout.vector / 1000f / GyroMaxTurnSpeed * short.MaxValue;
+            base.Execute(layout, shiftSlot, delta);
+            ApplyAxisModifiers(applyAntiDeadzone: false);
+            if (outVector == Vector2.Zero)
+                return current;
+
+            int deadzone = Math.Clamp(AxisAntiDeadZone, 0, 100);
+            Vector2 stickVelocity = InputUtils.ThumbScaledRadialInnerOuterDeadzone(current, deadzone, 0);
+            // ponytail: assume linear game response outside its radial inner deadzone; nonlinear calibration needs a measured inverse curve.
+            Vector2 combined = InputUtils.ImproveCircularity(stickVelocity + outVector * gyroWeight);
+            // Do not amplify floating-point cancellation residue into the game's deadzone edge.
+            if (stickVelocity != Vector2.Zero && combined.LengthSquared() < 0.25f)
+                return Vector2.Zero;
+            return InputUtils.ApplyAntiDeadzone(combined, deadzone);
+        }
+
+        private void ApplyAxisModifiers(bool applyAntiDeadzone = true)
         {
             if (outVector == Vector2.Zero) return;
 
@@ -80,7 +113,8 @@ namespace HandheldCompanion.Actions
             outVector = InputUtils.ThumbScaledRadialInnerOuterDeadzone(outVector, AxisDeadZoneInner, AxisDeadZoneOuter);
 
             // Apply anti-deadzone
-            outVector = InputUtils.ApplyAntiDeadzone(outVector, AxisAntiDeadZone);
+            if (applyAntiDeadzone)
+                outVector = InputUtils.ApplyAntiDeadzone(outVector, AxisAntiDeadZone);
 
             // Apply response curve
             ApplyResponseCurve();

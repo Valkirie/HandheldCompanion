@@ -7,8 +7,13 @@ namespace HandheldCompanion.Controllers.Steam
     {
         public SteamController2026(nint gamepad, uint deviceIndex, PnPDetails details) : base(gamepad, deviceIndex, details)
         {
-            // Misc5 = B9 = Pressure-sensitive button left
-            // Misc6 = B10 = Pressure-sensitive button right
+            // SDL 3.4.18 button mappings:
+            // Misc1 = B5 = Quick Access Menu button
+            // Misc2 = B6 = Right trackpad click
+            // Misc3 = B7 = Left thumbstick capacitive touch
+            // Misc4 = B8 = Right thumbstick capacitive touch
+            // Misc5 = B9 = Left grip capacitive touch
+            // Misc6 = B10 = Right grip capacitive touch
         }
 
         public override string ToString()
@@ -18,7 +23,7 @@ namespace HandheldCompanion.Controllers.Steam
 
         public override IEnumerable<ButtonFlags> GetMixedHotkeyExcludedButtons()
         {
-            return [ButtonFlags.B9, ButtonFlags.B10];
+            return [ButtonFlags.B7, ButtonFlags.B8, ButtonFlags.B9, ButtonFlags.B10];
         }
 
         public override string GetGlyph(ButtonFlags button)

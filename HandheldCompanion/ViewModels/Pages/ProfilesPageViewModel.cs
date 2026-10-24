@@ -697,6 +697,7 @@ namespace HandheldCompanion.ViewModels
                     if (gyroActions is not null)
                         SelectedProfile.Layout.UpdateLayout(AxisLayoutFlags.Gyroscope, gyroActions);
 
+                    OnPropertyChanged(nameof(GyroMaxTurnSpeed));
                     SubmitProfile();
                 }
             }
@@ -798,9 +799,27 @@ namespace HandheldCompanion.ViewModels
                     if (!SelectedProfile.Layout.GyroLayout.TryGetValue(AxisLayoutFlags.Gyroscope, out IActions? currentAction))
                         return;
 
-                    if (currentAction is AxisActions axisActions)
-                        axisActions.gyroWeight = (float)value;
+                    if (currentAction is GyroActions gyroActions)
+                        gyroActions.gyroWeight = (float)value;
 
+                    UpdateProfile();
+                }
+            }
+        }
+
+        public float GyroMaxTurnSpeed
+        {
+            get => SelectedProfile?.Layout.GyroLayout.TryGetValue(AxisLayoutFlags.Gyroscope, out IActions? action) == true && action is AxisActions axisAction
+                ? axisAction.GyroMaxTurnSpeed : 360f;
+            set
+            {
+                if (isLoadingProfile || SelectedProfile is null || !float.IsFinite(value) || value <= 0f || value == GyroMaxTurnSpeed)
+                    return;
+
+                if (SelectedProfile.Layout.GyroLayout.TryGetValue(AxisLayoutFlags.Gyroscope, out IActions? action) && action is AxisActions axisAction)
+                {
+                    axisAction.GyroMaxTurnSpeed = value;
+                    OnPropertyChanged(nameof(GyroMaxTurnSpeed));
                     UpdateProfile();
                 }
             }
@@ -3247,6 +3266,7 @@ namespace HandheldCompanion.ViewModels
 
                 SensitivityXValue = SelectedProfile.MotionSensivityX;
                 SensitivityYValue = SelectedProfile.MotionSensivityY;
+                OnPropertyChanged(nameof(GyroMaxTurnSpeed));
                 GyroMultiplier = SelectedProfile.GyrometerMultiplier;
                 AcceleroMultiplier = SelectedProfile.AccelerometerMultiplier;
 

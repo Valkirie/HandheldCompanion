@@ -3,169 +3,155 @@ using HandheldCompanion.Managers;
 using HandheldCompanion.Shared;
 using HandheldCompanion.Utils;
 using System;
+using System.Threading;
 
-namespace HandheldCompanion.Targets
+namespace HandheldCompanion.Targets;
+
+public abstract class VIIPERTarget : VTarget
 {
-    public abstract class VIIPERTarget : VTarget
+    private readonly object sync = new();
+    private ViiperDeviceHandle? device;
+    private Timer? rumbleTimer;
+    private long rumbleVersion;
+    private bool disposed;
+
+    public VIIPERTarget(ushort vendorId, ushort productId) : base(vendorId, productId)
     {
-        private HandheldCompanion.Managers.ViiperDeviceHandle? viiperDevice;
-        private bool _disposed = false;
+    }
 
-        public override int? MasterIntervalOverrideHz => null;
+    protected override bool SendInput(byte[] data)
+    {
+        lock (sync)
+            return IsConnected && !isDisconnecting && device.HasValue && ViiperServerManager.SetInput(device.Value, data);
+    }
 
-        public VIIPERTarget(ushort vendorId, ushort productId) : base(vendorId, productId)
+    protected override void SendVibrate(byte largeMotor, byte smallMotor)
+    {
+        lock (sync)
         {
+            rumbleVersion++;
+            rumbleTimer?.Dispose();
+            rumbleTimer = null;
+            base.SendVibrate(largeMotor, smallMotor);
         }
+    }
 
-        protected override bool SendInput(byte[] data)
+    protected void SendVibrate(byte largeMotor, byte smallMotor, int durationMilliseconds)
+    {
+        lock (sync)
         {
-            if (!IsConnected || isDisconnecting || !viiperDevice.HasValue)
-                return false;
-
-            bool ok = ViiperServerManager.SetInput(viiperDevice.Value, data);
-            return ok;
+            SendVibrate(largeMotor, smallMotor);
+            long version = rumbleVersion;
+            rumbleTimer = new Timer(_ =>
+            {
+                lock (sync)
+                {
+                    if (!IsConnected || version != rumbleVersion)
+                        return;
+                    try { SendVibrate(0, 0); }
+                    catch (Exception ex) { LogManager.LogWarning("VIIPER rumble stop failed: {0}", ex.Message); }
+                }
+            }, null, Math.Max(durationMilliseconds, 1), Timeout.Infinite);
         }
+    }
 
-        protected bool CanUseViiperDevice => !string.IsNullOrEmpty(DeviceType);
-
-        protected override void SendVibrate(byte LargeMotor, byte SmallMotor)
-        {
-            base.SendVibrate(LargeMotor, SmallMotor);
-        }
-
-        protected virtual void HandleOutput(byte[] buffer)
-        {
-            if (buffer.Length < 2)
-                return;
-
+    protected virtual void HandleOutput(byte[] buffer)
+    {
+        if (buffer.Length >= 2)
             SendVibrate(buffer[0], buffer[1]);
-        }
+    }
 
-        private void HandleOutput(uint callbackBusId, uint callbackDeviceId, byte[] buffer)
+    private void HandleOutput(ViiperDeviceHandle handle, byte[] buffer)
+    {
+        lock (sync)
         {
-            if (!viiperDevice.HasValue || callbackBusId != viiperDevice.Value.BusId || callbackDeviceId != viiperDevice.Value.DeviceId)
-                return;
-
-            HandleOutput(buffer);
+            if (IsConnected && !isDisconnecting && device == handle)
+                HandleOutput(buffer);
         }
+    }
 
-        private void Close()
+    public override bool Connect()
+    {
+        lock (sync)
         {
-            ViiperServerManager.FeedbackReceived -= HandleOutput;
-        }
-
-        public override bool Connect()
-        {
+            if (disposed)
+                return false;
             if (IsConnected)
                 return true;
-
-            try
+            if (string.IsNullOrWhiteSpace(DeviceType) || !ViiperServerManager.TryCreateDevice(DeviceType, vendorId, productId, out var handle))
             {
-                if (!ViiperServerManager.IsRunning)
-                {
-                    RaiseStatusChanged(VirtualManagerStatus.Failed, 1, 1);
-                    LogManager.LogWarning("Failed to connect {0}: VIIPER server is not running", ToString());
-                    ManagerFactory.settingsManager.SetProperty("HIDstatus", 0);
-                    return false;
-                }
-
-                if (!CanUseViiperDevice)
-                    throw new InvalidOperationException("VIIPER device type is not configured.");
-
-                if (!ViiperServerManager.TryCreateDevice(DeviceType, vendorId, productId, out var handle))
-                    throw new InvalidOperationException("VIIPER device creation failed.");
-
-                viiperDevice = handle;
-                ViiperServerManager.FeedbackReceived += HandleOutput;
-
-                IsConnected = true;
-                RaiseConnected();
-                RaiseStatusChanged(VirtualManagerStatus.Connected, 1, 1);
-                LogManager.LogInformation("{0} connected via VIIPER", ToString());
-                return true;
-            }
-            catch (Exception ex)
-            {
-                LogManager.LogWarning("Failed to connect {0}: {1}", ToString(), ex.Message);
                 RaiseStatusChanged(VirtualManagerStatus.Failed, 1, 1);
-                Cleanup();
-                ManagerFactory.settingsManager.SetProperty("HIDstatus", 0);
+                LogManager.LogWarning("VIIPER could not connect {0}", ToString());
                 return false;
             }
+            device = handle;
+            isDisconnecting = false;
+            ViiperServerManager.FeedbackReceived += HandleOutput;
+            ViiperServerManager.Stopped += ServerStopped;
+            IsConnected = true;
+            RaiseConnected();
+            RaiseStatusChanged(VirtualManagerStatus.Connected, 1, 1);
+            return true;
         }
+    }
 
-        public override bool Disconnect()
+    public override bool Disconnect()
+    {
+        lock (sync)
         {
-            if (!IsConnected && !viiperDevice.HasValue)
+            if (!device.HasValue)
                 return false;
-
-            bool wasConnected = IsConnected;
             isDisconnecting = true;
-            Cleanup();
+            if (ViiperServerManager.IsRunning && !ViiperServerManager.RemoveDevice(device.Value))
+            {
+                isDisconnecting = false;
+                LogManager.LogWarning("VIIPER could not disconnect {0}; retaining device ownership for retry", ToString());
+                return false;
+            }
+            ServerStopped();
+            return true;
+        }
+    }
+
+    private void ServerStopped()
+    {
+        lock (sync)
+        {
+            ViiperServerManager.FeedbackReceived -= HandleOutput;
+            ViiperServerManager.Stopped -= ServerStopped;
+            bool wasConnected = IsConnected;
+            device = null;
             IsConnected = false;
+            isDisconnecting = false;
+            SendVibrate(0, 0);
             if (wasConnected)
                 RaiseDisconnected();
-            LogManager.LogInformation("{0} disconnected", ToString());
-            return true;
         }
+    }
 
-        private bool Cleanup()
-        {
-            bool success = false;
-            Close();
-
-            try
-            {
-                if (viiperDevice.HasValue)
-                    success = ViiperServerManager.RemoveDevice(viiperDevice.Value);
-
-                viiperDevice = null;
-                isDisconnecting = false;
-            }
-            catch { }
-
-            return success;
-        }
-
-        internal bool TrySwitchDeviceType(VIIPERTarget replacement)
-        {
-            if (!viiperDevice.HasValue || !IsConnected)
-                return false;
-
-            if (!ViiperServerManager.TrySwitchDeviceType(viiperDevice.Value, replacement.DeviceType, replacement.vendorId, replacement.productId, out var handle))
-                return false;
-
-            Close();
-            viiperDevice = null;
-            IsConnected = false;
-            replacement.viiperDevice = handle;
-            replacement.IsConnected = true;
-            ViiperServerManager.FeedbackReceived += replacement.HandleOutput;
-            return true;
-        }
-
-        public override void UpdateInputs(ControllerState inputs, GamepadMotion gamepadMotion)
-        {
+    public override void UpdateInputs(ControllerState inputs, GamepadMotion gamepadMotion)
+    {
+        lock (sync)
             base.UpdateInputs(inputs, gamepadMotion);
-        }
+    }
 
-        public override void Dispose()
+    protected override void Dispose(bool disposing)
+    {
+        lock (sync)
         {
-            Dispose(true);
-            GC.SuppressFinalize(this);
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (_disposed) return;
-
+            if (disposed)
+                return;
             if (disposing)
             {
-                isDisconnecting = true;
-                Disconnect();
+                if (device.HasValue && !Disconnect())
+                {
+                    LogManager.LogWarning("VIIPER will retry disposal of {0} at server shutdown", ToString());
+                    ServerStopped();
+                }
+                rumbleTimer?.Dispose();
             }
-
-            _disposed = true;
+            base.Dispose(disposing);
+            disposed = true;
         }
     }
 }

@@ -110,6 +110,7 @@ extern int viiper_device_set_input_ds4(uint32_t handle, uint8_t* data, int lengt
 extern void viiper_free_string(char* s);
 extern char* viiper_last_error(void);
 extern int viiper_init(char* listenAddr);
+extern int viiper_managed_abi(void);
 extern void viiper_shutdown(void);
 extern int viiper_bus_create(uint32_t busID);
 extern int viiper_bus_remove(uint32_t busID);

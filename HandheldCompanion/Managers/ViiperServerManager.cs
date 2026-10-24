@@ -1,254 +1,170 @@
 using HandheldCompanion.Shared;
 using HandheldCompanion.Targets.Viiper;
 using System;
+using System.Collections.Generic;
 
 namespace HandheldCompanion.Managers;
 
 public static class ViiperServerManager
 {
-    private static readonly object _lock = new();
+    private static readonly object Sync = new();
+    private static readonly Dictionary<long, ViiperDeviceHandle> devices = new();
+    private static ViiperService? service;
+    private static uint nextBusId;
+    private static uint? busId;
+    private static int? configuredPort;
 
-    private static uint? _busId;
-    private static int _activeDeviceCount;
-    private static ViiperService? _service;
-    private static bool _isRunning;
-
-    public static string Host { get; private set; } = "127.0.0.1";
+    public static string Host => "127.0.0.1";
     public static int Port { get; private set; } = 3241;
-    public static bool IsRunning
-    {
-        get
-        {
-            lock (_lock)
-                return _isRunning;
-        }
-    }
+    public static bool IsRunning { get { lock (Sync) return service is not null; } }
+    public static int ActiveDeviceCount { get { lock (Sync) return devices.Count; } }
 
-    public static int ActiveDeviceCount
-    {
-        get
-        {
-            lock (_lock)
-                return _activeDeviceCount;
-        }
-    }
-
-    internal static event Action<uint, uint, byte[]>? FeedbackReceived;
-
+    internal static event Action<ViiperDeviceHandle, byte[]>? FeedbackReceived;
     public delegate void StartedEventHandler();
     public static event StartedEventHandler? Started;
-
     public delegate void StoppedEventHandler();
     public static event StoppedEventHandler? Stopped;
-
     public delegate void FailedEventHandler(string reason);
     public static event FailedEventHandler? Failed;
 
     public static void SetPort(int port)
     {
-        lock (_lock)
+        if (port is < 1 or > 65535)
+            throw new ArgumentOutOfRangeException(nameof(port));
+        lock (Sync)
         {
+            if (service is not null && port != Port)
+                throw new InvalidOperationException("Stop VIIPER before changing its port.");
             Port = port;
-            if (_isRunning)
-                RestartInternal();
+            configuredPort = port;
         }
     }
 
     public static void Start()
     {
-        lock (_lock)
+        string? failure = null;
+        lock (Sync)
         {
-            if (_isRunning)
+            if (service is not null)
                 return;
-
-            ViiperPnpCleanup.CleanupPresentViiperPhantomsBlocking();
-            ViiperPnpCleanup.CleanupAllKnownGhosts();
-
-            Host = ManagerFactory.settingsManager.GetString("VIIPERHost");
-            if (string.IsNullOrWhiteSpace(Host))
-                Host = "127.0.0.1";
-
-            Port = ManagerFactory.settingsManager.GetInt("VIIPERPort");
-            if (Port <= 0)
-                Port = 3241;
-
-            UsbipCli.Configure(Host, Port);
-
+            var candidate = new ViiperService();
             try
             {
-                _service = new ViiperService();
-                if (!_service.Initialize($"{Host}:{Port}"))
-                {
-                    _service.Dispose();
-                    _service = null;
-                    _isRunning = false;
-                    Failed?.Invoke("Failed to initialize libviiper");
-                    return;
-                }
-
-                _service.FeedbackReceived += Service_FeedbackReceived;
-
-                _activeDeviceCount = 0;
-                _isRunning = true;
-
-                Started?.Invoke();
-                LogManager.LogInformation("VIIPER libviiper server started on {0}:{1}", Host, Port);
-                return;
+                string host = ManagerFactory.settingsManager.GetString("VIIPERHost");
+                if (!string.IsNullOrWhiteSpace(host) && host != Host && !host.Equals("localhost", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("The embedded VIIPER server supports loopback only. Set VIIPERHost to 127.0.0.1.");
+                int port = configuredPort ?? ManagerFactory.settingsManager.GetInt("VIIPERPort");
+                if (port is < 1 or > 65535)
+                    throw new InvalidOperationException("VIIPERPort must be from 1 to 65535.");
+                Port = port;
+                if (!candidate.Initialize($"{Host}:{Port}"))
+                    throw new InvalidOperationException("libviiper could not start; see the log for details.");
+                candidate.FeedbackReceived += Service_FeedbackReceived;
+                service = candidate;
             }
             catch (Exception ex)
             {
-                _service?.Dispose();
-                _service = null;
-                _isRunning = false;
-                Failed?.Invoke($"Failed to start VIIPER: {ex.Message}");
-                LogManager.LogError("Failed to start VIIPER libviiper server: {0}", ex.Message);
+                candidate.Dispose();
+                failure = ex.Message;
+                LogManager.LogError("VIIPER startup failed: {0}", failure);
             }
+        }
+        if (failure is not null)
+            Failed?.Invoke(failure);
+        else
+        {
+            LogManager.LogInformation("VIIPER server started on {0}:{1}", Host, Port);
+            Started?.Invoke();
         }
     }
 
     public static void Stop()
     {
-        lock (_lock)
+        lock (Sync)
         {
-            if (!_isRunning && _service is null)
+            if (service is null)
                 return;
-
             try
             {
-                UsbipCli.DetachAll();
-                _service?.FeedbackReceived -= Service_FeedbackReceived;
-                _service?.Dispose();
+                service.FeedbackReceived -= Service_FeedbackReceived;
+                service.Dispose();
             }
-            catch { }
+            catch (Exception ex) { LogManager.LogError("VIIPER shutdown failed: {0}", ex.Message); }
             finally
             {
-                _service = null;
-                _busId = null;
-                _activeDeviceCount = 0;
-                _isRunning = false;
+                service = null;
+                busId = null;
+                devices.Clear();
             }
-
-            Stopped?.Invoke();
-            LogManager.LogInformation("VIIPER server stopped");
         }
+        LogManager.LogInformation("VIIPER server stopped");
+        Stopped?.Invoke();
     }
 
     internal static bool TryCreateDevice(string typeName, ushort vendorId, ushort productId, out ViiperDeviceHandle handle)
     {
-        lock (_lock)
+        lock (Sync)
         {
             handle = default;
-            if (!_isRunning || _service is null)
+            if (service is null)
                 return false;
-
-            uint busId = GetOrCreateBusIdLocked();
-            var addedDevice = _service.AddDevice(busId, typeName, vendorId, productId);
-            if (!addedDevice.Success)
+            if (!busId.HasValue)
             {
-                _busId = null;
-                busId = GetOrCreateBusIdLocked();
-                addedDevice = _service.AddDevice(busId, typeName, vendorId, productId);
+                uint next = checked(++nextBusId);
+                if (!service.CreateBus(next))
+                    return false;
+                busId = next;
             }
-
-            if (!addedDevice.Success)
+            var added = service.AddDevice(busId.Value, typeName, vendorId, productId);
+            if (!added.Success)
+            {
+                if (devices.Count == 0)
+                {
+                    service.RemoveBus(busId.Value);
+                    busId = null;
+                }
                 return false;
-
-            _activeDeviceCount++;
-            handle = new ViiperDeviceHandle(busId, addedDevice.DeviceId, vendorId, productId);
+            }
+            handle = new ViiperDeviceHandle(busId.Value, added.DeviceId, vendorId, productId, added.Token);
+            devices.Add(handle.Token, handle);
             return true;
         }
     }
 
     internal static bool SetInput(ViiperDeviceHandle handle, byte[] data)
     {
-        ViiperService? service;
-        lock (_lock)
-        {
-            service = _service;
-        }
-
-        return service is not null && service.SetInput(handle.BusId, handle.DeviceId, data);
-    }
-
-    internal static bool TrySwitchDeviceType(ViiperDeviceHandle handle, string typeName, ushort vendorId, ushort productId, out ViiperDeviceHandle switchedHandle)
-    {
-        lock (_lock)
-        {
-            switchedHandle = default;
-            if (!_isRunning || _service is null)
-                return false;
-
-            // Prevent usbip2_ude from auto-reattaching the old export while
-            // libviiper removes it as part of the device type switch.
-            UsbipCli.DetachAll();
-            var switchedDevice = _service.SwitchDeviceType(handle.BusId, handle.DeviceId, typeName, vendorId, productId);
-            if (!switchedDevice.Success)
-            {
-                UsbipCli.AttachExportedDevices(0, 0);
-                return false;
-            }
-
-            switchedHandle = new ViiperDeviceHandle(handle.BusId, switchedDevice.DeviceId, vendorId, productId);
-            return true;
-        }
+        lock (Sync)
+            return service is not null && devices.TryGetValue(handle.Token, out var current) && current == handle
+                && service.SetInput(handle.BusId, handle.DeviceId, data);
     }
 
     internal static bool RemoveDevice(ViiperDeviceHandle handle)
     {
-        lock (_lock)
+        lock (Sync)
         {
-            if (_service is null)
+            if (service is null || !devices.TryGetValue(handle.Token, out var current) || current != handle)
                 return false;
-
-            // Detach while libviiper still exports every device. Once a native device
-            // is removed, `usbip port` can no longer reliably identify its import.
-            UsbipCli.DetachAll();
-
-            if (!_service.RemoveDevice(handle.BusId, handle.DeviceId))
-            {
-                UsbipCli.AttachExportedDevices(0, 0);
+            if (!service.RemoveDevice(handle.BusId, handle.DeviceId))
                 return false;
-            }
-
-            if (_activeDeviceCount > 0)
-                _activeDeviceCount--;
-
-            ViiperPnpCleanup.CleanupGhosts(handle.VendorId, handle.ProductId);
-            if (_activeDeviceCount == 0)
+            devices.Remove(handle.Token);
+            if (devices.Count == 0)
             {
-                if (!_service.RemoveBus(handle.BusId))
-                    LogManager.LogWarning("VIIPER bus {0} could not be removed after its last device", handle.BusId);
-                _busId = null;
+                if (!service.RemoveBus(handle.BusId))
+                    LogManager.LogWarning("VIIPER could not remove empty bus {0}", handle.BusId);
+                busId = null;
             }
-            else if (!UsbipCli.AttachExportedDevices(0, 0))
-            {
-                LogManager.LogWarning("VIIPER could not reattach the devices remaining after removing device {0}", handle.DeviceId);
-            }
-
             return true;
         }
     }
 
-    private static uint GetOrCreateBusIdLocked()
+    private static void Service_FeedbackReceived(uint bus, uint device, long token, byte[] data)
     {
-        if (_busId.HasValue)
-            return _busId.Value;
-
-        if (_service is null || !_service.CreateBus(1))
-            throw new InvalidOperationException("Failed to create VIIPER bus.");
-
-        _busId = 1;
-        return _busId.Value;
-    }
-
-    private static void Service_FeedbackReceived(uint busId, uint deviceId, byte[] data)
-    {
-        FeedbackReceived?.Invoke(busId, deviceId, data);
-    }
-
-    private static void RestartInternal()
-    {
-        Stop();
-        Start();
+        ViiperDeviceHandle handle;
+        lock (Sync)
+        {
+            if (!devices.TryGetValue(token, out handle) || handle.BusId != bus || handle.DeviceId != device)
+                return;
+        }
+        FeedbackReceived?.Invoke(handle, data);
     }
 }

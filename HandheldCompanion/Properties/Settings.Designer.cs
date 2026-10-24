@@ -841,18 +841,6 @@ namespace HandheldCompanion.Properties
         
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("Tools\\viiper-windows-amd64.exe")]
-        public string VIIPERExecutablePath {
-            get {
-                return ((string)(this["VIIPERExecutablePath"]));
-            }
-            set {
-                this["VIIPERExecutablePath"] = value;
-            }
-        }
-        
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("50")]
         public double LEDBrightness {
             get {

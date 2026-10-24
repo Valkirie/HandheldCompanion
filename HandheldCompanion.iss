@@ -48,6 +48,7 @@
 #define NewRtssVersion         "7.3.5.28314"
 #define NewPawnIOVersion       "2.1.0.0"
 #define NewUSBipVersion        "0.9.8.1"
+#define MinimumUSBipVersion    "0.9.8.1"
 
 #define DirectXDownloadLink    "https://download.microsoft.com/download/1/7/1/1718CCC4-6315-4D8E-9543-8E28A4E18C4C/dxwebsetup.exe"
 #define HidHideDownloadLink    "https://github.com/nefarius/HidHide/releases/download/v1.5.230.0/HidHide_1.5.230_x64.exe"
@@ -338,10 +339,6 @@ var
 begin
   if CurStep = ssPostInstall then
   begin
-#ifdef UseUSBip
-    EnsureUSBipSystemPath;
-#endif
-
     DestFile := ExpandConstant('{app}\gamecontrollerdb.txt');
     Dependency_DownloadPage.Clear;
     Dependency_DownloadPage.Add('{#GameControllerDBDownloadLink}', 'gamecontrollerdb.txt', '');
@@ -595,7 +592,7 @@ begin
     installedVersion := GetInstalledUSBipVersion();
     if (installedVersion <> '') and
        (compareVersions('{#NewUSBipVersion}', installedVersion, '.', '-') > 0) and
-       (compareVersions(installedVersion, '0.9.8.0', '.', '-') <= 0) then
+       (compareVersions(installedVersion, '{#MinimumUSBipVersion}', '.', '-') < 0) then
     begin
       Log('{#USBipName} update requires a restart before installation. Installed: ' + installedVersion + ' New: {#NewUSBipVersion}');
       USBipUpdatePending := True;

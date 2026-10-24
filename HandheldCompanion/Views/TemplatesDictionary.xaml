@@ -1350,9 +1350,18 @@
 
             <!--  Velocity Scale  -->
             <ui:SettingsCard
-                Description="Multiply gyro angular velocity (1.0 = unchanged, higher = more sensitive). Does not affect joystick steering."
+                Description="Multiply gyro angular velocity (1.0 = unchanged, higher = more sensitive)."
                 Header="Velocity scale"
                 IsEnabled="{Binding HasTarget, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
+                <ui:SettingsCard.Style>
+                    <Style BasedOn="{StaticResource {x:Type ui:SettingsCard}}" TargetType="ui:SettingsCard">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding MotionInputIndex}" Value="3">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ui:SettingsCard.Style>
                 <DockPanel>
                     <TextBox Text="{Binding VelocityScale, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, StringFormat=N1}" TextAlignment="Center" />
                     <Slider
@@ -1363,6 +1372,7 @@
                         Maximum="5.0"
                         Minimum="0.1"
                         TickFrequency="0.1"
+                        TickPlacement="BottomRight"
                         ToolTip="{Binding Value, StringFormat=N1, RelativeSource={RelativeSource Self}, Mode=OneWay}"
                         Value="{Binding VelocityScale, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                 </DockPanel>
@@ -1383,7 +1393,7 @@
                         <ComboBoxItem Content="{l:Static resx:Resources.ProfilesPage_UMCMotionToggle}" />
                     </ComboBox>
 
-                    <ItemsControl ItemsSource="{Binding HotkeysList}">
+                    <ItemsControl Background="{DynamicResource ExpanderHeaderBackground}" ItemsSource="{Binding HotkeysList}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Grid>
@@ -1500,11 +1510,56 @@
             </ui:SettingsCard>
 
             <!--  Joystick  -->
+            <ui:SettingsCard Description="With gyro off, hold the camera stick fully sideways and time one full turn at steady speed. Enter 360 divided by the seconds measured." Header="Full-stick turn speed (°/s)">
+                <ui:SettingsCard.Style>
+                    <Style BasedOn="{StaticResource {x:Type ui:SettingsCard}}" TargetType="ui:SettingsCard">
+                        <Setter Property="Visibility" Value="{Binding ActionTypeIndex, Converter={StaticResource IndexToVisibilityConverter}, ConverterParameter=2}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding MotionInputIndex}" Value="3">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ui:SettingsCard.Style>
+                <DockPanel>
+                    <TextBox
+                        MinWidth="100"
+                        HorizontalContentAlignment="Center"
+                        AutomationProperties.Name="Full-stick turn speed in degrees per second"
+                        Text="{Binding GyroMaxTurnSpeed, Mode=TwoWay, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
+                    <Slider
+                        Margin="8,0,0,0"
+                        AutoToolTipPrecision="2"
+                        AutomationProperties.Name="Full-stick turn speed in degrees per second"
+                        IsMoveToPointEnabled="True"
+                        IsSnapToTickEnabled="True"
+                        LargeChange="30"
+                        Maximum="360"
+                        Minimum="36"
+                        SmallChange="10"
+                        TickFrequency="10"
+                        TickPlacement="BottomRight"
+                        Value="{Binding GyroMaxTurnSpeed, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </DockPanel>
+            </ui:SettingsCard>
+
             <!--  Gyrometer weight  -->
-            <ui:SettingsCard
-                Description="Modify the gyrometer weight when combined with target axis movements"
-                Header="Gyrometer weight"
-                Visibility="{Binding ActionTypeIndex, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource IndexToVisibilityConverter}, ConverterParameter=2|8}">
+            <!--  Deprecated for angular-rate gyro-to-joystick UI; retained for steering, touchpad, and saved-profile compatibility.  -->
+            <ui:SettingsCard Description="Modify the gyrometer weight when combined with target axis movements" Header="Gyrometer weight">
+                <ui:SettingsCard.Style>
+                    <Style BasedOn="{StaticResource {x:Type ui:SettingsCard}}" TargetType="ui:SettingsCard">
+                        <Setter Property="Visibility" Value="{Binding ActionTypeIndex, Converter={StaticResource IndexToVisibilityConverter}, ConverterParameter=8}" />
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding ActionTypeIndex}" Value="2" />
+                                    <Condition Binding="{Binding MotionInputIndex}" Value="3" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ui:SettingsCard.Style>
                 <DockPanel>
                     <TextBox Text="{Binding GyroWeight, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, StringFormat=N1}" TextAlignment="Center" />
                     <Slider
@@ -1534,7 +1589,10 @@
 
             <!--  Joystick  -->
             <!--  Inner deadzone  -->
-            <ui:SettingsCard Header="Inner deadzone" Visibility="{Binding ActionTypeIndex, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource IndexToVisibilityConverter}, ConverterParameter=2}">
+            <ui:SettingsCard
+                Description="Suppress small gyro requests before composition; does not calibrate the game's deadzone."
+                Header="Inner deadzone"
+                Visibility="{Binding ActionTypeIndex, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource IndexToVisibilityConverter}, ConverterParameter=2}">
                 <DockPanel>
                     <TextBox
                         HorizontalContentAlignment="Center"
@@ -1556,7 +1614,22 @@
 
             <!--  Joystick  -->
             <!--  Outer deadzone  -->
-            <ui:SettingsCard Header="Outer deadzone" Visibility="{Binding ActionTypeIndex, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource IndexToVisibilityConverter}, ConverterParameter=2}">
+            <!--  Deprecated for angular-rate gyro-to-joystick UI; retained for steering and saved-profile compatibility.  -->
+            <ui:SettingsCard Description="Reduce the gyro speed needed to reach full stick. Higher values increase sensitivity and reach maximum output sooner." Header="Outer deadzone">
+                <ui:SettingsCard.Style>
+                    <Style BasedOn="{StaticResource {x:Type ui:SettingsCard}}" TargetType="ui:SettingsCard">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding ActionTypeIndex}" Value="2" />
+                                    <Condition Binding="{Binding MotionInputIndex}" Value="3" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ui:SettingsCard.Style>
                 <DockPanel>
                     <TextBox
                         HorizontalContentAlignment="Center"
@@ -1578,7 +1651,10 @@
 
             <!--  Joystick  -->
             <!--  Anti deadzone  -->
-            <ui:SettingsCard Header="Anti deadzone" Visibility="{Binding ActionTypeIndex, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource IndexToVisibilityConverter}, ConverterParameter=2}">
+            <ui:SettingsCard
+                Description="For angular-rate gyro, match the game's radial inner deadzone. Applied once after combining stick and gyro."
+                Header="Anti deadzone"
+                Visibility="{Binding ActionTypeIndex, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource IndexToVisibilityConverter}, ConverterParameter=2}">
                 <DockPanel>
                     <TextBox
                         HorizontalContentAlignment="Center"

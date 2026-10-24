@@ -121,9 +121,10 @@ namespace HandheldCompanion.Targets
             return data;
         }
 
-        public override void Dispose()
+        protected override void HandleOutput(byte[] buffer)
         {
-            base.Dispose();
+            if (buffer.Length >= 8 && (buffer[0] & 0x01) != 0)
+                SendVibrate(buffer[2], buffer[1]);
         }
     }
 }

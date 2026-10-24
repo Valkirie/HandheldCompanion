@@ -1,4 +1,5 @@
 ﻿using System;
+using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 
@@ -25,8 +26,10 @@ public class InpOut : IDisposable
 
     public InpOut()
     {
-        var fileName = Path.GetFullPath(Path.Combine("Resources", LibraryName));
+        var fileName = Path.Combine(AppContext.BaseDirectory, "Resources", LibraryName);
         libraryHandle = LoadLibrary(fileName);
+        if (libraryHandle == IntPtr.Zero)
+            throw new Win32Exception(Marshal.GetLastWin32Error(), $"Couldn't load {fileName}");
 
         try
         {

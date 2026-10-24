@@ -785,15 +785,9 @@ public class LayoutManager : IManager
                 case ActionType.Joystick:
                     if (action is AxisActions aA)
                     {
-                        aA.Execute(layout, shiftSlot, deltaMs);
-
-                        // Blend gyro output with the current stick value using gyroWeight
                         var xyOut = _axisXY[aA.Axis];
                         var current = new Vector2(outputState.AxisState[xyOut.X], outputState.AxisState[xyOut.Y]);
-
-                        float stickNorm = Math.Clamp(current.Length() / short.MaxValue, 0f, 1f);
-                        float weightFactor = aA.gyroWeight - stickNorm;
-                        var blended = current + aA.GetValue() * weightFactor;
+                        var blended = aA.ExecuteGyro(layout, current, shiftSlot, deltaMs);
 
                         outputState.AxisState[xyOut.X] = ClampShort(blended.X);
                         outputState.AxisState[xyOut.Y] = ClampShort(blended.Y);

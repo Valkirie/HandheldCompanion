@@ -10,7 +10,10 @@ namespace HandheldCompanion.Targets.Viiper
     /// </summary>
     internal static class LibViiper
     {
-        private const string DllName = "libviiper";
+        private const string DllName = "libviiper.dll";
+
+        [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int viiper_managed_abi();
 
         // -----------------------------------------------------------------------
         // Lifecycle
@@ -44,9 +47,6 @@ namespace HandheldCompanion.Targets.Viiper
 
         [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
         public static extern int viiper_device_remove(uint busId, uint deviceId);
-
-        [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
-        public static extern int viiper_device_attach(uint busId, uint deviceId);
 
         [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
         public static extern IntPtr viiper_list_device_types();
@@ -89,7 +89,7 @@ namespace HandheldCompanion.Targets.Viiper
             if (ptr == IntPtr.Zero) return null;
             try
             {
-                return Marshal.PtrToStringAnsi(ptr);
+                return Marshal.PtrToStringUTF8(ptr);
             }
             finally
             {
@@ -106,7 +106,7 @@ namespace HandheldCompanion.Targets.Viiper
             if (ptr == IntPtr.Zero) return new string[0];
             try
             {
-                var json = Marshal.PtrToStringAnsi(ptr);
+                var json = Marshal.PtrToStringUTF8(ptr);
                 if (string.IsNullOrEmpty(json)) return new string[0];
                 return JsonSerializer.Deserialize<string[]>(json) ?? new string[0];
             }

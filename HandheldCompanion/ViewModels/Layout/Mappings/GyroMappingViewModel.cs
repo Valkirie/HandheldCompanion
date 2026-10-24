@@ -36,6 +36,19 @@ namespace HandheldCompanion.ViewModels
 
         #region Axis Action Properties
 
+        public float GyroMaxTurnSpeed
+        {
+            get => Action is AxisActions axisAction ? axisAction.GyroMaxTurnSpeed : 360.0f;
+            set
+            {
+                if (Action is AxisActions axisAction && float.IsFinite(value) && value > 0f && value != GyroMaxTurnSpeed)
+                {
+                    axisAction.GyroMaxTurnSpeed = value;
+                    OnPropertyChanged(nameof(GyroMaxTurnSpeed));
+                }
+            }
+        }
+
         public int Axis2AxisInnerDeadzone
         {
             get => (Action is AxisActions axisAction) ? axisAction.AxisDeadZoneInner : 0;

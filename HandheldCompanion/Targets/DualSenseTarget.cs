@@ -24,7 +24,7 @@ namespace HandheldCompanion.Targets
 
         protected override void HandleOutput(byte[] buffer)
         {
-            if (buffer.Length >= 2)
+            if (buffer.Length >= 6)
                 SendVibrate(buffer[1], buffer[0]);
         }
 

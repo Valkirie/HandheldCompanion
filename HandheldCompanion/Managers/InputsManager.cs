@@ -744,6 +744,10 @@ public static class InputsManager
 
         // prepare button state
         ButtonState.Overwrite(controllerState.ButtonState, buttonState);
+
+        // remove mixed hotkey excluded buttons
+        RemoveMixedHotkeyExcludedButtons(buttonState);
+
         // update previous state
         if (prevState.Equals(buttonState))
             return;
@@ -756,9 +760,6 @@ public static class InputsManager
         RemoveHalfPressIfFullPress(ButtonFlags.RightStickClick, ButtonFlags.RightStickTouch);
         RemoveHalfPressIfFullPress(ButtonFlags.LeftPadClick, ButtonFlags.LeftPadTouch);
         RemoveHalfPressIfFullPress(ButtonFlags.RightPadClick, ButtonFlags.RightPadTouch);
-
-        // remove mixed hotkey excluded buttons
-        RemoveMixedHotkeyExcludedButtons(bufferChord.ButtonState);
 
         // reset hold timer
         InputsChordHoldTimer.Stop();
@@ -806,6 +807,8 @@ public static class InputsManager
         }
 
     Done:
+        // Remove persistent inputs after merging so sensor-only chords can become mixed chords.
+        RemoveMixedHotkeyExcludedButtons(bufferChord.ButtonState);
         ButtonState.Overwrite(bufferChord.ButtonState, currentChord.ButtonState);
 
         if (CheckForSequence(IsKeyDown, IsKeyUp))
@@ -835,7 +838,10 @@ public static class InputsManager
     private static void RemoveMixedHotkeyExcludedButtons(ButtonState state)
     {
         IEnumerable<ButtonFlags> excludedButtons = ControllerManager.GetTarget()?.GetMixedHotkeyExcludedButtons() ?? [];
-        if (!excludedButtons.Any() || !state.Buttons.Any(button => !excludedButtons.Contains(button)))
+        // Keep filtering through release while the mixed chord is still buffered.
+        if (!excludedButtons.Any() ||
+            (!state.Buttons.Any(button => !excludedButtons.Contains(button)) &&
+             !bufferChord.ButtonState.Buttons.Any(button => !excludedButtons.Contains(button))))
             return;
 
         foreach (ButtonFlags button in excludedButtons)

@@ -41,12 +41,6 @@ namespace HandheldCompanion.Targets
         private const float AccelCountsPerG = 4096.0f;
         private const float GyroUnitsPerDps = 16.384f;
 
-        // The Go VIIPER layer duplicates the same InputState gyro/accel values across all 3 IMU
-        // frames in the 0x30 HID report. SDL fires one sensor event per frame, so the consumer
-        // sees 3 identical events instead of 3 distinct ones — tripling the effective rate.
-        // Divide gyro by 3 so the integrated sum over 3 frames equals the intended single-frame value.
-        private const float GyroFrameDivider = 3.0f;
-
         private const int InputStateSize = 27; // ns2pro InputWireSize
         protected override int InputLength => InputStateSize;
 
@@ -104,12 +98,12 @@ namespace HandheldCompanion.Targets
                 accel = inputs.GyroState.GetAccelerometer(GyroState.SensorState.DSU);
             }
 
-            gyroX = (ushort)(-gyro.X * GyroUnitsPerDps / GyroFrameDivider);
-            gyroY = (ushort)(-gyro.Z * GyroUnitsPerDps / GyroFrameDivider);
-            gyroZ = (ushort)(gyro.Y * GyroUnitsPerDps / GyroFrameDivider);
-            accelX = (ushort)(-accel.X * AccelCountsPerG / GyroFrameDivider);
-            accelY = (ushort)(-accel.Z * AccelCountsPerG / GyroFrameDivider);
-            accelZ = (ushort)(accel.Y * AccelCountsPerG / GyroFrameDivider);
+            gyroX = unchecked((ushort)InputUtils.RoundClampToShort(-gyro.X * GyroUnitsPerDps));
+            gyroY = unchecked((ushort)InputUtils.RoundClampToShort(-gyro.Z * GyroUnitsPerDps));
+            gyroZ = unchecked((ushort)InputUtils.RoundClampToShort(gyro.Y * GyroUnitsPerDps));
+            accelX = unchecked((ushort)InputUtils.RoundClampToShort(-accel.X * AccelCountsPerG));
+            accelY = unchecked((ushort)InputUtils.RoundClampToShort(-accel.Z * AccelCountsPerG));
+            accelZ = unchecked((ushort)InputUtils.RoundClampToShort(accel.Y * AccelCountsPerG));
 
             byte[] data = _reportBuffer;
             WriteU32(data, 0, buttons);
@@ -123,6 +117,8 @@ namespace HandheldCompanion.Targets
             WriteU16(data, 18, gyroX);
             WriteU16(data, 20, gyroY);
             WriteU16(data, 22, gyroZ);
+            data[24] = 9; // ns2pro BatteryMax
+            data[26] = 1; // External power
             return data;
         }
 
@@ -131,14 +127,10 @@ namespace HandheldCompanion.Targets
             return InputUtils.ClampToUShort(InputUtils.RoundToInt(InputUtils.MapRange(value, short.MinValue, short.MaxValue, StickMin, StickMax)), StickMin, StickMax);
         }
 
-        // The Go layer handles all subcommand/USB/HID protocol internally.
-        // Feedback arrives as a 2-byte OutputState: [0]=RumbleLeft, [1]=RumbleRight.
+        // NS2 Pro returns two 16-byte HD-rumble packets, not scalar motor strengths.
+        // ponytail: HD-rumble decoding is not provided by VIIPER; add a verified decoder before forwarding it.
         protected override void HandleOutput(byte[] buffer)
         {
-            if (buffer is null || buffer.Length < 2)
-                return;
-
-            SendVibrate(buffer[0], buffer[1]);
         }
 
         private static void WriteU32(byte[] buf, int offset, uint value)

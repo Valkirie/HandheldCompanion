@@ -20,38 +20,43 @@
     mc:Ignorable="d">
 
     <Page.Resources>
-        <ui:ContentDialog
-            x:Key="CreatePowerProfileDialog"
-            x:Name="CreateProfileContentDialog"
-            Title="Create New Power Profile"
-            DefaultButton="Primary"
-            PrimaryButtonText="Create"
-            SecondaryButtonText="Cancel">
-            <Grid Margin="0,12,0,0">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/iNKORE.UI.WPF.Modern.Controls;component/Controls/Community/SettingsControls/SettingsExpander/SettingsExpander.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <ui:ContentDialog
+                x:Key="CreatePowerProfileDialog"
+                x:Name="CreateProfileContentDialog"
+                Title="Create New Power Profile"
+                DefaultButton="Primary"
+                PrimaryButtonText="Create"
+                SecondaryButtonText="Cancel">
+                <Grid Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
 
-                <TextBlock
-                    Grid.Row="0"
-                    Margin="0,0,0,8"
-                    Text="Profile Name:" />
+                    <TextBlock
+                        Grid.Row="0"
+                        Margin="0,0,0,8"
+                        Text="Profile Name:" />
 
-                <TextBox
-                    x:Name="ProfileNameTextBox"
-                    Grid.Row="1"
-                    Margin="0,0,0,16"
-                    Text="{Binding CreateProfileName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBox
+                        x:Name="ProfileNameTextBox"
+                        Grid.Row="1"
+                        Margin="0,0,0,16"
+                        Text="{Binding CreateProfileName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-                <CheckBox
-                    x:Name="CopyDefaultCheckBox"
-                    Grid.Row="2"
-                    Content="Copy default profile settings (including fan curves)"
-                    IsChecked="{Binding CopyDefaultProfileSettings, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-            </Grid>
-        </ui:ContentDialog>
+                    <CheckBox
+                        x:Name="CopyDefaultCheckBox"
+                        Grid.Row="2"
+                        Content="Copy default profile settings (including fan curves)"
+                        IsChecked="{Binding CopyDefaultProfileSettings, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+            </ui:ContentDialog>
+        </ResourceDictionary>
     </Page.Resources>
 
     <ikw:SimpleStackPanel IsEnabled="{Binding HasSelectedProfile, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" Spacing="28">
@@ -320,7 +325,7 @@
                                     <ComboBoxItem Content="{l:Static resx:Resources.ProfilesPage_UMCMotionToggle}" />
                                 </ComboBox>
 
-                                <ItemsControl ItemsSource="{Binding HotkeysList}">
+                                <ItemsControl Background="{DynamicResource ExpanderHeaderBackground}" ItemsSource="{Binding HotkeysList}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Grid>
@@ -468,11 +473,62 @@
                             </DockPanel>
                         </ui:SettingsCard>
 
+                        <ui:SettingsCard Description="With gyro off, hold the camera stick fully sideways and time one full turn at steady speed. Enter 360 divided by the seconds measured." Header="Full-stick turn speed (°/s)">
+                            <ui:SettingsCard.Resources>
+                                <sys:Double x:Key="SettingsCardWrapThreshold">476</sys:Double>
+                                <sys:Double x:Key="SettingsCardWrapNoIconThreshold">286</sys:Double>
+                            </ui:SettingsCard.Resources>
+                            <ui:SettingsCard.Style>
+                                <Style BasedOn="{StaticResource DefaultSettingsExpanderItemStyle}" TargetType="ui:SettingsCard">
+                                    <Setter Property="Visibility" Value="{Binding OutputMode, Converter={StaticResource IndexToVisibilityConverter}, ConverterParameter=1|2}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding InputMode}" Value="3">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ui:SettingsCard.Style>
+                            <DockPanel>
+                                <TextBox
+                                    Height="31"
+                                    VerticalAlignment="Center"
+                                    HorizontalContentAlignment="Center"
+                                    AutomationProperties.Name="Full-stick turn speed in degrees per second"
+                                    Text="{Binding GyroMaxTurnSpeed, Mode=TwoWay, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
+                                <Slider
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center"
+                                    AutoToolTipPrecision="2"
+                                    AutomationProperties.Name="Full-stick turn speed in degrees per second"
+                                    IsMoveToPointEnabled="True"
+                                    IsSnapToTickEnabled="True"
+                                    LargeChange="30"
+                                    Maximum="360"
+                                    Minimum="36"
+                                    SmallChange="10"
+                                    TickFrequency="10"
+                                    TickPlacement="BottomRight"
+                                    Value="{Binding GyroMaxTurnSpeed, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </DockPanel>
+                        </ui:SettingsCard>
+
                         <!--  Gyrometer weight  -->
-                        <ui:SettingsCard
-                            Description="Adjusts how strongly gyroscope movement is mixed with existing input"
-                            Header="Gyrometer weight"
-                            Visibility="{Binding OutputMode, Converter={StaticResource IndexToVisibilityConverter}, ConverterParameter=1|2|3|4|5|6}">
+                        <!--  Deprecated for angular-rate gyro-to-joystick UI; retained for steering, touchpad, and saved-profile compatibility.  -->
+                        <ui:SettingsCard Description="Adjusts how strongly gyroscope movement is mixed with existing input" Header="Gyrometer weight">
+                            <ui:SettingsCard.Style>
+                                <Style BasedOn="{StaticResource DefaultSettingsExpanderItemStyle}" TargetType="ui:SettingsCard">
+                                    <Setter Property="Visibility" Value="{Binding OutputMode, Converter={StaticResource IndexToVisibilityConverter}, ConverterParameter=5|6}" />
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding OutputMode, Converter={StaticResource IndexToVisibilityConverter}, ConverterParameter=1|2}" Value="Visible" />
+                                                <Condition Binding="{Binding InputMode}" Value="3" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ui:SettingsCard.Style>
                             <ui:SettingsCard.Resources>
                                 <sys:Double x:Key="SettingsCardWrapThreshold">476</sys:Double>
                                 <sys:Double x:Key="SettingsCardWrapNoIconThreshold">286</sys:Double>
