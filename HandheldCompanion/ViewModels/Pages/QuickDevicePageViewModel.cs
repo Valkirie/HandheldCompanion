@@ -673,7 +673,7 @@ namespace HandheldCompanion.ViewModels
             }
         }
 
-        private void SettingsManager_SettingValueChanged(string? name, object? value, bool temporary, bool initializing)
+        private void SettingsManager_SettingValueChanged(string name, object? value, bool temporary, bool initializing)
         {
             isLoadingDisplay = true;
             try

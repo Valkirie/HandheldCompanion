@@ -105,7 +105,7 @@ namespace HandheldCompanion.Views.Pages
             ManagerFactory.settingsManager.SettingValueChanged -= SettingsManager_SettingValueChanged;
         }
 
-        private void SettingsManager_SettingValueChanged(string? name, object? value, bool temporary, bool initializing)
+        private void SettingsManager_SettingValueChanged(string name, object? value, bool temporary, bool initializing)
         {
             // UI thread
             UIHelper.TryBeginInvoke(() =>
