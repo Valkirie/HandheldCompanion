@@ -50,6 +50,8 @@ public enum DeviceCapabilities : ushort
     OEMCPU = 1024,
     OEMGPU = 2048,
     XGMobile = 4096,
+    DynamicLightingSecondLEDSet = 8192,
+    DynamicLightingFixedSpeed = 16384,
 }
 
 public enum TDPMethod
