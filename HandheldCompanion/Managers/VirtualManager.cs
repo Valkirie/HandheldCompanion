@@ -199,7 +199,7 @@ namespace HandheldCompanion.Managers
                         if (initializing)
                             return;
 
-                        _ = Task.Run(() => SetControllerMode(defaultHIDmode));
+                        _ = SetControllerMode(defaultHIDmode, runInBackground: true);
                     }
                     break;
                 case "HIDstatus":
@@ -212,7 +212,7 @@ namespace HandheldCompanion.Managers
                             return;
                         }
 
-                        _ = Task.Run(() => SetControllerStatus(selectedHIDstatus));
+                        _ = SetControllerStatus(selectedHIDstatus, runInBackground: true);
                     }
                     break;
                 case "DSUEnabled":
@@ -402,14 +402,18 @@ namespace HandheldCompanion.Managers
             return true;
         }
 
-        public static async Task SetControllerMode(HIDmode mode)
+        public static async Task SetControllerMode(HIDmode mode, bool runInBackground = false)
         {
             BeginControllerOperation();
 
             try
             {
                 await controllerLock.WaitAsync().ConfigureAwait(false);
-                await SetControllerModeCore(mode).ConfigureAwait(false);
+                // Establish request order before scheduling background device work.
+                if (runInBackground)
+                    await Task.Run(() => SetControllerModeCore(mode)).ConfigureAwait(false);
+                else
+                    await SetControllerModeCore(mode).ConfigureAwait(false);
             }
             catch { }
             finally
@@ -419,14 +423,17 @@ namespace HandheldCompanion.Managers
             }
         }
 
-        public static async Task SetControllerStatus(HIDstatus status)
+        public static async Task SetControllerStatus(HIDstatus status, bool runInBackground = false)
         {
             BeginControllerOperation();
 
             try
             {
                 await controllerLock.WaitAsync();
-                await SetControllerStatusCore(status);
+                if (runInBackground)
+                    await Task.Run(() => SetControllerStatusCore(status)).ConfigureAwait(false);
+                else
+                    await SetControllerStatusCore(status);
             }
             catch { }
             finally
