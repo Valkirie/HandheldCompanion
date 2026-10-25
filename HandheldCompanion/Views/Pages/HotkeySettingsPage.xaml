@@ -15,7 +15,7 @@
     xmlns:viewmodels="clr-namespace:HandheldCompanion.ViewModels"
     Name="HotkeySettings"
     Title="{l:Static resx:Resources.HotkeysPage_Hotkeys}"
-    Margin="20"
+    Margin="20,48,20,20"
     d:Background="White"
     d:DataContext="{d:DesignInstance Type=viewmodels:HotkeyViewModel}"
     d:DesignHeight="1400"
