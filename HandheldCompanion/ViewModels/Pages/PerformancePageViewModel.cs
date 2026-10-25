@@ -533,6 +533,7 @@ namespace HandheldCompanion.ViewModels
                 {
                     SelectedPreset.FramerateValue = value.FrameLimit.limit;
                     OnPropertyChanged(nameof(SelectedFrameLimit));
+                    OnPropertyChanged(nameof(CustomFrameLimitValue));
                     SubmitSelectedPreset();
                 }
                 else if (selectionChanged)
