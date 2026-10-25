@@ -1,4 +1,5 @@
 using HandheldCompanion.Controllers;
+using HandheldCompanion.Managers;
 using HandheldCompanion.Shared;
 using HandheldCompanion.Utils;
 using System;
@@ -24,8 +25,18 @@ namespace HandheldCompanion.Targets
         public event ConnectStatusChangedEventHandler? StatusChanged;
         public delegate void ConnectStatusChangedEventHandler(VTarget target, VirtualManagerStatus status, int attempt, int maxAttempts);
 
-        protected void RaiseConnected() => Connected?.Invoke(this);
-        protected void RaiseDisconnected() => Disconnected?.Invoke(this);
+        protected void RaiseConnected()
+        {
+            lastInputReport = Array.Empty<byte>();
+            Connected?.Invoke(this);
+        }
+
+        protected void RaiseDisconnected()
+        {
+            lastInputReport = Array.Empty<byte>();
+            Disconnected?.Invoke(this);
+        }
+
         protected void RaiseStatusChanged(VirtualManagerStatus status, int attempt, int maxAttempts) => StatusChanged?.Invoke(this, status, attempt, maxAttempts);
 
         protected bool isDisconnecting;
@@ -40,9 +51,13 @@ namespace HandheldCompanion.Targets
 
         /// <summary>Pre-allocated report buffer sized to <see cref="InputLength"/>. Allocated once in each subclass constructor.</summary>
         protected byte[] _reportBuffer = Array.Empty<byte>();
+        private byte[] lastInputReport = Array.Empty<byte>();
 
         protected virtual string DeviceType => string.Empty;
         public virtual int? MasterIntervalOverrideHz => null;
+
+        // Targets without gyro/accel fields never need a report for motion alone.
+        public virtual bool HasMotion => true;
 
         public bool IsConnected = false;
 
@@ -94,10 +109,27 @@ namespace HandheldCompanion.Targets
 
             try
             {
-                SendInput(BuildReport(inputs, gamepadMotion));
+                byte[] report = BuildReport(inputs, gamepadMotion);
+                // Motion samples must remain continuous, even when their values are identical.
+                bool motionNeedsReport = HasMotion && SensorsManager.ActiveSensorFamily != DeviceUtils.SensorFamily.None;
+                if (!motionNeedsReport && report.AsSpan().SequenceEqual(lastInputReport))
+                    return;
+
+                if (SendInput(report))
+                {
+                    // BuildReport reuses its buffer; cache only a successful send, not the buffer itself.
+                    if (lastInputReport.Length != report.Length)
+                        lastInputReport = new byte[report.Length];
+                    report.CopyTo(lastInputReport, 0);
+                }
+                else
+                {
+                    lastInputReport = Array.Empty<byte>();
+                }
             }
             catch (Exception ex)
             {
+                lastInputReport = Array.Empty<byte>();
                 LogManager.LogError(ex.Message);
             }
         }
