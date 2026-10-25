@@ -408,7 +408,8 @@ namespace HandheldCompanion.ViewModels
 
                 if (value != BatteryChargeLimitPercent)
                 {
-                    ManagerFactory.settingsManager.SetProperty("BatteryChargeLimitPercent", value);
+                    // The setting is Int32; passing the slider's double value is rejected.
+                    ManagerFactory.settingsManager.SetProperty("BatteryChargeLimitPercent", (int)Math.Round(value));
                     OnPropertyChanged(nameof(BatteryChargeLimitPercent));
                 }
             }
@@ -1096,10 +1097,11 @@ namespace HandheldCompanion.ViewModels
             switch (name)
             {
                 case "BatteryChargeLimit":
-                    BatteryChargeLimit = Convert.ToBoolean(value);
+                    // The setting is already updated, so the setter would skip notification.
+                    OnPropertyChanged(nameof(BatteryChargeLimit));
                     break;
                 case "BatteryChargeLimitPercent":
-                    BatteryChargeLimitPercent = Convert.ToDouble(value);
+                    OnPropertyChanged(nameof(BatteryChargeLimitPercent));
                     break;
                 case "LEDSettingsUseAccentColor":
                     UpdateAccentColorState(Convert.ToBoolean(value));
