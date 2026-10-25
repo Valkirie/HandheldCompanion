@@ -307,19 +307,50 @@ namespace HandheldCompanion.Views.Pages
             if (!IsLoaded)
                 return;
 
+            // Settings synchronization must not replace saved custom colors with the accent.
+            if (MatchAccentColor.IsOn == ManagerFactory.settingsManager.GetBoolean("LEDSettingsUseAccentColor"))
+                return;
+
             if (MatchAccentColor.IsOn)
+            {
+                SaveColor(true);
+                SaveColor(false);
                 SetAccentColor();
+            }
+            else
+            {
+                RestoreColor(true);
+                RestoreColor(false);
+            }
 
             ManagerFactory.settingsManager.SetProperty("LEDSettingsUseAccentColor", MatchAccentColor.IsOn);
         }
 
+        private void SaveColor(bool main)
+        {
+            string name = main ? "LEDMainColor" : "LEDSecondColor";
+            ManagerFactory.settingsManager.SetProperty(name + "Saved", ManagerFactory.settingsManager.GetString(name));
+        }
+
+        private void RestoreColor(bool main)
+        {
+            string name = main ? "LEDMainColor" : "LEDSecondColor";
+            string saved = ManagerFactory.settingsManager.GetString(name + "Saved");
+            if (string.IsNullOrEmpty(saved))
+                return;
+
+            ManagerFactory.settingsManager.SetProperty(name, saved);
+            (main ? MainColorPicker : SecondColorPicker).SelectedColor = ManagerFactory.settingsManager.GetColor(name);
+        }
+
         private void SetAccentColor()
         {
-            MainColorPicker.SelectedColor = (Color)ColorConverter.ConvertFromString(Convert.ToString(App.uiSettings.GetColorValue(UIColorType.Accent).ToString()));
-            SecondColorPicker.SelectedColor = (Color)ColorConverter.ConvertFromString(Convert.ToString(App.uiSettings.GetColorValue(UIColorType.Accent).ToString()));
+            Color accent = (Color)ColorConverter.ConvertFromString(Convert.ToString(App.uiSettings.GetColorValue(UIColorType.Accent).ToString()));
+            MainColorPicker.SelectedColor = accent;
+            SecondColorPicker.SelectedColor = accent;
 
-            ManagerFactory.settingsManager.SetProperty("LEDMainColor", MainColorPicker.SelectedColor);
-            ManagerFactory.settingsManager.SetProperty("LEDSecondColor", MainColorPicker.SelectedColor);
+            ManagerFactory.settingsManager.SetProperty("LEDMainColor", accent);
+            ManagerFactory.settingsManager.SetProperty("LEDSecondColor", accent);
         }
 
         private void LEDSettingsLevel_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -347,10 +378,7 @@ namespace HandheldCompanion.Views.Pages
             // workaround: NotifyableColor is raising ColorChanged event infinitely
             ColorRoutedEventArgs colorArgs = (ColorRoutedEventArgs)e;
             if (prevMainColor == colorArgs.Color)
-            {
-                MainColorPicker.Color = new NotifyableColor(new PickerControlBase());
                 return;
-            }
             prevMainColor = colorArgs.Color;
 
             if (!IsLoaded)
@@ -364,10 +392,7 @@ namespace HandheldCompanion.Views.Pages
             // workaround: NotifyableColor is raising ColorChanged event infinitely
             ColorRoutedEventArgs colorArgs = (ColorRoutedEventArgs)e;
             if (prevSecondColor == colorArgs.Color)
-            {
-                SecondColorPicker.Color = new NotifyableColor(new PickerControlBase());
                 return;
-            }
             prevSecondColor = colorArgs.Color;
 
             if (!IsLoaded)
