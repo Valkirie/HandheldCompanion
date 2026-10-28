@@ -139,6 +139,13 @@ public static class WinAPI
     internal static extern bool SetupDiCallClassInstaller(DiFunction installFunction, SafeDeviceInfoSetHandle deviceInfoSet, [In] ref DeviceInfoData deviceInfoData);
 
     [DllImport("setupapi.dll", CallingConvention = CallingConvention.Winapi, SetLastError = true)]
+    internal static extern SafeDeviceInfoSetHandle SetupDiCreateDeviceInfoList(IntPtr classGuid, IntPtr hwndParent);
+
+    [DllImport("setupapi.dll", CallingConvention = CallingConvention.Winapi, CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool SetupDiOpenDeviceInfo(SafeDeviceInfoSetHandle deviceInfoSet, string instanceId, IntPtr hwndParent, uint flags, ref DeviceInfoData deviceInfoData);
+
+    [DllImport("setupapi.dll", CallingConvention = CallingConvention.Winapi, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool SetupDiEnumDeviceInfo(SafeDeviceInfoSetHandle deviceInfoSet, int memberIndex, ref DeviceInfoData deviceInfoData);
 

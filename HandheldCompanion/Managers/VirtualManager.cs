@@ -28,6 +28,7 @@ namespace HandheldCompanion.Managers
 
         private static readonly SemaphoreSlim controllerLock = new SemaphoreSlim(1, 1);
         private static int controllerOperationCount;
+        private static long profileRequestVersion;
         public static bool IsBusy => Volatile.Read(ref controllerOperationCount) != 0;
 
         private static readonly Notification controllerStatusNotification = new(
@@ -154,6 +155,8 @@ namespace HandheldCompanion.Managers
 
             IsInitialized = false;
 
+            await Task.Run(ManagerFactory.deviceManager.RemoveStaleDevices).ConfigureAwait(false);
+
             LogManager.LogInformation("{0} has stopped", "VirtualManager");
         }
 
@@ -236,14 +239,17 @@ namespace HandheldCompanion.Managers
 
         private static async void ProfileManager_Applied(Profile profile, UpdateSource source)
         {
-            // SetControllerMode takes care of ignoring identical mode switching
-            if (HIDmode == profile.HID || (profile.HID == HIDmode.NotSelected && HIDmode == defaultHIDmode))
-                return;
+            long version = Interlocked.Increment(ref profileRequestVersion);
+            HIDmode mode = profile.HID;
 
             while (ControllerManager.managerStatus == ControllerManagerStatus.Busy)
+            {
+                if (version != Volatile.Read(ref profileRequestVersion))
+                    return;
                 await Task.Delay(1000);
+            }
 
-            switch (profile.HID)
+            switch (mode)
             {
                 case HIDmode.NoController:
                 case HIDmode.Xbox360Controller:
@@ -251,11 +257,11 @@ namespace HandheldCompanion.Managers
                 case HIDmode.DualSenseController:
                 case HIDmode.SteamDeckController:
                 case HIDmode.SwitchProController:
-                    await SetControllerMode(profile.HID);
+                    await SetControllerMode(mode, false, version);
                     break;
 
                 case HIDmode.NotSelected:
-                    await SetControllerMode(defaultHIDmode);
+                    await SetControllerMode(defaultHIDmode, false, version);
                     break;
             }
         }
@@ -266,12 +272,17 @@ namespace HandheldCompanion.Managers
             if (swapped)
                 return;
 
+            long version = Interlocked.Increment(ref profileRequestVersion);
             while (ControllerManager.managerStatus == ControllerManagerStatus.Busy)
+            {
+                if (version != Volatile.Read(ref profileRequestVersion))
+                    return;
                 await Task.Delay(1000);
+            }
 
             // restore default HID mode
             if (profile.HID != HIDmode.NotSelected)
-                await SetControllerMode(defaultHIDmode);
+                await SetControllerMode(defaultHIDmode, false, version);
         }
 
         public static int CreateTemporaryControllers(int maxCount = 4)
@@ -402,13 +413,22 @@ namespace HandheldCompanion.Managers
             return true;
         }
 
-        public static async Task SetControllerMode(HIDmode mode, bool runInBackground = false)
+        public static Task SetControllerMode(HIDmode mode, bool runInBackground = false)
+        {
+            return SetControllerMode(mode, runInBackground, null);
+        }
+
+        private static async Task SetControllerMode(HIDmode mode, bool runInBackground, long? version)
         {
             BeginControllerOperation();
 
             try
             {
                 await controllerLock.WaitAsync().ConfigureAwait(false);
+                // A profile request may have been superseded while waiting for device work.
+                if (version.HasValue && version.Value != Volatile.Read(ref profileRequestVersion))
+                    return;
+
                 // Establish request order before scheduling background device work.
                 if (runInBackground)
                     await Task.Run(() => SetControllerModeCore(mode)).ConfigureAwait(false);

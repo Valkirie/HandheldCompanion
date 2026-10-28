@@ -18,7 +18,9 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Capabilities = HandheldCompanion.Managers.Hid.Capabilities;
+using PnPDeviceNotFoundException = Nefarius.Utilities.DeviceManagement.Exceptions.PnPDeviceNotFoundException;
 using Timer = System.Timers.Timer;
+using Win32Exception = System.ComponentModel.Win32Exception;
 
 namespace HandheldCompanion.Managers;
 
@@ -1010,10 +1012,159 @@ public class DeviceManager : IManager
         }
     }
 
-    public string[]? GetDevices(Guid? classGuid)
+    internal static string[] SelectStaleDevices(IEnumerable<(string InstanceId, Guid ContainerId, bool IsUsbipRoot, bool? IsPresent)> devices)
+    {
+        var snapshot = devices.ToArray();
+        var containers = snapshot.Where(d => d.ContainerId != Guid.Empty
+                && d.InstanceId.StartsWith(@"USB\VID_", StringComparison.OrdinalIgnoreCase)
+                && d.IsUsbipRoot)
+            .Select(d => d.ContainerId).ToHashSet();
+        containers.ExceptWith(snapshot.Where(d => d.IsPresent != false).Select(d => d.ContainerId));
+
+        // Detached HID children can lose their parent link, but retain their container ID.
+        return snapshot.Where(d => d.IsPresent == false && containers.Contains(d.ContainerId)
+                && (d.InstanceId.StartsWith(@"USB\", StringComparison.OrdinalIgnoreCase)
+                    || d.InstanceId.StartsWith(@"HID\", StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(d => d.IsUsbipRoot)
+            .Select(d => d.InstanceId).ToArray();
+    }
+
+    internal void RemoveStaleDevices()
+    {
+        try
+        {
+            var snapshot = ReadSnapshot();
+            if (snapshot is null)
+            {
+                LogManager.LogWarning("USBIP cleanup skipped: device inventory is incomplete");
+                return;
+            }
+
+            string[] candidates = SelectStaleDevices(snapshot);
+            LogManager.LogInformation("USBIP cleanup inspected {0} device instances; selected {1} stale instances", snapshot.Length, candidates.Length);
+            if (candidates.Length == 0)
+                return;
+
+            using var deviceInfoSet = WinAPI.SetupDiCreateDeviceInfoList(IntPtr.Zero, IntPtr.Zero);
+            if (deviceInfoSet.IsInvalid)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            var byInstanceId = snapshot.ToDictionary(d => d.InstanceId, StringComparer.OrdinalIgnoreCase);
+            int removed = 0;
+            foreach (var container in candidates.GroupBy(id => byInstanceId[id].ContainerId))
+            {
+                if (snapshot.Any(d => d.ContainerId == container.Key && IsPresent(d.InstanceId) != false))
+                    continue;
+                bool failed = false;
+                foreach (string instanceId in container)
+                {
+                    if (failed && byInstanceId[instanceId].IsUsbipRoot)
+                        continue;
+                    try
+                    {
+                        var device = PnPDevice.GetDeviceByInstanceId(instanceId, DeviceLocationFlags.Phantom);
+                        if (device.GetProperty<Guid>(DevicePropertyKey.Device_ContainerId) != container.Key || IsPresent(instanceId) != false)
+                        {
+                            failed = true;
+                            break;
+                        }
+                        var deviceInfo = new DeviceInfoData { Size = Marshal.SizeOf<DeviceInfoData>() };
+                        if (!WinAPI.SetupDiOpenDeviceInfo(deviceInfoSet, instanceId, IntPtr.Zero, 0, ref deviceInfo))
+                            throw new Win32Exception(Marshal.GetLastWin32Error());
+                        if (IsPresent(instanceId) != false)
+                        {
+                            failed = true;
+                            break;
+                        }
+                        // Open this exact instance; Uninstall() re-enumerates every device for each removal.
+                        if (!WinAPI.SetupDiCallClassInstaller(DiFunction.Remove, deviceInfoSet, ref deviceInfo))
+                            throw new Win32Exception(Marshal.GetLastWin32Error());
+                        removed++;
+                        LogManager.LogTrace("USBIP cleanup removed {0}", instanceId);
+                    }
+                    catch (PnPDeviceNotFoundException) { }
+                    catch (Exception ex)
+                    {
+                        failed = true;
+                        LogManager.LogWarning("USBIP cleanup could not remove {0}: {1}", instanceId, ex.Message);
+                    }
+                }
+            }
+            var candidateIds = candidates.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            int? remaining = GetDevices(null, presentOnly: false)?.Count(candidateIds.Contains);
+            LogManager.LogInformation("USBIP cleanup: {0} removals succeeded; {1} of {2} candidate instances remain", removed, remaining?.ToString() ?? "unknown", candidates.Length);
+        }
+        catch (Exception ex)
+        {
+            LogManager.LogWarning("USBIP cleanup failed: {0}", ex.Message);
+        }
+    }
+
+    private (string InstanceId, Guid ContainerId, bool IsUsbipRoot, bool? IsPresent)[]? ReadSnapshot()
+    {
+        var instanceIds = GetDevices(null, presentOnly: false);
+        if (instanceIds is null)
+            return null;
+        var snapshot = new List<(string InstanceId, Guid ContainerId, bool IsUsbipRoot, bool? IsPresent)>();
+        foreach (string instanceId in instanceIds)
+        {
+            Guid containerId = Guid.Empty;
+            try
+            {
+                var device = PnPDevice.GetDeviceByInstanceId(instanceId, DeviceLocationFlags.Phantom);
+                containerId = device.GetProperty<Guid>(DevicePropertyKey.Device_ContainerId);
+                if (containerId == Guid.Empty)
+                    continue;
+                bool isUsbipRoot = instanceId.StartsWith(@"USB\VID_", StringComparison.OrdinalIgnoreCase)
+                    && !instanceId.Contains("&MI_", StringComparison.OrdinalIgnoreCase)
+                    && !instanceId.Contains("&IG_", StringComparison.OrdinalIgnoreCase)
+                    && HasUsbipAncestor(device);
+                snapshot.Add((instanceId, containerId, isUsbipRoot, IsPresent(instanceId)));
+            }
+            catch (PnPDeviceNotFoundException) { }
+            catch (Exception ex)
+            {
+                LogManager.LogWarning("USBIP cleanup could not inspect {0}: {1}", instanceId, ex.Message);
+                if (containerId == Guid.Empty)
+                    return null;
+                snapshot.Add((instanceId, containerId, false, null));
+            }
+        }
+        return snapshot.ToArray();
+    }
+
+    private static bool HasUsbipAncestor(PnPDevice device)
+    {
+        try
+        {
+            for (int depth = 0; depth < 16; depth++)
+            {
+                if (string.Equals(device.GetProperty<string>(DevicePropertyKey.Device_Service), "usbip2_ude", StringComparison.OrdinalIgnoreCase))
+                    return true;
+                string? parent = device.GetProperty<string>(DevicePropertyKey.Device_Parent);
+                if (string.IsNullOrEmpty(parent))
+                    return false;
+                device = PnPDevice.GetDeviceByInstanceId(parent, DeviceLocationFlags.Phantom);
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    private static bool? IsPresent(string instanceId)
+    {
+        try
+        {
+            PnPDevice.GetDeviceByInstanceId(instanceId);
+            return true;
+        }
+        catch (PnPDeviceNotFoundException) { return false; }
+        catch { return null; }
+    }
+
+    public string[]? GetDevices(Guid? classGuid, bool presentOnly = true)
     {
         string? filter = null;
-        int flags = CM_GETIDLIST_FILTER_PRESENT;
+        int flags = presentOnly ? CM_GETIDLIST_FILTER_PRESENT : 0;
 
         if (classGuid is not null)
         {
