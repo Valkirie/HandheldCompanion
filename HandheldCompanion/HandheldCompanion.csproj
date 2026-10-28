@@ -69,6 +69,7 @@
 		<None Remove="Resources\controller_3_big.png" />
 		<None Remove="Resources\controller_4_big.png" />
 		<None Remove="Resources\controller_6_big.png" />
+		<None Remove="Resources\DeviceImages\device_acer_atlas8.png" />
 		<None Remove="Resources\DeviceImages\device_aya_next2.png" />
 		<None Remove="Resources\DeviceImages\device_gpd5.png" />
 		<None Remove="Resources\DeviceImages\device_legion_go2.png" />
@@ -160,6 +161,7 @@
 		<Resource Include="Resources\Controllers\controller_3_big.png" />
 		<Resource Include="Resources\Controllers\controller_4_big.png" />
 		<Resource Include="Resources\Controllers\controller_6_big.png" />
+		<Resource Include="Resources\DeviceImages\device_acer_atlas8.png" />
 		<Resource Include="Resources\DeviceImages\device_aya_next2.png" />
 		<Resource Include="Resources\DeviceImages\device_gpd5.png" />
 		<Resource Include="Resources\DeviceImages\device_legion_go2.png" />
@@ -2331,6 +2333,9 @@
 		  <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
 		<None Update="Resources\Devices\AOKZOEA1.json">
+		  <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+		<None Update="Resources\Devices\Atlas8.json">
 		  <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
 		<None Update="Resources\Devices\AYANEO2.json">

@@ -1,6 +1,7 @@
 using HandheldCompanion.Commands.Functions.HC;
 using HandheldCompanion.Commands.Functions.Windows;
 using HandheldCompanion.Controllers;
+using HandheldCompanion.Devices.Acer;
 using HandheldCompanion.Devices.AYANEO;
 using HandheldCompanion.Devices.Lenovo;
 using HandheldCompanion.Devices.MSI;
@@ -758,6 +759,18 @@ public abstract class IDevice
 
         switch (ManufacturerName)
         {
+            case "PTL":
+                {
+                    switch (ProductName)
+                    {
+                        case "Predator PA08-I51":
+                        case "PA08-I51":
+                            device = new Atlas8();
+                            break;
+                    }
+                }
+                break;
+
             case "SHENZHEN MEIGAO ELECTRONIC EQUIPMENT CO.,LTD":
                 {
                     switch (ProductName)
