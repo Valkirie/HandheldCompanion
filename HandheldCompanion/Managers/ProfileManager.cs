@@ -44,6 +44,7 @@ public class ProfileManager : IManager
 
     private object profileLock = new();
     private readonly object profileTransitionLock = new();
+    private readonly object fileNameLock = new();
     private long profileVersion;
     private Profile? currentProfile;
 
@@ -987,8 +988,7 @@ public class ProfileManager : IManager
 
     public void DeleteProfile(Profile profile)
     {
-        string profilePath = Path.Combine(ManagerPath, profile.GetFileName());
-        pendingDeletion.TryAdd(profilePath, 0);
+        string profilePath = Path.Combine(ManagerPath, string.IsNullOrEmpty(profile.FileName) ? profile.GetFileName() : profile.FileName);
 
         if (profiles.ContainsKey(profile.Guid))
         {
@@ -1010,7 +1010,13 @@ public class ProfileManager : IManager
 
             lock (profileTransitionLock)
             {
-                profiles.TryRemove(profile.Guid, out Profile? removedValue);
+                lock (fileNameLock)
+                {
+                    profilePath = Path.Combine(ManagerPath, string.IsNullOrEmpty(profile.FileName) ? profile.GetFileName() : profile.FileName);
+                    pendingDeletion.TryAdd(profilePath, 0);
+                    FileUtils.FileDelete(profilePath);
+                    profiles.TryRemove(profile.Guid, out Profile? removedValue);
+                }
 
                 if (IsCurrentProfile(profile))
                 {
@@ -1035,50 +1041,62 @@ public class ProfileManager : IManager
             LogManager.LogInformation("Deleted {0}: {1}", (profile.IsSubProfile ? "subprofile" : "profile"), profilePath);
         }
 
-        FileUtils.FileDelete(profilePath);
     }
 
     public void SerializeProfile(Profile profile)
     {
-        // prepare for writing
-        string profilePath = Path.Combine(ManagerPath, profile.GetFileName());
-        pendingCreation.TryAdd(profilePath, 0);
-
-        Profile snapshot;
-        lock (profile.SyncRoot)
+        // ponytail: serialize file operations globally; use per-profile reservations if disk contention grows.
+        lock (fileNameLock)
         {
-            lock (profile.Layout.SyncRoot)
+            if (!profiles.TryGetValue(profile.Guid, out Profile? registered) || !ReferenceEquals(registered, profile))
+                return;
+
+            EnsureUniqueFileName(profile);
+            string fileName = profile.GetFileName();
+            string profilePath = Path.Combine(ManagerPath, fileName);
+            string? oldFileName = profile.FileName;
+            string temporaryPath = Path.Combine(ManagerPath, Path.GetRandomFileName());
+
+            try
             {
-                // update profile version to current build
-                profile.Version = App.CurrentVersion;
-                snapshot = (Profile)profile.Clone();
+                Profile snapshot;
+                lock (profile.SyncRoot)
+                {
+                    lock (profile.Layout.SyncRoot)
+                    {
+                        profile.Version = App.CurrentVersion;
+                        snapshot = (Profile)profile.Clone();
+                    }
+                }
+
+                string jsonString = JsonConvert.SerializeObject(snapshot, Formatting.Indented, new JsonSerializerSettings
+                {
+                    TypeNameHandling = TypeNameHandling.All
+                });
+
+                File.WriteAllText(temporaryPath, jsonString);
+                pendingCreation.TryAdd(profilePath, 0);
+                File.Move(temporaryPath, profilePath, fileName.Equals(oldFileName, StringComparison.OrdinalIgnoreCase));
+                profile.FileName = fileName;
+
+                // Keep the previous file until its replacement has been written successfully.
+                if (!string.IsNullOrEmpty(oldFileName) && !oldFileName.Equals(fileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    string oldPath = Path.Combine(ManagerPath, oldFileName);
+                    pendingDeletion.TryAdd(oldPath, 0);
+                    File.Delete(oldPath);
+                }
+            }
+            catch (Exception ex)
+            {
+                pendingCreation.TryRemove(profilePath, out _);
+                LogManager.LogError("Could not save profile: {0}. {1}", profilePath, ex.Message);
+            }
+            finally
+            {
+                FileUtils.FileDelete(temporaryPath);
             }
         }
-
-        string jsonString = JsonConvert.SerializeObject(snapshot, Formatting.Indented, new JsonSerializerSettings
-        {
-            TypeNameHandling = TypeNameHandling.All
-        });
-
-        try
-        {
-            // delete old file if fileName has changed
-            if (!string.IsNullOrEmpty(profile.FileName) && !profile.FileName.Equals(profile.GetFileName(), StringComparison.InvariantCultureIgnoreCase))
-            {
-                string oldPath = Path.Combine(ManagerPath, profile.FileName);
-                pendingDeletion.TryAdd(oldPath, 0);
-                File.Delete(oldPath);
-            }
-
-            if (FileUtils.IsFileWritable(profilePath))
-            {
-                // update profile filename
-                profile.FileName = profile.GetFileName();
-
-                File.WriteAllText(profilePath, jsonString);
-            }
-        }
-        catch { }
     }
 
     private void SanitizeProfile(Profile profile, UpdateSource source = UpdateSource.Background)
@@ -1161,12 +1179,37 @@ public class ProfileManager : IManager
         }
     }
 
+    private void EnsureUniqueFileName(Profile profile)
+    {
+        string baseName = profile.Name;
+        for (int idx = 2; IsFileNameTaken(profile); idx++)
+            profile.Name = $"{baseName} ({idx})";
+    }
+
+    private bool IsFileNameTaken(Profile profile)
+    {
+        string fileName = profile.GetFileName();
+        return profiles.Values.Any(p => p.Guid != profile.Guid &&
+            (fileName.Equals(p.GetFileName(), StringComparison.OrdinalIgnoreCase) ||
+             fileName.Equals(p.FileName, StringComparison.OrdinalIgnoreCase))) ||
+            (!fileName.Equals(profile.FileName, StringComparison.OrdinalIgnoreCase) &&
+             File.Exists(Path.Combine(ManagerPath, fileName)));
+    }
+
     public void UpdateOrCreateProfile(Profile profile, UpdateSource source = UpdateSource.Background, bool apply = true)
     {
         if (!HasValidProfileName(profile))
         {
             LogManager.LogWarning("Ignored profile update/create with empty name. Guid: {0}, Source: {1}", profile.Guid, source);
             return;
+        }
+
+        // Reject superseded artwork work before it can perform any update side effects.
+        lock (fileNameLock)
+        {
+            if (source == UpdateSource.LibraryUpdate &&
+                (!profiles.TryGetValue(profile.Guid, out Profile? registered) || !ReferenceEquals(registered, profile)))
+                return;
         }
 
         bool isCurrent;
@@ -1233,8 +1276,18 @@ public class ProfileManager : IManager
             prevWrapper = prevProfile.XInputPlus;
         }
 
-        // update database
-        profiles[profile.Guid] = profile;
+        lock (fileNameLock)
+        {
+            // Artwork refreshes retain their instance across awaits; an overwrite supersedes it.
+            if (source == UpdateSource.LibraryUpdate &&
+                (!profiles.TryGetValue(profile.Guid, out Profile? registered) || !ReferenceEquals(registered, profile)))
+                return;
+
+            if (source != UpdateSource.Serializer)
+                EnsureUniqueFileName(profile);
+
+            profiles[profile.Guid] = profile;
+        }
 
         // refresh error code
         SanitizeProfile(profile, source);
@@ -1279,6 +1332,16 @@ public class ProfileManager : IManager
 
         // serialize profile
         SerializeProfile(profile);
+
+        // Child filenames include the parent's name, including changes made before this update.
+        if (!profile.IsSubProfile && source != UpdateSource.Serializer)
+        {
+            foreach (Profile subProfile in GetSubProfilesFromProfile(profile).ToList())
+            {
+                if (!string.Equals(subProfile.FileName, subProfile.GetFileName(), StringComparison.OrdinalIgnoreCase))
+                    SerializeProfile(subProfile);
+            }
+        }
     }
 
     public bool UpdateProfileCloaking(Profile profile)

@@ -128,6 +128,9 @@ public partial class ProfilesPage : Page
                 switch (dialogTask.Result)
                 {
                     case ContentDialogResult.Primary:
+                        // Overwrite the existing identity and file, preserving its subprofiles.
+                        profile.Guid = parentProfile.Guid;
+                        profile.FileName = parentProfile.FileName;
                         exists = false;
                         break;
                     case ContentDialogResult.Secondary:
