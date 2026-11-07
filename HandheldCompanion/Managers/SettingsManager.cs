@@ -96,6 +96,9 @@ public class SettingsManager : IManager
     }
 
     public void SetProperty(string name, object? value, bool force = false, bool temporary = false)
+        => TrySetProperty(name, value, force, temporary);
+
+    public bool TrySetProperty(string name, object? value, bool force = false, bool temporary = false, bool notify = true)
     {
         lock (settingsLock)
         {
@@ -107,11 +110,11 @@ public class SettingsManager : IManager
                 {
                     case "StringCollection":
                         if (prevValue.Equals(value) && !force)
-                            return;
+                            return true;
                         break;
                     default:
                         if (prevValue.ToString() == value?.ToString() && !force)
-                            return;
+                            return true;
                         break;
                 }
             }
@@ -126,21 +129,30 @@ public class SettingsManager : IManager
                     break;
             }
 
+            object? storedValue = null;
+            bool settingAssigned = false;
             try
             {
                 if (!temporary)
                 {
+                    storedValue = Properties.Settings.Default[name];
                     Properties.Settings.Default[name] = value;
+                    settingAssigned = true;
                     Properties.Settings.Default.Save();
                 }
 
                 // update internal settings dictionary (used for temporary settings)
                 Settings[name] = value;
 
-                if (Status.HasFlag(ManagerStatus.Initialized) || force)
+                if (notify && (Status.HasFlag(ManagerStatus.Initialized) || force))
                     notifications.Enqueue(() => SettingValueChanged?.Invoke(name, value, temporary, false));
             }
-            catch (Exception) { return; }
+            catch (Exception)
+            {
+                if (settingAssigned)
+                    Properties.Settings.Default[name] = storedValue;
+                return false;
+            }
         }
 
         try
@@ -149,7 +161,9 @@ public class SettingsManager : IManager
         }
         catch (Exception) { }
 
-        DispatchNotifications();
+        if (notify)
+            DispatchNotifications();
+        return true;
     }
 
     private void DispatchNotifications()
