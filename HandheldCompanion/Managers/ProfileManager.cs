@@ -17,7 +17,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -44,7 +43,7 @@ public class ProfileManager : IManager
 
     private object profileLock = new();
     private readonly object profileTransitionLock = new();
-    private readonly object fileNameLock = new();
+    private readonly object profileFileLock = new();
     private long profileVersion;
     private Profile? currentProfile;
 
@@ -67,7 +66,7 @@ public class ProfileManager : IManager
         profileWatcher = new FileSystemWatcher
         {
             Path = ManagerPath,
-            EnableRaisingEvents = true,
+            EnableRaisingEvents = false,
             IncludeSubdirectories = true,
             Filter = "*.json",
             NotifyFilter = NotifyFilters.FileName | NotifyFilters.Size
@@ -84,14 +83,7 @@ public class ProfileManager : IManager
 
     public bool RenameCollection(Guid id, string newName) => collectionHelper.RenameCollection(id, newName);
 
-    // match the standard GUID pattern
-    private Regex guidRegex = new Regex(@"[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}");
-
-    private static bool HasValidProfileName(Profile profile)
-    {
-        profile.Name = profile.Name?.Trim() ?? string.Empty;
-        return !string.IsNullOrWhiteSpace(profile.Name);
-    }
+    private static bool HasValidProfileName(Profile profile) => !string.IsNullOrWhiteSpace(profile.Name);
 
     public override void Start()
     {
@@ -102,11 +94,39 @@ public class ProfileManager : IManager
 
         // process existing profiles
         string[] fileEntries = Directory.GetFiles(ManagerPath, "*.json", SearchOption.AllDirectories);
-        string[] sorted = fileEntries.OrderBy(f => guidRegex.IsMatch(Path.GetFileNameWithoutExtension(f)))
-            .ThenBy(f => Path.GetFileNameWithoutExtension(f)).ToArray();
+        List<Profile> loadedProfiles = fileEntries.Select(ReadProfile).OfType<Profile>().ToList();
+        // Prefer completed migrations, then load parents before children regardless of filename order.
+        IEnumerable<Profile> sorted = loadedProfiles
+            .OrderByDescending(p => p.FileName.Equals(p.GetFileName(), StringComparison.OrdinalIgnoreCase))
+            .ThenBy(p => p.FileName, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(p => p.Guid).Select(group => group.First())
+            .OrderByDescending(p => p.Default).ThenBy(p => p.IsSubProfile);
 
-        foreach (string fileName in sorted)
-            ProcessProfile(fileName, false);
+        foreach (Profile profile in sorted)
+            ProcessProfile(profile, Path.Combine(ManagerPath, profile.FileName));
+
+        foreach (Profile profile in profiles.Values)
+            if (!profile.FileName.Equals(profile.GetFileName(), StringComparison.OrdinalIgnoreCase))
+                SerializeProfile(profile);
+
+        // A crash after saving but before cleanup can leave a second copy of the same GUID.
+        foreach (Profile loaded in loadedProfiles)
+        {
+            if (profiles.TryGetValue(loaded.Guid, out Profile? registered) &&
+                registered.FileName.Equals(registered.GetFileName(), StringComparison.OrdinalIgnoreCase) &&
+                !loaded.FileName.Equals(registered.FileName, StringComparison.OrdinalIgnoreCase) &&
+                File.Exists(Path.Combine(ManagerPath, registered.FileName)))
+            {
+                try
+                {
+                    File.Delete(Path.Combine(ManagerPath, loaded.FileName));
+                }
+                catch (Exception ex)
+                {
+                    LogManager.LogError("Could not remove legacy profile: {0}. {1}", loaded.FileName, ex.Message);
+                }
+            }
+        }
 
         // check for default profile
         if (!HasDefault())
@@ -127,8 +147,11 @@ public class ProfileManager : IManager
         }
 
         // profile watcher events
+        pendingCreation.Clear();
+        pendingDeletion.Clear();
         profileWatcher.Created += ProfileCreated;
         profileWatcher.Deleted += ProfileDeleted;
+        profileWatcher.EnableRaisingEvents = true;
 
         // manage events
         ManagerFactory.processManager.ForegroundChanged += ProcessManager_ForegroundChanged;
@@ -183,6 +206,7 @@ public class ProfileManager : IManager
         base.PrepareStop();
 
         // profile watcher events
+        profileWatcher.EnableRaisingEvents = false;
         profileWatcher.Created -= ProfileCreated;
         profileWatcher.Deleted -= ProfileDeleted;
 
@@ -714,16 +738,19 @@ public class ProfileManager : IManager
 
     private void ProfileDeleted(object sender, FileSystemEventArgs e)
     {
-        if (pendingDeletion.TryRemove(e.FullPath, out _))
-            return;
+        lock (profileFileLock)
+        {
+            // Atomic replacement can report deletion before the new file is in place.
+            if (pendingDeletion.TryRemove(e.FullPath, out _) || File.Exists(e.FullPath))
+                return;
+        }
 
-        string deletedFileName = Path.GetFileName(e.FullPath);
+        string deletedFileName = Path.GetRelativePath(ManagerPath, e.FullPath);
         if (string.IsNullOrEmpty(deletedFileName))
             return;
 
         Profile? profile = profiles.Values.FirstOrDefault(p =>
-            (!string.IsNullOrEmpty(p.FileName) && p.FileName.Equals(deletedFileName, StringComparison.InvariantCultureIgnoreCase))
-            || p.GetFileName().Equals(deletedFileName, StringComparison.InvariantCultureIgnoreCase));
+            p.FileName.Equals(deletedFileName, StringComparison.OrdinalIgnoreCase));
 
         // couldn't find a matching profile
         if (profile is null)
@@ -796,10 +823,9 @@ public class ProfileManager : IManager
         }
     }
 
-    private void ProcessProfile(string fileName, bool imported = false)
+    private Profile? ReadProfile(string fileName)
     {
         Profile? profile;
-        UpdateSource updateSource = UpdateSource.Serializer;
 
         try
         {
@@ -807,7 +833,7 @@ public class ProfileManager : IManager
             if (string.IsNullOrEmpty(rawName))
             {
                 LogManager.LogError("Could not parse profile: {0}. {1}", fileName, "Profile has an incorrect file name.");
-                return;
+                return null;
             }
 
             string? json = null;
@@ -849,30 +875,54 @@ public class ProfileManager : IManager
                 profile = JsonConvert.DeserializeObject<Profile>(json, serializerSettings);
             }
             if (profile is null)
-                return;
+                return null;
 
             // store fileName
-            profile.FileName = Path.GetFileName(fileName);
+            profile.FileName = Path.GetRelativePath(ManagerPath, fileName);
         }
         catch (Exception ex)
         {
             LogManager.LogError("Could not parse profile: {0}. {1}", fileName, ex.Message);
-            return;
+            return null;
         }
 
         // failed to parse, profile has no name
         if (!HasValidProfileName(profile))
         {
             LogManager.LogError("Corrupted profile: {0}. Profile has an empty name.", fileName);
-            return;
+            return null;
+        }
+
+        if (profile.Guid == Guid.Empty)
+        {
+            LogManager.LogError("Corrupted profile: {0}. Profile has an empty GUID.", fileName);
+            return null;
         }
 
         // failed to parse, profile has no path, no launchstring and non generic platform (can't be matched to any process, can't be a subprofile since it has no parent path, and is not default)
         if (!profile.Default && string.IsNullOrWhiteSpace(profile.Path) && string.IsNullOrEmpty(profile.LaunchString) && profile.PlatformType == Platforms.GamePlatform.Generic)
         {
             LogManager.LogError("Corrupted profile: {0}. Profile has an empty path, launchstring and non generic platform.", fileName);
-            return;
+            return null;
         }
+
+        return profile;
+    }
+
+    private void ProcessProfile(string fileName, bool imported = false)
+    {
+        Profile? profile = ReadProfile(fileName);
+        if (profile is not null)
+            ProcessProfile(profile, fileName, imported);
+    }
+
+    private void ProcessProfile(Profile profile, string fileName, bool imported = false)
+    {
+        UpdateSource updateSource = UpdateSource.Serializer;
+
+        if (profiles.TryGetValue(profile.Guid, out Profile? existing) &&
+            (!imported || profile.FileName.Equals(existing.FileName, StringComparison.OrdinalIgnoreCase)))
+            return;
 
         if (imported)
         {
@@ -923,18 +973,19 @@ public class ProfileManager : IManager
             // delete file and exit if user decided to skip this profile
             if (skipImported)
             {
+                pendingDeletion.TryAdd(fileName, 0);
                 File.Delete(fileName);
                 return;
             }
+
+            if (profiles.ContainsKey(profile.Guid))
+                profile.Guid = Guid.NewGuid();
         }
 
         // if a profile for this path exists, make this one a subprofile
         bool alreadyExist = Contains(profile.Path);
         if (alreadyExist && !profile.IsSubProfile)
         {
-            // delete current file
-            File.Delete(fileName);
-
             // skip if identical
             Profile mainProfile = GetProfileFromPath(profile.Path, true, true);
             if (mainProfile.Arguments.Equals(profile.Arguments))
@@ -957,6 +1008,10 @@ public class ProfileManager : IManager
         }
 
         UpdateOrCreateProfile(profile, updateSource);
+
+        if (imported && updateSource == UpdateSource.Serializer &&
+            !profile.FileName.Equals(profile.GetFileName(), StringComparison.OrdinalIgnoreCase))
+            SerializeProfile(profile);
 
         // default specific
         if (profile.Default)
@@ -988,7 +1043,7 @@ public class ProfileManager : IManager
 
     public void DeleteProfile(Profile profile)
     {
-        string profilePath = Path.Combine(ManagerPath, string.IsNullOrEmpty(profile.FileName) ? profile.GetFileName() : profile.FileName);
+        string profilePath;
 
         if (profiles.ContainsKey(profile.Guid))
         {
@@ -1010,7 +1065,7 @@ public class ProfileManager : IManager
 
             lock (profileTransitionLock)
             {
-                lock (fileNameLock)
+                lock (profileFileLock)
                 {
                     profilePath = Path.Combine(ManagerPath, string.IsNullOrEmpty(profile.FileName) ? profile.GetFileName() : profile.FileName);
                     pendingDeletion.TryAdd(profilePath, 0);
@@ -1046,12 +1101,11 @@ public class ProfileManager : IManager
     public void SerializeProfile(Profile profile)
     {
         // ponytail: serialize file operations globally; use per-profile reservations if disk contention grows.
-        lock (fileNameLock)
+        lock (profileFileLock)
         {
             if (!profiles.TryGetValue(profile.Guid, out Profile? registered) || !ReferenceEquals(registered, profile))
                 return;
 
-            EnsureUniqueFileName(profile);
             string fileName = profile.GetFileName();
             string profilePath = Path.Combine(ManagerPath, fileName);
             string? oldFileName = profile.FileName;
@@ -1179,23 +1233,6 @@ public class ProfileManager : IManager
         }
     }
 
-    private void EnsureUniqueFileName(Profile profile)
-    {
-        string baseName = profile.Name;
-        for (int idx = 2; IsFileNameTaken(profile); idx++)
-            profile.Name = $"{baseName} ({idx})";
-    }
-
-    private bool IsFileNameTaken(Profile profile)
-    {
-        string fileName = profile.GetFileName();
-        return profiles.Values.Any(p => p.Guid != profile.Guid &&
-            (fileName.Equals(p.GetFileName(), StringComparison.OrdinalIgnoreCase) ||
-             fileName.Equals(p.FileName, StringComparison.OrdinalIgnoreCase))) ||
-            (!fileName.Equals(profile.FileName, StringComparison.OrdinalIgnoreCase) &&
-             File.Exists(Path.Combine(ManagerPath, fileName)));
-    }
-
     public void UpdateOrCreateProfile(Profile profile, UpdateSource source = UpdateSource.Background, bool apply = true)
     {
         if (!HasValidProfileName(profile))
@@ -1205,7 +1242,7 @@ public class ProfileManager : IManager
         }
 
         // Reject superseded artwork work before it can perform any update side effects.
-        lock (fileNameLock)
+        lock (profileFileLock)
         {
             if (source == UpdateSource.LibraryUpdate &&
                 (!profiles.TryGetValue(profile.Guid, out Profile? registered) || !ReferenceEquals(registered, profile)))
@@ -1276,15 +1313,12 @@ public class ProfileManager : IManager
             prevWrapper = prevProfile.XInputPlus;
         }
 
-        lock (fileNameLock)
+        lock (profileFileLock)
         {
             // Artwork refreshes retain their instance across awaits; an overwrite supersedes it.
             if (source == UpdateSource.LibraryUpdate &&
                 (!profiles.TryGetValue(profile.Guid, out Profile? registered) || !ReferenceEquals(registered, profile)))
                 return;
-
-            if (source != UpdateSource.Serializer)
-                EnsureUniqueFileName(profile);
 
             profiles[profile.Guid] = profile;
         }
@@ -1332,16 +1366,6 @@ public class ProfileManager : IManager
 
         // serialize profile
         SerializeProfile(profile);
-
-        // Child filenames include the parent's name, including changes made before this update.
-        if (!profile.IsSubProfile && source != UpdateSource.Serializer)
-        {
-            foreach (Profile subProfile in GetSubProfilesFromProfile(profile).ToList())
-            {
-                if (!string.Equals(subProfile.FileName, subProfile.GetFileName(), StringComparison.OrdinalIgnoreCase))
-                    SerializeProfile(subProfile);
-            }
-        }
     }
 
     public bool UpdateProfileCloaking(Profile profile)
