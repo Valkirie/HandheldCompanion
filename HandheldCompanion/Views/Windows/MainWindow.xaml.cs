@@ -78,11 +78,11 @@ public partial class MainWindow : GamepadWindow
     private readonly ContextMenuStrip trayContextMenu;
     private bool NotifyInTaskbar;
     public string prevNavItemTag = string.Empty;
-    private bool hasDeferredInitialShow;
-    private bool pendingStartupFullscreen;
     private bool startupWindowReady;
+    private bool startupStateApplied;
     private bool applyingStartupWindowState;
-    private WindowState deferredStartupWindowState = WindowState.Minimized;
+    private readonly WindowState startupWindowState;
+    private WindowState? pendingWindowState;
 
     private Timer? shutdownTimer;
     private bool shutdownCompleted = false;
@@ -124,7 +124,6 @@ public partial class MainWindow : GamepadWindow
 
     private static bool StartMinimized => ManagerFactory.settingsManager.GetBoolean("StartMinimized");
     private static bool StartMaximized => ManagerFactory.settingsManager.GetBoolean("StartMaximized");
-    private static bool ShowSplashScreen => ManagerFactory.settingsManager.GetBoolean("ShowSplashScreen");
 
     public MainWindow(SplashScreenHost splashScreen, IDevice? currentDevice = null)
     {
@@ -147,6 +146,11 @@ public partial class MainWindow : GamepadWindow
         Width = (int)Math.Max(MinWidth, ManagerFactory.settingsManager.GetDouble("MainWindowWidth"));
         Left = Math.Min(SystemParameters.PrimaryScreenWidth - MinWidth, ManagerFactory.settingsManager.GetDouble("MainWindowLeft"));
         Top = Math.Min(SystemParameters.PrimaryScreenHeight - MinHeight, ManagerFactory.settingsManager.GetDouble("MainWindowTop"));
+
+        WindowState savedState = (WindowState)ManagerFactory.settingsManager.GetInt("MainWindowState");
+        if (!Enum.IsDefined(savedState))
+            savedState = WindowState.Normal;
+        startupWindowState = StartMinimized ? WindowState.Minimized : savedState;
 
         Visibility sideNavigationVisibility = navView.PaneDisplayMode == NavigationViewPaneDisplayMode.Top ? Visibility.Visible : Visibility.Collapsed;
         GamepadUINavigation.Visibility = navView.PaneDisplayMode != NavigationViewPaneDisplayMode.Top ? Visibility.Visible : Visibility.Collapsed;
@@ -192,7 +196,6 @@ public partial class MainWindow : GamepadWindow
         // FSE monitor
         fullScreenExperienceMonitor = new FullScreenExperienceMonitor();
         fullScreenExperienceMonitor.FseStateChanged += FullScreenExperienceMonitor_FseStateChanged;
-        fullScreenExperienceMonitor.Start();
 
         // initialize UI sounds board
         UISounds uiSounds = new UISounds();
@@ -1015,6 +1018,9 @@ public partial class MainWindow : GamepadWindow
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
+        if (startupWindowReady)
+            return;
+
         if (_pages.TryGetValue(HomePageKey, out var homePage))
         {
             // The ProgressRing covers the content area while the page renders,
@@ -1027,8 +1033,6 @@ public partial class MainWindow : GamepadWindow
             // (e.g. LibraryPageViewModel loading profiles) before dismissing the splash screen.
             if (homePage.DataContext is ViewModels.LibraryPageViewModel libraryVm)
                 await WaitForViewModelInitializedAsync(libraryVm);
-
-            HomePage_Loaded();
         }
 
         // load gamepad navigation manager
@@ -1039,26 +1043,17 @@ public partial class MainWindow : GamepadWindow
 
         HwndSource source = (HwndSource)PresentationSource.FromVisual(this);
         source?.AddHook(WndProc); // Hook into the window's message loop
-    }
 
-    private void HomePage_Loaded()
-    {
+        System.Diagnostics.Debug.Assert(
+            WindowState == WindowState.Minimized && !ShowInTaskbar && !ShowActivated && !notifyIcon.Visible,
+            "MainWindow must remain minimized, off the taskbar, and without a tray icon until startup is ready.");
+
         // hide the startup overlay — home page is rendered and ready
         ((MainWindowViewModel)DataContext).IsInitializing = false;
-
         startupWindowReady = true;
-
-        // hide splashscreen
-        SplashScreen?.Close();
-
-        // restore window state
-        WindowState windowState = (WindowState)ManagerFactory.settingsManager.GetInt("MainWindowState");
-        deferredStartupWindowState = StartMinimized ? WindowState.Minimized : windowState;
-
-        // apply fullscreen at startup (unless starting minimized)
-        pendingStartupFullscreen = !StartMinimized && StartMaximized;
-
+        fullScreenExperienceMonitor.Start();
         ApplyStartupWindowVisibility();
+        SplashScreen?.Close();
     }
 
     private void NotificationManagerUpdated(Notification notification)
@@ -1185,7 +1180,7 @@ public partial class MainWindow : GamepadWindow
 
     private void ApplyStartupWindowVisibility()
     {
-        if (!startupWindowReady || hasDeferredInitialShow)
+        if (!startupWindowReady || startupStateApplied || appClosing)
             return;
 
         if (!SystemManager.IsSessionInteractive())
@@ -1198,20 +1193,29 @@ public partial class MainWindow : GamepadWindow
             return;
         }
 
-        hasDeferredInitialShow = true;
-
         applyingStartupWindowState = true;
         try
         {
-            if (deferredStartupWindowState == WindowState.Minimized)
-                TryHide();
-            else
-            {
-                SetState(deferredStartupWindowState);
+            WindowState targetState = pendingWindowState ?? startupWindowState;
+            pendingWindowState = null;
+            ShowActivated = true;
+            startupStateApplied = true;
 
-                if (pendingStartupFullscreen)
-                    EnterFullscreen();
+            if (fullScreenExperienceMonitor.IsActive)
+            {
+                preFseWindowState = targetState == WindowState.Minimized ? prevWindowState : targetState;
+                isFseActive = true;
+                ResizeMode = ResizeMode.NoResize;
             }
+
+            if (targetState == WindowState.Minimized)
+                TryHide();
+            else if (isFseActive)
+                SetState(WindowState.Maximized);
+            else if (!StartMinimized && StartMaximized)
+                EnterFullscreen(targetState);
+            else
+                SetState(targetState);
         }
         finally
         {
@@ -1525,7 +1529,7 @@ public partial class MainWindow : GamepadWindow
             EnterFullscreen();
     }
 
-    private void EnterFullscreen()
+    private void EnterFullscreen(WindowState? restoreState = null)
     {
         // UI thread
         UIHelper.TryInvoke(() =>
@@ -1534,10 +1538,10 @@ public partial class MainWindow : GamepadWindow
                 return;
 
             // capture current state
-            preFullscreenWindowState = (WindowState == WindowState.Minimized) ? prevWindowState : WindowState;
+            preFullscreenWindowState = restoreState ?? ((WindowState == WindowState.Minimized) ? prevWindowState : WindowState);
             preFullscreenWindowStyle = WindowStyle;
             preFullscreenResizeMode = ResizeMode;
-            preFullscreenBounds = RestoreBounds;
+            preFullscreenBounds = restoreState.HasValue ? new Rect(Left, Top, Width, Height) : RestoreBounds;
 
             // apply borderless fullscreen
             WindowStyle = WindowStyle.None;
@@ -1588,6 +1592,9 @@ public partial class MainWindow : GamepadWindow
     {
         UIHelper.TryInvoke(() =>
         {
+            if (!startupStateApplied || appClosing)
+                return;
+
             if (e.IsActive)
             {
                 if (!isFseActive)
@@ -1614,6 +1621,15 @@ public partial class MainWindow : GamepadWindow
         // UI thread
         UIHelper.TryInvoke(() =>
         {
+            if (!startupStateApplied)
+            {
+                WindowState restoreState = startupWindowState == WindowState.Minimized ? prevWindowState : startupWindowState;
+                if (restoreState == WindowState.Minimized)
+                    restoreState = WindowState.Normal;
+                SetState(restoreState);
+                return;
+            }
+
             switch (WindowState)
             {
                 case WindowState.Normal:
@@ -1634,44 +1650,28 @@ public partial class MainWindow : GamepadWindow
     {
         UIHelper.TryInvoke(() =>
         {
-            if (isFseActive)
+            if (!startupStateApplied)
             {
-                switch (windowState)
-                {
-                    case WindowState.Minimized:
-                        Hide(true);
-                        break;
-                }
-
-                WindowState = windowState;
-
-                switch (windowState)
-                {
-                    case WindowState.Normal:
-                    case WindowState.Maximized:
-                        Show();
-                        break;
-                }
+                pendingWindowState = windowState;
+                ApplyStartupWindowVisibility();
+                return;
             }
-            else
-            {
-                switch (windowState)
-                {
-                    case WindowState.Normal:
-                    case WindowState.Maximized:
-                        Show();
-                        break;
-                }
 
-                WindowState = windowState;
+            // WPF skips StateChanged when the state is set while hidden. Show first
+            // so restoring also updates the tray/taskbar and activates the window.
+            if (windowState != WindowState.Minimized)
+                Show();
+            else if (isFseActive)
+                Hide(true);
 
-                switch (windowState)
-                {
-                    case WindowState.Minimized:
-                        Hide(true);
-                        break;
-                }
-            }
+            WindowState = windowState;
+
+            if (windowState == WindowState.Minimized && !isFseActive)
+                Hide(true);
+
+            System.Diagnostics.Debug.Assert(
+                windowState == WindowState.Minimized || (IsVisible && ShowInTaskbar && !notifyIcon.Visible),
+                "Restoring MainWindow must show it on the taskbar and remove its tray icon.");
         });
     }
 
@@ -1713,7 +1713,7 @@ public partial class MainWindow : GamepadWindow
 
     protected override void Window_StateChanged(object? sender, EventArgs e)
     {
-        if (!IsLoaded)
+        if (!startupWindowReady || !startupStateApplied)
             return;
 
         switch (WindowState)

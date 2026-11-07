@@ -33,9 +33,11 @@
     Icon="/Resources/icon.png"
     Loaded="Window_Loaded"
     PreviewLostKeyboardFocus="GamepadWindow_PreviewLostKeyboardFocus"
+    ShowActivated="False"
+    ShowInTaskbar="False"
     SnapsToDevicePixels="True"
     UseLayoutRounding="True"
-    WindowStartupLocation="CenterScreen"
+    WindowStartupLocation="Manual"
     WindowState="Minimized"
     mc:Ignorable="d">
 
