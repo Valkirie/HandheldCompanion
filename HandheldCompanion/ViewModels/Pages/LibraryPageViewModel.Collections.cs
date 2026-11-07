@@ -153,15 +153,6 @@ namespace HandheldCompanion.ViewModels
             return new ItemsPanelTemplate(factory);
         }
 
-        private void RefreshProfilesCardsItemsSource()
-        {
-            UIHelper.TryBeginInvoke(() =>
-            {
-                ProfilesCardsItemsSource = null;
-                ProfilesCardsItemsSource = ProfilesView;
-            });
-        }
-
         private void RebuildCollectionGroups()
         {
             _collectionGroupsDirty = false;

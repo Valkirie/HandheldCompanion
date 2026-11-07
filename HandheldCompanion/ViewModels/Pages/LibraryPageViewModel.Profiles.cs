@@ -97,9 +97,6 @@ namespace HandheldCompanion.ViewModels
             ProfilesView.SortDescriptions.Add(sortDescription);
             ProfilesView.LiveSortingProperties.Add(sortProperty);
 
-            // Workaround for iNKORE ItemsRepeater not observing ICollectionView changes
-            RefreshProfilesCardsItemsSource();
-
             ScheduleRebuildCollectionGroups();
 
             OnPropertyChanged(nameof(HasLiked));
@@ -180,8 +177,6 @@ namespace HandheldCompanion.ViewModels
             }
 
             UpdateNavigationForProfile(profile);
-            if (!IsInitializing)
-                RefreshProfilesCardsItemsSource();
         }
 
         private ProfileViewModel? UpdateProfiles(Profile profile, bool shouldShow)
@@ -380,9 +375,6 @@ namespace HandheldCompanion.ViewModels
             UIHelper.TryBeginInvoke(() =>
             {
                 ProfilesView.Filter = o => o is ProfileViewModel vm && MatchesFilters(vm);
-
-                // Workaround for iNKORE ItemsRepeater not observing ICollectionView changes
-                RefreshProfilesCardsItemsSource();
 
                 ScheduleRebuildCollectionGroups();
             });

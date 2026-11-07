@@ -45,13 +45,7 @@ namespace HandheldCompanion.ViewModels
         public int GameCount => Profiles.Count;
 
         public string LastLibraryCheckText => GetLastLibraryCheckText();
-
-        private object? _profilesCardsItemsSource;
-        public object? ProfilesCardsItemsSource
-        {
-            get => _profilesCardsItemsSource;
-            private set => SetProperty(ref _profilesCardsItemsSource, value);
-        }
+        public ListCollectionView ProfilesCardsItemsSource => ProfilesView;
 
         public ObservableCollection<CollectionGroupViewModel> CollectionGroups { get; } = [];
         public ObservableCollection<LibraryNavigationItemViewModel> NavigationItems { get; } = [];
@@ -291,8 +285,9 @@ namespace HandheldCompanion.ViewModels
                 IsLiveFiltering = true,
                 Filter = o => o is ProfileViewModel vm && MatchesFilters(vm)
             };
-
-            ProfilesCardsItemsSource = ProfilesView;
+            ProfilesView.LiveFilteringProperties.Add(nameof(ProfileViewModel.IsLiked));
+            ProfilesView.LiveFilteringProperties.Add(nameof(ProfileViewModel.PlatformType));
+            ProfilesView.LiveFilteringProperties.Add(nameof(ProfileViewModel.Profile));
 
             RebuildNavigationItems();
 
