@@ -60,6 +60,8 @@ public sealed unsafe class IPF : IDisposable
     private const int AppInterfaceSetSize = 192;
     private const int SessionInfoSize = 4 + 64 + 20 + 64 + 1024 + 260 + 20;
 
+    private static readonly object lifecycleLock = new();
+    private static IPF? owner;
     private readonly object updateLock = new();
     private readonly List<Delegate> rooted = [];
     private IntPtr library;
@@ -70,7 +72,12 @@ public sealed unsafe class IPF : IDisposable
     private bool initialized;
     private bool connected;
     private Thread? pump;
-    private bool disposed;
+    private volatile bool disposed;
+    private bool pumpStopped = true;
+    private int sessionLost;
+
+    public event Action<IPF>? SessionLost;
+    public bool IsActive => !disposed && created && Volatile.Read(ref sessionLost) == 0 && cpu != 0 && cpuDomain != 0;
 
     // Captured from the server's callbacks on the IPC thread.
     private volatile bool created;
@@ -150,8 +157,14 @@ public sealed unsafe class IPF : IDisposable
     {
         lock (policyLock)
         {
-            if (PolicyDisabled)
+            string saved = ManagerFactory.settingsManager.GetString(PolicySetting);
+            if (!string.IsNullOrEmpty(saved))
             {
+                if (!ManagerFactory.settingsManager.TrySetProperty(PolicySetting, saved, force: true, notify: false))
+                {
+                    LogManager.LogWarning("Intel policy services left running: recovery journal could not be saved.");
+                    return;
+                }
                 KeepPolicyOff();
                 return;
             }
@@ -173,7 +186,11 @@ public sealed unsafe class IPF : IDisposable
             if (originals.Count == 0)
                 return;
 
-            ManagerFactory.settingsManager.SetProperty(PolicySetting, string.Join(";", originals));
+            if (!ManagerFactory.settingsManager.TrySetProperty(PolicySetting, string.Join(";", originals), force: true, notify: false))
+            {
+                LogManager.LogWarning("Intel policy services left running: recovery journal could not be saved.");
+                return;
+            }
 
             foreach (string name in PolicyServices)
             {
@@ -181,7 +198,8 @@ public sealed unsafe class IPF : IDisposable
                 {
                     using ServiceController service = new(name);
                     _ = service.Status;
-                    ServiceUtils.ChangeStartMode(service, ServiceStartMode.Disabled, out string error);
+                    if (!ServiceUtils.ChangeStartMode(service, ServiceStartMode.Disabled, out string error))
+                        throw new IOException(error);
 
                     if (service.Status != ServiceControllerStatus.Stopped)
                         service.Stop();
@@ -287,7 +305,11 @@ public sealed unsafe class IPF : IDisposable
             if (!restored)
                 return;
 
-            ManagerFactory.settingsManager.SetProperty(PolicySetting, string.Empty);
+            if (!ManagerFactory.settingsManager.TrySetProperty(PolicySetting, string.Empty, force: true, notify: false))
+            {
+                LogManager.LogWarning("Intel policy services restored, but recovery journal could not be cleared.");
+                return;
+            }
             LogManager.LogInformation("Restored {0}", string.Join(", ", PolicyServices));
         }
     }
@@ -298,6 +320,12 @@ public sealed unsafe class IPF : IDisposable
     public static IPF Open()
     {
         IPF transport = new();
+        lock (lifecycleLock)
+        {
+            if (owner is not null)
+                throw new IOException("The previous IPF session has not finished releasing the IPC library.");
+            owner = transport;
+        }
         try
         {
             transport.Connect();
@@ -333,7 +361,7 @@ public sealed unsafe class IPF : IDisposable
         }
     }
 
-    /// <summary>Disconnects, which makes IPF drop this client's request, then releases the library.</summary>
+    /// <summary>Disconnects; the message pump releases native resources only after it exits.</summary>
     public void Dispose()
     {
         lock (updateLock)
@@ -348,35 +376,84 @@ public sealed unsafe class IPF : IDisposable
                 if (connected && fn is not null)
                 {
                     ((delegate* unmanaged[Cdecl]<ulong, void>)fn[6])(session);
-                    pump?.Join(TimeSpan.FromSeconds(5));
                 }
-
-                if (session != ulong.MaxValue && session != 0 && fn is not null)
-                    ((delegate* unmanaged[Cdecl]<ulong, void>)fn[4])(session);
-
-                if (initialized && fn is not null)
-                    ((delegate* unmanaged[Cdecl]<void>)fn[1])();
             }
             catch (Exception ex)
             {
                 LogManager.LogWarning("IPF session teardown failed: {0}", ex.Message);
             }
 
-            NativeMemory.Free(info);
-            NativeMemory.Free(set);
-            NativeMemory.Free(iface);
-            info = null;
-            set = null;
-            iface = null;
-
-            if (library != IntPtr.Zero)
-            {
-                NativeLibrary.Free(library);
-                library = IntPtr.Zero;
-            }
-
-            rooted.Clear();
+            // Disconnect may wake the pump before returning; its cleanup takes this same lock.
+            if (pumpStopped)
+                ReleaseNativeResources();
         }
+    }
+
+    private void ReleaseNativeResources()
+    {
+        try
+        {
+            IntPtr* fn = iface is null ? null : (IntPtr*)(iface + IpcFunctions);
+            if (session != ulong.MaxValue && session != 0 && fn is not null)
+                ((delegate* unmanaged[Cdecl]<ulong, void>)fn[4])(session);
+            if (initialized && fn is not null)
+                ((delegate* unmanaged[Cdecl]<void>)fn[1])();
+        }
+        catch (Exception ex)
+        {
+            LogManager.LogWarning("IPF native cleanup failed: {0}", ex.Message);
+            // Keep SDK ownership and callback roots when native teardown is uncertain.
+            return;
+        }
+
+        NativeMemory.Free(info);
+        NativeMemory.Free(set);
+        NativeMemory.Free(iface);
+        info = null;
+        set = null;
+        iface = null;
+        if (library != IntPtr.Zero)
+        {
+            NativeLibrary.Free(library);
+            library = IntPtr.Zero;
+        }
+        rooted.Clear();
+        lock (lifecycleLock)
+        {
+            if (ReferenceEquals(owner, this))
+                owner = null;
+        }
+    }
+
+    private void RunPump(ulong current, IntPtr waitForStop)
+    {
+        try
+        {
+            ((delegate* unmanaged[Cdecl]<ulong, void>)waitForStop)(current);
+        }
+        finally
+        {
+            InvalidateSession();
+            lock (updateLock)
+            {
+                pumpStopped = true;
+                if (disposed)
+                    ReleaseNativeResources();
+            }
+        }
+    }
+
+    private void InvalidateSession()
+    {
+        if (Interlocked.Exchange(ref sessionLost, 1) != 0)
+            return;
+
+        // Hardware recovery must not block a native callback or the IPC message pump.
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            try { SessionLost?.Invoke(this); }
+            catch (Exception ex) { LogManager.LogWarning("IPF session recovery failed: {0}", ex.Message); }
+        });
     }
 
     private void Connect()
@@ -416,19 +493,25 @@ public sealed unsafe class IPF : IDisposable
         // closes; Intel's loader runs it right after Connect.
         ulong current = session;
         IntPtr waitForStop = fn[7];
-        pump = new Thread(() => ((delegate* unmanaged[Cdecl]<ulong, void>)waitForStop)(current))
+        pump = new Thread(() => RunPump(current, waitForStop))
         {
             IsBackground = true,
             Name = "HandheldCompanion IPF session"
         };
-        pump.Start();
+        pumpStopped = false;
+        try { pump.Start(); }
+        catch
+        {
+            pumpStopped = true;
+            throw;
+        }
 
         // The server introduces the app and its participants within about 0.1 s on the Atlas.
         DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-        while (!(created && cpu != 0 && cpuDomain != 0) && DateTime.UtcNow < deadline)
+        while (!IsActive && Volatile.Read(ref sessionLost) == 0 && DateTime.UtcNow < deadline)
             Thread.Sleep(25);
 
-        if (!created || primitive == IntPtr.Zero)
+        if (!IsActive || primitive == IntPtr.Zero)
             throw new IOException("IPF connected but never created the application session.");
 
         if (cpu == 0 || cpuDomain == 0)
@@ -456,6 +539,8 @@ public sealed unsafe class IPF : IDisposable
 
     private int Primitive(EsifData* request, EsifData* response, int primitiveId, byte instance)
     {
+        if (!IsActive)
+            throw new IOException("IPF session is no longer active.");
         var call = (delegate* unmanaged[Cdecl]<ulong, ulong, ulong, EsifData*, EsifData*, int, byte, int>)primitive;
         return call(esifHandle, cpu, cpuDomain, request, response, primitiveId, instance);
     }
@@ -470,7 +555,11 @@ public sealed unsafe class IPF : IDisposable
 
         IntPtr* app = (IntPtr*)(set + 8);
         app[0] = Root<AppCreateDelegate>(OnCreate);
-        app[1] = Root<HandleDelegate>(_ => EsifOk);
+        app[1] = Root<HandleDelegate>(_ =>
+        {
+            InvalidateSession();
+            return EsifOk;
+        });
         app[2] = Root<HandleDelegate>(_ => EsifOk);
         app[3] = Root<HandleDelegate>(_ => EsifOk);
         app[4] = Root<StringDelegate>(data => WriteString(data, AppVersion));
@@ -480,9 +569,19 @@ public sealed unsafe class IPF : IDisposable
         app[8] = Root<StringDelegate>(data => WriteString(data, AppName));
         app[9] = Root<StatusDelegate>((_, _, _, _) => EsifOk);
         app[10] = Root<ParticipantCreateDelegate>(OnParticipant);
-        app[11] = Root<Handle2Delegate>((_, _) => EsifOk);
+        app[11] = Root<Handle2Delegate>((_, participant) =>
+        {
+            if (participant == cpu)
+                InvalidateSession();
+            return EsifOk;
+        });
         app[12] = Root<DomainCreateDelegate>(OnDomain);
-        app[13] = Root<Handle3Delegate>((_, _, _) => EsifOk);
+        app[13] = Root<Handle3Delegate>((_, participant, domain) =>
+        {
+            if (participant == cpu && domain == cpuDomain)
+                InvalidateSession();
+            return EsifOk;
+        });
         app[14] = Root<EventDelegate>((_, _, _, _, _) => EsifOk);
     }
 

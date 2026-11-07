@@ -72,11 +72,10 @@ public partial class Atlas8 : IDevice
 
     // IPF holds PL1 where the EC path falls to 35 W after about 50 s; the EC keeps Manual open at its maxima.
     private readonly bool hasIPF = IPF.IsPresent();
-    private readonly object ipfLock = new();
     private IPF? ipf;
     private int ipfGeneration;
     private bool ipfOpening;
-    private bool ipfUnavailable;
+    private long ipfRetryAfter;
     private bool manualOpened;
     private bool ipfApplied;
     private int ipfSustained;
@@ -316,7 +315,7 @@ public partial class Atlas8 : IDevice
     public override bool Open()
     {
         closing = false;
-        ipfUnavailable = false;
+        ipfRetryAfter = 0;
         if (!base.Open())
             return false;
 
@@ -778,19 +777,31 @@ public partial class Atlas8 : IDevice
 
     private void SetPowerLimit(int limit, bool boost)
     {
-        // Opening the session waits for IPF's callbacks, so it never runs under the HID lock.
-        bool useIPF = UseIPFMethod && OpenIPF();
-
+        int generation;
+        TDPMethod method;
         lock (HidWriteLock)
         {
             if (closing || !DeviceOpen || originalPowerProfile is null || configuredEc is null)
                 return;
 
-            // The EC path keeps Intel's policy services off, or they pull MCHBAR PL1 back to 35 W.
-            // Each watchdog repeat also stops them again if something restarted them. Under the HID lock,
-            // so it cannot run after Close() restored them.
-            if (!useIPF)
-                IPF.DisablePolicy();
+            method = (TDPMethod)ManagerFactory.settingsManager.GetInt("ConfigurableTDPMethod");
+            if (method != TDPMethod.OEM && method != TDPMethod.IPF)
+                return;
+
+            if (ipf is not null && !ipf.IsActive)
+                CloseIPF();
+            generation = ipfGeneration;
+        }
+
+        // Opening the session waits for IPF's callbacks, so it never runs under the HID lock.
+        bool useIPF = method == TDPMethod.IPF && UseIPFMethod && OpenIPF(generation);
+
+        lock (HidWriteLock)
+        {
+            if (generation != ipfGeneration ||
+                method != (TDPMethod)ManagerFactory.settingsManager.GetInt("ConfigurableTDPMethod") ||
+                closing || !DeviceOpen || originalPowerProfile is null || configuredEc is null)
+                return;
 
             try
             {
@@ -799,24 +810,31 @@ public partial class Atlas8 : IDevice
 
                 if (useIPF && ipf is not null)
                 {
-                    SetIPFLimit(limit, boost);
+                    try
+                    {
+                        SetIPFLimit(limit, boost);
+                    }
+                    catch
+                    {
+                        // Bound the EC before withdrawing a partial or failed IPF request.
+                        CloseIPF();
+                        throw;
+                    }
                     return;
                 }
+
+                // An IPF fallback must leave the service available for reconnection.
+                if (method == TDPMethod.OEM)
+                    IPF.DisablePolicy();
 
                 // Edit the retained manual profile rather than constructing a zero-filled replacement.
                 byte[] profile = ExchangeEc(EcPacket(EcCommand.PowerProfile, 2, ManualMode))[..25];
                 (int sustained, int fast) = PairLimits(BinaryPrimitives.ReadUInt16LittleEndian(profile.AsSpan(6)),
                     BinaryPrimitives.ReadUInt16LittleEndian(profile.AsSpan(10)), limit, boost);
 
-                if (sustained < minimumPower || sustained > maximumPower || fast > maximumBoost)
-                    throw new IOException("Atlas manual limits are outside firmware bounds.");
-
-                // HC's TDP watchdog re-requests every few seconds. Each request rewrites Manual and selects it
-                // again, which the firmware needs to bring MCHBAR PL1 back after Intel's policy lowers it.
-                powerChanged = true;
-                manualOpened = false;
-                ExchangeEc(PowerProfilePacket(profile, sustained, fast));
-                ExchangeEc(EcPacket(EcCommand.OperatingMode, 1, ManualMode));
+                ipfSustained = sustained;
+                ipfBoost = fast;
+                SetEcLimits(sustained, fast, profile);
             }
             catch (Exception ex)
             {
@@ -825,10 +843,22 @@ public partial class Atlas8 : IDevice
         }
     }
 
-    /// <summary>Requests PL1/PL2 from IPF after selecting Manual, which is opened to the firmware maxima once.</summary>
+    private void SetEcLimits(int sustained, int fast, byte[]? profile = null)
+    {
+        if (sustained < minimumPower || sustained > maximumPower || fast < sustained || fast > maximumBoost)
+            throw new IOException("Atlas manual limits are outside firmware bounds.");
+
+        profile ??= ExchangeEc(EcPacket(EcCommand.PowerProfile, 2, ManualMode))[..25];
+        powerChanged = true;
+        ExchangeEc(PowerProfilePacket(profile, sustained, fast));
+        ExchangeEc(EcPacket(EcCommand.OperatingMode, 1, ManualMode));
+        manualOpened = false;
+    }
+
+    /// <summary>Requests PL1/PL2 from IPF, retaining bounded EC limits until the request succeeds.</summary>
     /// <remarks>
     /// Every changed limit selects Manual again because the firmware needs the mode switch. IPF keeps an
-    /// accepted request by itself, so unchanged watchdog repeats only confirm that Manual is still active.
+    /// accepted request by itself, so unchanged watchdog repeats confirm both session liveness and Manual.
     /// </remarks>
     private void SetIPFLimit(int limit, bool boost)
     {
@@ -837,74 +867,86 @@ public partial class Atlas8 : IDevice
         if (sustained < minimumPower || sustained > maximumPower || fast > maximumBoost)
             throw new IOException("Atlas IPF limits are outside firmware bounds.");
 
-        if (ipfApplied && sustained == ipfSustained && fast == ipfBoost &&
+        if (ipf!.IsActive && ipfApplied && sustained == ipfSustained && fast == ipfBoost &&
             ExchangeEc(EcPacket(EcCommand.OperatingMode, 2))[4] == ManualMode)
             return;
 
         powerChanged = true;
         ipfApplied = false;
-
-        if (!manualOpened)
-        {
-            // The opened Manual profile must not cap the request; IPF carries the actual limits.
-            byte[] profile = ExchangeEc(EcPacket(EcCommand.PowerProfile, 2, ManualMode))[..25];
-            ExchangeEc(PowerProfilePacket(profile, maximumPower, maximumBoost));
-            manualOpened = true;
-            LogManager.LogInformation("Atlas EC Manual opened to {0}/{1} W; IPF applies the limits", maximumPower, maximumBoost);
-        }
-
-        ExchangeEc(EcPacket(EcCommand.OperatingMode, 1, ManualMode));
-        ipf!.WriteLimits(sustained, fast);
-
         ipfSustained = sustained;
         ipfBoost = fast;
+
+        SetEcLimits(sustained, fast);
+        ipf.WriteLimits(sustained, fast);
+        if (!ipf.IsActive)
+            throw new IOException("Atlas IPF session lost before opening Manual.");
+
+        // Preserve the calibrated maxima -> Manual -> IPF sequence, but only after a live request exists.
+        byte[] profile = ExchangeEc(EcPacket(EcCommand.PowerProfile, 2, ManualMode))[..25];
+        manualOpened = true;
+        ExchangeEc(PowerProfilePacket(profile, maximumPower, maximumBoost));
+
+        ExchangeEc(EcPacket(EcCommand.OperatingMode, 1, ManualMode));
+        ipf.WriteLimits(sustained, fast);
+        if (!ipf.IsActive)
+            throw new IOException("Atlas IPF session lost while applying limits.");
+
         ipfApplied = true;
     }
 
-    /// <summary>Opens the IPF session once per selection; an unavailable session falls back to the EC path.</summary>
-    private bool OpenIPF()
+    /// <summary>Opens or reconnects IPF; an unavailable session falls back to bounded EC limits.</summary>
+    private bool OpenIPF(int generation)
     {
-        int generation;
-        lock (ipfLock)
+        lock (HidWriteLock)
         {
+            if (generation != ipfGeneration || !UseIPFMethod)
+                return false;
             if (ipf is not null)
-                return true;
+                return ipf.IsActive;
 
             // The firmware bounds come from the EC; without them no request can be validated.
-            if (ipfUnavailable || ipfOpening || closing || !DeviceOpen || configuredEc is null)
+            if (ipfOpening || Environment.TickCount64 < ipfRetryAfter || closing || !DeviceOpen || configuredEc is null)
                 return false;
 
             ipfOpening = true;
-            generation = ipfGeneration;
         }
 
-        // The service wait and session handshake take seconds, so they run without holding a lock;
+        // The session handshake takes seconds, so it runs without holding a lock;
         // a CloseIPF() meanwhile advances the generation and the stale session is released below.
         IPF? session = null;
         try
         {
-            // IPF must run for its own path; give back services the EC path held off.
-            IPF.RestorePolicy();
-            if (!IPF.WaitForRunning(TimeSpan.FromSeconds(20)))
-                throw new IOException("ipfsvc did not start, so IPF cannot apply the power limits.");
+            lock (HidWriteLock)
+            {
+                if (generation != ipfGeneration || closing || !UseIPFMethod)
+                    return false;
+                // Restore policy only while this selection still owns the hardware transition.
+                IPF.RestorePolicy();
+            }
+            // A restored/restarting service is retried by the watchdog without a blocking service wait.
+            if (!IPF.IsRunning())
+                return false;
 
             session = IPF.Open();
             (double sustained, double boost) = session.ReadLimits();
 
-            lock (ipfLock)
+            lock (HidWriteLock)
             {
-                ipfOpening = false;
-                if (generation != ipfGeneration || closing)
-                {
-                    session.Dispose();
+                if (generation != ipfGeneration || closing || !DeviceOpen || configuredEc is null || !UseIPFMethod)
                     return false;
-                }
+                if (!session.IsActive)
+                    throw new IOException("IPF session stopped during initialization.");
 
                 // Start the pair from IPF's own values; HC's next request replaces one side at a time.
                 ipf = session;
-                ipfSustained = Math.Clamp((int)Math.Round(sustained), minimumPower, Math.Max(minimumPower, maximumPower));
-                ipfBoost = Math.Clamp((int)Math.Round(boost), ipfSustained, Math.Max(ipfSustained, maximumBoost));
+                ipf.SessionLost += IPF_SessionLost;
+                if (ipfSustained == 0)
+                {
+                    ipfSustained = Math.Clamp((int)Math.Round(sustained), minimumPower, Math.Max(minimumPower, maximumPower));
+                    ipfBoost = Math.Clamp((int)Math.Round(boost), ipfSustained, Math.Max(ipfSustained, maximumBoost));
+                }
                 ipfApplied = false;
+                session = null;
             }
 
             LogManager.LogInformation("Atlas IPF power path active; IPF reads PL1 {0:0.#} W, PL2 {1:0.#} W", sustained, boost);
@@ -912,33 +954,59 @@ public partial class Atlas8 : IDevice
         }
         catch (Exception ex)
         {
-            session?.Dispose();
-            lock (ipfLock)
+            lock (HidWriteLock)
             {
-                ipfOpening = false;
                 if (generation == ipfGeneration)
-                    ipfUnavailable = true;
+                    ipfRetryAfter = Environment.TickCount64 + 5000;
             }
 
             LogManager.LogWarning("Atlas IPF power path unavailable, using the EC firmware path: {0}", ex.Message);
             return false;
         }
+        finally
+        {
+            session?.Dispose();
+            lock (HidWriteLock)
+                ipfOpening = false;
+        }
     }
 
-    /// <summary>Withdraws HC's IPF request; IPF's own policy value applies again.</summary>
+    private void IPF_SessionLost(IPF session)
+    {
+        lock (HidWriteLock)
+        {
+            if (ReferenceEquals(ipf, session))
+                CloseIPF();
+        }
+    }
+
+    /// <summary>Bounds the EC before withdrawing HC's IPF request.</summary>
     private void CloseIPF()
     {
         IPF? session;
-        lock (ipfLock)
+        lock (HidWriteLock)
         {
+            try
+            {
+                if (manualOpened && configuredEc is not null)
+                    SetEcLimits(ipfSustained, ipfBoost);
+            }
+            catch (Exception ex)
+            {
+                LogManager.LogWarning("Atlas IPF rollback failed; restoring original power mode: {0}", ex.Message);
+                RestorePower();
+            }
+
             session = ipf;
+            if (session is not null)
+                session.SessionLost -= IPF_SessionLost;
             ipf = null;
             ipfGeneration++;
             ipfApplied = false;
             manualOpened = false;
         }
 
-        // Disconnecting joins IPF's message pump, so it never runs under a lock.
+        // Dispose disconnects without joining; native cleanup belongs to the stopped message pump.
         session?.Dispose();
     }
 
@@ -1275,13 +1343,15 @@ public partial class Atlas8 : IDevice
             case "ConfigurableTDPMethod":
                 // Leaving IPF must withdraw its request, or the lowest request would keep capping the EC path.
                 // HC's TDP watchdog re-applies the current limits through the new path.
-                // Runs on the settings thread, so it takes no HID lock; an IPF open in progress is discarded.
-                CloseIPF();
-                ipfUnavailable = false;
+                lock (HidWriteLock)
+                {
+                    CloseIPF();
+                    ipfRetryAfter = 0;
 
-                // Only the EC path holds Intel's policy services off; IPF needs them, KX does not own them.
-                if ((TDPMethod)Convert.ToInt32(value) != TDPMethod.OEM)
-                    IPF.RestorePolicy();
+                    // Only the EC path holds Intel's policy services off; IPF needs them, KX does not own them.
+                    if ((TDPMethod)Convert.ToInt32(value) != TDPMethod.OEM)
+                        IPF.RestorePolicy();
+                }
                 break;
         }
 

@@ -94,11 +94,8 @@ namespace HandheldCompanion.Watchers
                         if (!Guid.TryParse(device["ClassGuid"] as string, out Guid classGuid) || classGuid != KeyboardClassGuid)
                             continue;
 
-                        // A change pending restart reports neither state, so only a settled state is skipped.
-                        int problem = Convert.ToInt32(device["ConfigManagerErrorCode"]);
-                        if (disabled ? problem == ProblemDisabled : problem == 0)
-                            continue;
-
+                        // Always issue the requested transition: current status can hide the opposite
+                        // reboot-pending change, which this toggle must cancel.
                         bool rebootRequired;
                         bool success = disabled
                             ? PnPUtil.ForceDisableDevice(instanceId, out rebootRequired)
