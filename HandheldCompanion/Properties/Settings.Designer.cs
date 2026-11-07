@@ -1437,6 +1437,18 @@ namespace HandheldCompanion.Properties
                 this["ConfigurableTDPMethod"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string IntelPolicyOriginal {
+            get {
+                return ((string)(this["IntelPolicyOriginal"]));
+            }
+            set {
+                this["IntelPolicyOriginal"] = value;
+            }
+        }
         
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]

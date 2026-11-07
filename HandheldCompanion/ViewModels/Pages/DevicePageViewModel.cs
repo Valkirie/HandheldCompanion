@@ -2,6 +2,7 @@
 using HandheldCompanion.Devices;
 using HandheldCompanion.Devices.Lenovo;
 using HandheldCompanion.GraphicsProcessingUnit;
+using HandheldCompanion.Helpers;
 using HandheldCompanion.Managers;
 using HandheldCompanion.Misc;
 using HandheldCompanion.Models;
@@ -451,6 +452,7 @@ namespace HandheldCompanion.ViewModels
 
         #region Power options
         public bool HasWMIMethod => CurrentDevice.Capabilities.HasFlag(DeviceCapabilities.OEMCPU);
+        public bool HasIPFMethod => CurrentDevice.Capabilities.HasFlag(DeviceCapabilities.OEMCPU) && CurrentDevice.HasIPF;
 
         public bool HasPrebuiltShaderDownload => _hasPrebuiltShaderDownload;
 
@@ -849,6 +851,23 @@ namespace HandheldCompanion.ViewModels
                         manufacturerWatcher?.Enable();
                     else
                         manufacturerWatcher?.Disable();
+
+                    // Some changes, such as a forced device disable, only apply after Windows restarts
+                    if (manufacturerWatcher?.RestartRequired == true)
+                        UIHelper.TryBeginInvoke(async () =>
+                        {
+                            ContentDialogResult result = await new Dialog(MainWindow.GetCurrent())
+                            {
+                                Title = Properties.Resources.Dialog_ForceRestartTitle,
+                                Content = Properties.Resources.Dialog_ForceRestartDesc,
+                                DefaultButton = ContentDialogButton.Close,
+                                CloseButtonText = Properties.Resources.Dialog_No,
+                                PrimaryButtonText = Properties.Resources.Dialog_Yes
+                            }.ShowAsync();
+
+                            if (result == ContentDialogResult.Primary)
+                                RestartComputer();
+                        });
                 });
             }
         }

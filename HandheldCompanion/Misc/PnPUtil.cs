@@ -42,6 +42,19 @@ namespace HandheldCompanion
             return ValidateChangeDeviceStatusResult(InstanceId, pnpResult);
         }
 
+        // Some required system devices refuse a normal disable; /force applies it at the next restart.
+        public static bool ForceDisableDevice(string InstanceId, out bool rebootRequired)
+        {
+            var pnpResult = GetPnPUtilResult($"/disable-device \"{InstanceId}\" /force");
+            return ValidateRebootResult(pnpResult, out rebootRequired);
+        }
+
+        public static bool EnableDevice(string InstanceId, out bool rebootRequired)
+        {
+            var pnpResult = GetPnPUtilResult($"/enable-device \"{InstanceId}\"");
+            return ValidateRebootResult(pnpResult, out rebootRequired);
+        }
+
         public static bool EnableDevices(string Class)
         {
             var pnpResult = GetPnPUtilResult($"/enable-device /class \"{Class}\"");
@@ -105,6 +118,13 @@ namespace HandheldCompanion
             var exitCode = process.ExitCode;
 
             return new PnPUtilResult(exitCode, output);
+        }
+
+        // an accepted change that only applies after a restart is still a success
+        private static bool ValidateRebootResult(PnPUtilResult pnpResult, out bool rebootRequired)
+        {
+            rebootRequired = pnpResult.ExitCode is ERROR_SUCCESS_REBOOT_REQUIRED or ERROR_SUCCESS_REBOOT_INITIATED;
+            return pnpResult.ExitCode == ERROR_SUCCESS || rebootRequired;
         }
 
         // this function validates the results for /enable-device, /disable-device and /restart-device.

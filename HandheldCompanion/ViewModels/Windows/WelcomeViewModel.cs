@@ -102,7 +102,10 @@ public class WelcomeViewModel : BaseViewModel
         welcomeWindowApplyNoise = ManagerFactory.settingsManager.GetBoolean("MainWindowApplyNoise");
     }
 
-    public string DeviceName => string.IsNullOrEmpty(MotherboardInfo.Product) ? "Generic device" : MotherboardInfo.Product;
+    // A supported device has a model name; a baseboard product such as F900_PTG is only its board identity.
+    public string DeviceName => device is not null && device is not DefaultDevice && !string.IsNullOrWhiteSpace(device.ProductModel)
+        ? device.ProductModel
+        : string.IsNullOrEmpty(MotherboardInfo.Product) ? "Generic device" : MotherboardInfo.Product;
 
     public string DeviceDetails => device is null ? "ASUS • Handheld (RC72LA)" : string.Join(" • ", GetDeviceDetails());
 
@@ -450,9 +453,8 @@ public class WelcomeViewModel : BaseViewModel
         if (!string.IsNullOrWhiteSpace(device.ManufacturerName))
             yield return device.ManufacturerName;
 
-        if (!string.IsNullOrWhiteSpace(device.ProductModel))
-            yield return device.ProductModel;
-        else if (!string.IsNullOrWhiteSpace(device.ProductName))
+        // The model name is already the heading; the board identity completes the details.
+        if (!string.IsNullOrWhiteSpace(device.ProductName) && device.ProductName != DeviceName)
             yield return device.ProductName;
     }
 }

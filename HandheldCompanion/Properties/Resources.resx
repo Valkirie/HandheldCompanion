@@ -2709,6 +2709,12 @@ Motion input toggle: press selected button(s) to switch motion state.</value>
   <data name="ProfilesPage_DefaultProfile" xml:space="preserve">
     <value>This is the default preset, you cannot modify the fan curve on this preset.</value>
   </data>
+  <data name="Hint_AcerPredatorSenseCheck" xml:space="preserve">
+    <value>Predator Sense is running</value>
+  </data>
+  <data name="Hint_AcerPredatorSenseCheckDesc" xml:space="preserve">
+    <value>Predator Sense services and apps are running on your device. They compete for fans, lighting and power limits and may interfere with the application</value>
+  </data>
   <data name="Hint_LegionGoServices" xml:space="preserve">
     <value>Legion Space Tasks and Services are active</value>
   </data>

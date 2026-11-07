@@ -356,6 +356,9 @@
     <Setting Name="ConfigurableTDPMethod" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">0</Value>
     </Setting>
+    <Setting Name="IntelPolicyOriginal" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
     <Setting Name="LibrarySortTarget" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">0</Value>
     </Setting>

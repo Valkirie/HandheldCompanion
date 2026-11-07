@@ -39,6 +39,19 @@ public partial class Atlas8
     internal const int LightingOffset = 586;
     internal const int LightingLength = 883;
 
+    // EC operating modes: 0 Balanced, 1 Turbo, 2 Quiet, 3 Manual (the desktop app's enum labels differ).
+    internal const byte ManualMode = 3;
+
+    // Selector 1 advertises 10 W, but Manual stores 8 W and it runs on the PA08-I51; Arc G3 cTDP also starts at 8 W.
+    internal const int AttendedMinimumWatts = 8;
+
+    // Commands 0 and 5 stall and restart the fans; 10 (about 700 RPM) is the lowest duty that holds.
+    internal const int MinimumFanDuty = 10;
+
+    // The firmware treats speed as absolute only for a few seconds after a behavior write, then adds it to its
+    // own automatic level. Re-arming behavior 3 every second holds the commanded speed; 3 s oscillated.
+    internal const int FanRearmInterval = 1000;
+
     // Usage matching belongs to hidFilters. These are the additional firmware/report guards.
     internal static bool IsSupportedControllerReport(int id, int product, int release, int inputLength, int outputLength)
     {
@@ -192,7 +205,7 @@ public partial class Atlas8
 
     internal static byte[] PowerProfilePacket(byte[] original, int sustained, int boost)
     {
-        if (original.Length != 25 || original[5] != 3 || sustained <= 0 || boost < sustained || boost > 200)
+        if (original.Length != 25 || original[5] != ManualMode || sustained <= 0 || boost < sustained || boost > 200)
             throw new ArgumentException("Invalid Atlas manual power profile.");
 
         byte[] request = PowerProfileWritePacket(original);
@@ -203,6 +216,11 @@ public partial class Atlas8
 
         return request;
     }
+
+    /// <summary>Replaces one side of the PL1/PL2 pair, keeping PL2 at least PL1.</summary>
+    /// <remarks>HC applies PL1 and PL2 as separate requests, so the pair must stay valid between them.</remarks>
+    internal static (int Sustained, int Boost) PairLimits(int sustained, int boost, int limit, bool isBoost) =>
+        isBoost ? (Math.Min(sustained, limit), limit) : (limit, Math.Max(boost, limit));
 
     internal static byte[] PowerProfileWritePacket(byte[] original)
     {
@@ -256,6 +274,7 @@ public partial class Atlas8
             throw new ArgumentOutOfRangeException(nameof(behavior));
 
         // SYS/SYS2 use behavior shifts 2/4 and selection mask 6; setters start at bit 16.
+        // One combined write behaves like two single writes (2026-10-29 calibration).
         return ((ulong)((behavior << 2) | (behavior << 4)) << 16) | 6UL;
     }
 }

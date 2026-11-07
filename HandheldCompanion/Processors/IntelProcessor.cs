@@ -87,7 +87,7 @@ namespace HandheldCompanion.Processors
 
                 IDevice device = IDevice.GetCurrent();
 
-                if (HasOEMCPU && UseOEM)
+                if (HasOEMCPU && (UseOEM || UseIPF))
                 {
                     switch (type)
                     {
@@ -129,9 +129,9 @@ namespace HandheldCompanion.Processors
             {
                 if (!CanChangeTDP) return;
 
-                if (HasOEMCPU && UseOEM)
+                if (HasOEMCPU && (UseOEM || UseIPF))
                 {
-                    // OEM path if/when implemented
+                    // OEM path if/when implemented; IPF applies PL1/PL2 itself and needs no MSR write
                 }
                 else
                 {

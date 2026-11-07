@@ -329,7 +329,7 @@
                                             IsMoveToPointEnabled="True"
                                             IsSnapToTickEnabled="True"
                                             LargeChange="5"
-                                            Maximum="{Binding ConfigurableTDPOverrideUp, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                                            Maximum="{Binding ConfigurableTDPBoostUp, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
                                             Minimum="{Binding ConfigurableTDPOverrideDown, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
                                             SmallChange="1"
                                             TickFrequency="1"

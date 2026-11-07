@@ -5029,6 +5029,24 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Predator Sense is running.
+        /// </summary>
+        public static string Hint_AcerPredatorSenseCheck {
+            get {
+                return ResourceManager.GetString("Hint_AcerPredatorSenseCheck", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Predator Sense services and apps are running on your device. They compete for fans, lighting and power limits and may interfere with the application.
+        /// </summary>
+        public static string Hint_AcerPredatorSenseCheckDesc {
+            get {
+                return ResourceManager.GetString("Hint_AcerPredatorSenseCheckDesc", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to MSI Center is running on your device. This may interfere with the application.
         /// </summary>
         public static string Hint_MSIClawCenterCheckDesc {

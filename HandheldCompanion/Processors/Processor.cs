@@ -24,6 +24,10 @@ public class Processor
 
     protected bool UseOEM => (TDPMethod)ManagerFactory.settingsManager.GetInt("ConfigurableTDPMethod") == TDPMethod.OEM;
 
+    // IPF limits are requested by the device, which also owns the firmware mode IPF needs.
+    protected bool UseIPF => (TDPMethod)ManagerFactory.settingsManager.GetInt("ConfigurableTDPMethod") == TDPMethod.IPF
+        && IDevice.GetCurrent().HasIPF;
+
     protected bool HasOEMCPU => IDevice.GetCurrent().Capabilities.HasFlag(DeviceCapabilities.OEMCPU);
     protected bool HasOEMGPU => IDevice.GetCurrent().Capabilities.HasFlag(DeviceCapabilities.OEMGPU);
 

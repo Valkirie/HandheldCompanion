@@ -58,7 +58,9 @@ public enum DeviceCapabilities : ushort
 public enum TDPMethod
 {
     Default = 0,
-    OEM = 1
+    OEM = 1,
+    // Intel Innovation Platform Framework client session; offered only where the device implements it.
+    IPF = 2
 }
 
 public enum IMUMatrixType
@@ -231,6 +233,9 @@ public abstract class IDevice
 
     // device configurable TDP (down, up)
     public double[] cTDP = { 10, 25 };
+
+    // device PL2 ceiling where firmware allows boost above cTDP[1]; 0 keeps PL2 within the configurable range
+    public double cTDPBoost = 0;
 
     // device GfxClock frequency limits
     public double[] GfxClock = { 100, 1800 };
@@ -761,13 +766,11 @@ public abstract class IDevice
         {
             case "PTL":
                 {
-                    switch (ProductName)
-                    {
-                        case "Predator PA08-I51":
-                        case "PA08-I51":
-                            device = new Atlas8();
-                            break;
-                    }
+                    // The baseboard is PTL F900_PTG; the system model separates the Atlas from other F900 boards.
+                    // SMBIOS strings can carry padding, so both compare trimmed and case-insensitive.
+                    if (ProductName.Trim().Equals("F900_PTG", StringComparison.OrdinalIgnoreCase) &&
+                        SystemModel.Trim().Equals("Predator PA08-I51", StringComparison.OrdinalIgnoreCase))
+                        device = new Atlas8();
                 }
                 break;
 
@@ -1478,6 +1481,9 @@ public abstract class IDevice
 
         return openLibSys?.EcReadByte(register) ?? 0;
     }
+
+    // Devices that route PL1/PL2 through Intel IPF override this; the IPF TDP method stays disabled otherwise.
+    public virtual bool HasIPF => false;
 
     public virtual void set_long_limit(int limit)
     { }

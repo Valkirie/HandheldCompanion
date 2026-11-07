@@ -240,6 +240,21 @@ public static class PerformanceManager
         return TDPMax;
     }
 
+    public static double GetMaximumTDP(PowerType type)
+    {
+        return type == PowerType.Fast ? GetBoostTDP(TDPMax) : TDPMax;
+    }
+
+    // PL2 may exceed the configurable maximum where the device declares a higher firmware boost ceiling,
+    // unless the user set their own maximum
+    public static double GetBoostTDP(double maximum)
+    {
+        if (ManagerFactory.settingsManager.GetBoolean("ConfigurableTDPOverride"))
+            return maximum;
+
+        return Math.Max(maximum, IDevice.GetCurrent().cTDPBoost);
+    }
+
     private static void SettingsManager_SettingValueChanged(string name, object? value, bool temporary, bool initializing)
     {
         switch (name)
@@ -377,7 +392,7 @@ public static class PerformanceManager
                     if (double.IsNaN(value) || double.IsInfinity(value))
                         value = TDPMin;
 
-                    profile.TDPOverrideValues[idx] = Math.Clamp(value, TDPMin, TDPMax);
+                    profile.TDPOverrideValues[idx] = Math.Clamp(value, TDPMin, GetMaximumTDP((PowerType)idx));
                 }
 
                 configuredAutoTDP = profile.TDPOverrideValues[0];
@@ -1027,7 +1042,7 @@ public static class PerformanceManager
     private static void RequestTDP(PowerType type, double value, bool immediate = false)
     {
         // make sure we're not trying to run below or above specs
-        value = Math.Min(TDPMax, Math.Max(TDPMin, value));
+        value = Math.Min(GetMaximumTDP(type), Math.Max(TDPMin, value));
 
         // skip if value is invalid
         if (value == 0 || double.IsNaN(value) || double.IsInfinity(value))
@@ -1078,7 +1093,7 @@ public static class PerformanceManager
         {
             // make sure we're not trying to run below or above specs
             double TDPslow = Math.Min(TDPMax, Math.Max(TDPMin, PL1));
-            double TDPfast = Math.Min(TDPMax, Math.Max(TDPMin, PL2));
+            double TDPfast = Math.Min(GetMaximumTDP(PowerType.Fast), Math.Max(TDPMin, PL2));
 
             // TODO: Implement proper TDP reading
             // CurrentTDP[(int)PowerType.MsrSlow] = TDPslow;

@@ -1,4 +1,5 @@
 ﻿using HandheldCompanion.Devices;
+using HandheldCompanion.Devices.Acer;
 using HandheldCompanion.Devices.Lenovo;
 using HandheldCompanion.Devices.MSI;
 using HandheldCompanion.Devices.OneXPlayer;
@@ -28,6 +29,9 @@ namespace HandheldCompanion.Watchers
         protected Timer? watchdogTimer;
 
         protected bool prevStatus = false;
+
+        // set by Enable/Disable when a change only applies after Windows restarts
+        public bool RestartRequired { get; protected set; }
         public event StatusChangedHandler? StatusChanged;
         public delegate void StatusChangedHandler(bool enabled);
 
@@ -76,6 +80,7 @@ namespace HandheldCompanion.Watchers
             return device switch
             {
                 ClawA1M or ClawA2VM or ClawBZ2EM or ClawCG3EM => new ClawCenterWatcher(),
+                Atlas8 => new AcerPredatorSenseWatcher(),
                 LegionGo => new LegionSpaceWatcher(),
                 ROGAlly or ROGAllyX => new RogAllySpaceWatcher(),
                 GamingZone => new ZotacLauncherWatcher(),

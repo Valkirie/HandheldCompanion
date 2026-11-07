@@ -2,6 +2,7 @@ using HandheldCompanion.Commands.Functions.HC;
 using HandheldCompanion.Inputs;
 using HandheldCompanion.Managers;
 using HandheldCompanion.Misc;
+using HandheldCompanion.Processors.Intel;
 using HandheldCompanion.Shared;
 using HidLibrary;
 using System;
@@ -14,6 +15,7 @@ using System.Management;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Media;
+using WindowsInput.Events;
 using static HandheldCompanion.Utils.DeviceUtils;
 
 namespace HandheldCompanion.Devices.Acer;
@@ -21,8 +23,8 @@ namespace HandheldCompanion.Devices.Acer;
 /// <summary>HC device support for the Acer Predator Atlas 8 (PA08-I51).</summary>
 /// <remarks>
 /// Protocols adapted from the
-/// <see href="https://github.com/KillerPixelCrew/LibHandheld/tree/03f31126cc2188cb3d038ec29e8f5692f0014c79/src/LibHandheld/Families/Acer">LibHandheld Acer implementation</see>
-/// (MIT; notice retained in Devices/Acer/LICENSE).
+/// <see href="https://github.com/KillerPixelCrew/LibHandheld/tree/fdb323d2abf0f9190a4f78611e1878c7b28b1168/src/LibHandheld/Families/Acer">LibHandheld Acer implementation</see>
+/// (MIT; notice retained in Devices/Acer/LICENSE), hardware verified on a PA08-I51.
 /// Additional OEM input captures and Linux-specific hardware observations come from
 /// <see href="https://github.com/ShadowBlip/InputPlumber/issues/759">InputPlumber issue #759</see>.
 /// See docs/acer-atlas8.md for the audit scope, HC adaptations, and outstanding hardware validation.
@@ -37,6 +39,7 @@ public partial class Atlas8 : IDevice
     private int readGeneration;
     private bool closing;
     private HidDevice? configuredController;
+    private HidStream? commandStream;
     private HidDevice? configuredEc;
 
     // ponytail: Recovery is in memory; crash recovery needs a persistent firmware-bound journal.
@@ -58,11 +61,26 @@ public partial class Atlas8 : IDevice
     private int minimumPower;
     private int maximumPower;
     private int maximumBoost;
+    private bool cpuTemperature;
     private bool? originalBatteryProtection;
     private bool batteryChanged;
     private readonly int?[] originalFanBehaviors = new int?[2];
     private readonly int?[] originalFanSpeeds = new int?[2];
     private bool fansChanged;
+    private int fanDuty = -1;
+    private readonly Timer fanRearm;
+
+    // IPF holds PL1 where the EC path falls to 35 W after about 50 s; the EC keeps Manual open at its maxima.
+    private readonly bool hasIPF = IPF.IsPresent();
+    private readonly object ipfLock = new();
+    private IPF? ipf;
+    private int ipfGeneration;
+    private bool ipfOpening;
+    private bool ipfUnavailable;
+    private bool manualOpened;
+    private bool ipfApplied;
+    private int ipfSustained;
+    private int ipfBoost;
 
     #region Device setup
 
@@ -84,55 +102,128 @@ public partial class Atlas8 : IDevice
             { QamHidId, new HidFilter(0x88, 1) },
             { EcHidId, new HidFilter(unchecked((short)0xFF05), 1) }
         };
-        // Nominal limits; the EC supplies the supported range when the device opens.
-        nTDP = [25, 25, 37];
-        cTDP = [10, 40];
+        // nominal limits; the EC supplies the supported range when the device opens
+        nTDP = new double[] { 25, 25, 37 };
+        cTDP = new double[] { AttendedMinimumWatts, 40 };
+        cTDPBoost = 65;
 
         DevicePowerProfiles[0].TDPOverrideValues = (double[])nTDP.Clone();
+
+        // device specific capacities
+        // the hardware probes in Open() withdraw any control the firmware does not confirm
+        Capabilities |= DeviceCapabilities.OEMCPU;
+        Capabilities |= DeviceCapabilities.InternalSensor;
+        Capabilities |= DeviceCapabilities.FanControl;
+        Capabilities |= DeviceCapabilities.BatteryChargeLimit;
+        Capabilities |= DeviceCapabilities.DynamicLighting;
+        Capabilities |= DeviceCapabilities.DynamicLightingBrightness;
+        Capabilities |= DeviceCapabilities.DynamicLightingSecondLEDColor;
+
+        // dynamic lighting capacities
+        DynamicLightingCapabilities |= LEDLevel.SolidColor;
+        DynamicLightingCapabilities |= LEDLevel.Breathing;
+        DynamicLightingCapabilities |= LEDLevel.Ambilight;
+
+        // Atlas manual profiles; added tiers use fixed GUIDs so each start finds the same profile
+        DevicePowerProfiles.Add(new("Battery Saver", "Atlas manual profile: 8 W sustained, 8 W boost.")
+        {
+            Default = true,
+            DeviceDefault = true,
+            OSPowerMode = OSPowerMode.BetterBattery,
+            Guid = new Guid("eeb5b374-637b-449c-81e2-bfcfebf96209"),
+            TDPOverrideEnabled = true,
+            TDPOverrideValues = new[] { 8.0d, 8.0d, 8.0d }
+        });
+
+        DevicePowerProfiles.Add(new("Efficiency", "Atlas manual profile: 12 W sustained, 15 W boost.")
+        {
+            Default = true,
+            DeviceDefault = true,
+            OSPowerMode = OSPowerMode.BetterBattery,
+            Guid = new Guid("606ed085-d7d5-49c4-8a3b-484aaf8f67d2"),
+            TDPOverrideEnabled = true,
+            TDPOverrideValues = new[] { 12.0d, 12.0d, 15.0d }
+        });
+
+        DevicePowerProfiles.Add(new("Light", "Atlas manual profile: 15 W sustained, 20 W boost.")
+        {
+            Default = true,
+            DeviceDefault = true,
+            OSPowerMode = OSPowerMode.BetterBattery,
+            Guid = new Guid("14d0c1c5-c066-4bb2-93b4-5f627727de63"),
+            TDPOverrideEnabled = true,
+            TDPOverrideValues = new[] { 15.0d, 15.0d, 20.0d }
+        });
 
         DevicePowerProfiles.Add(new("Quiet", "Atlas manual profile: 20 W sustained, 20 W boost.")
         {
             Default = true,
             DeviceDefault = true,
-            Guid = BetterBatteryGuid,
             OSPowerMode = OSPowerMode.BetterBattery,
+            Guid = BetterBatteryGuid,
             TDPOverrideEnabled = true,
-            TDPOverrideValues = [20, 20, 20]
+            TDPOverrideValues = new[] { 20.0d, 20.0d, 20.0d }
         });
 
         DevicePowerProfiles.Add(new("Balanced", "Atlas manual profile: 25 W sustained, 37 W boost.")
         {
             Default = true,
             DeviceDefault = true,
-            Guid = BetterPerformanceGuid,
             OSPowerMode = OSPowerMode.BetterPerformance,
+            Guid = BetterPerformanceGuid,
             TDPOverrideEnabled = true,
-            TDPOverrideValues = [25, 25, 37]
+            TDPOverrideValues = new[] { 25.0d, 25.0d, 37.0d }
         });
 
         DevicePowerProfiles.Add(new("Turbo", "Atlas manual profile: 30 W sustained, 37 W boost.")
         {
             Default = true,
             DeviceDefault = true,
-            Guid = BestPerformanceGuid,
             OSPowerMode = OSPowerMode.BestPerformance,
+            Guid = BestPerformanceGuid,
             TDPOverrideEnabled = true,
-            TDPOverrideValues = [30, 30, 37]
+            TDPOverrideValues = new[] { 30.0d, 30.0d, 37.0d }
         });
 
-        Capabilities |= DeviceCapabilities.OEMCPU;
-        DynamicLightingCapabilities = LEDLevel.SolidColor | LEDLevel.Breathing | LEDLevel.Ambilight;
+        DevicePowerProfiles.Add(new("Full Power", "Atlas manual profile: 40 W sustained, 65 W boost.")
+        {
+            Default = true,
+            DeviceDefault = true,
+            OSPowerMode = OSPowerMode.BestPerformance,
+            Guid = new Guid("fd7195b9-f4c4-49b4-9e31-1848f65ecf2f"),
+            TDPOverrideEnabled = true,
+            TDPOverrideValues = new[] { 40.0d, 40.0d, 65.0d }
+        });
 
-        OEMChords.Add(new KeyboardChord(name: "Predator", button: ButtonFlags.OEM1));
-        OEMChords.Add(new KeyboardChord(name: "Quick Access", button: ButtonFlags.OEM2));
+        // Front-left is the Task key (Guide notification), front-right the Predator key (Quick Access lane).
+        OEMChords.Add(new KeyboardChord(name: "Guide / Task", button: ButtonFlags.OEM1));
+        OEMChords.Add(new KeyboardChord(name: "Predator / Quick Access", button: ButtonFlags.OEM2));
         OEMChords.Add(new KeyboardChord(name: "M1 (right)", button: ButtonFlags.OEM3));
         OEMChords.Add(new KeyboardChord(name: "M2 (left)", button: ButtonFlags.OEM4));
+
+        // Acer's stack injects LeftWin+G about 200 ms after the Guide notification, which opens Game Bar over
+        // HC. Guide already arrives as OEM1 from the vendor lane, so the injected chord is only swallowed.
+        OEMChords.Add(new KeyboardChord("Win+G", [KeyCode.LWin, KeyCode.G], [KeyCode.G, KeyCode.LWin], true, ButtonFlags.None));
 
         DeviceHotkeys[typeof(MainWindowCommands)].inputsChord.ButtonState[ButtonFlags.OEM1] = true;
         DeviceHotkeys[typeof(QuickToolsCommands)].inputsChord.ButtonState[ButtonFlags.OEM2] = true;
 
         // Guide sends a press notification without a corresponding release report.
         guideRelease = new(_ => SetButton(ButtonFlags.OEM1, false));
+        fanRearm = new(_ => RearmFans());
+    }
+
+    public override bool HasIPF => hasIPF;
+
+    public override void Initialize(bool FirstStart, bool NewUpdate)
+    {
+        // IPF is the only path that holds sustained power; the EC path and KX fall back to 35 W after about
+        // 50 s. Without IPF, HC's default stays. A later user choice stays.
+        TDPMethod method = (TDPMethod)ManagerFactory.settingsManager.GetInt("ConfigurableTDPMethod");
+        if (hasIPF && (FirstStart || NewUpdate && method == TDPMethod.Default))
+            ManagerFactory.settingsManager.SetProperty("ConfigurableTDPMethod", (int)TDPMethod.IPF);
+
+        base.Initialize(FirstStart, NewUpdate);
     }
 
     #endregion
@@ -225,8 +316,12 @@ public partial class Atlas8 : IDevice
     public override bool Open()
     {
         closing = false;
+        ipfUnavailable = false;
         if (!base.Open())
             return false;
+
+        // A saved policy original means HC did not close normally; restore it before choosing a path.
+        IPF.RestorePolicy();
 
         IsReady();
         ConfigureHardware();
@@ -289,7 +384,9 @@ public partial class Atlas8 : IDevice
 
         try
         {
-            command.OpenDevice();
+            // The command lane needs reads that time out; see HidStream.
+            commandStream?.Dispose();
+            commandStream = HidStream.Open(command);
 
             byte[] mode = ExchangeController(ModePacket(),
                 reply => (ControllerCommand)reply[4] == ControllerCommand.ReadModeAck);
@@ -303,7 +400,7 @@ public partial class Atlas8 : IDevice
             if (mode[5] != 1 || mode[6] != 1)
             {
                 controllerChanged = true;
-                RequireWrite(command, ModePacket(1));
+                RequireWrite(ModePacket(1));
                 Thread.Sleep(20);
 
                 // DInput and XInput use different PIDs; this handle cannot survive the switch.
@@ -324,6 +421,10 @@ public partial class Atlas8 : IDevice
         }
         catch (Exception ex)
         {
+            // Without a retained lighting section no edit can preserve the other profile bytes.
+            Capabilities &= ~DeviceCapabilities.DynamicLighting;
+            Capabilities &= ~DeviceCapabilities.DynamicLightingBrightness;
+            Capabilities &= ~DeviceCapabilities.DynamicLightingSecondLEDColor;
             LogManager.LogWarning("Atlas controller initialization: {0}", ex.Message);
         }
 
@@ -332,8 +433,12 @@ public partial class Atlas8 : IDevice
 
     private void ConfigureEc()
     {
+        // Fan discovery needs the EC health mask; without the EC no fan topology is confirmed.
         if (!hidDevices.TryGetValue(EcHidId, out HidDevice? ec) || !ec.IsConnected)
+        {
+            Capabilities &= ~DeviceCapabilities.FanControl;
             return;
+        }
 
         if (ReferenceEquals(ec, configuredEc))
             return;
@@ -342,16 +447,17 @@ public partial class Atlas8 : IDevice
         {
             ec.OpenDevice();
 
-            // Power bounds are firmware values, not the processor's advertised TDP range.
-            int min = ReadPowerBound(1);
+            // Power bounds are firmware values, not the processor's advertised TDP range. The PL1 floor is
+            // the lower of selector 1 and the attended 8 W; the maxima stay selectors 2 and 4 on every path.
+            int min = Math.Min(ReadPowerBound(1), AttendedMinimumWatts);
             int max = ReadPowerBound(2);
             int boost = ReadPowerBound(4);
 
             if (min <= 0 || max < min || boost < max || boost > 200)
                 throw new IOException("Invalid Atlas firmware power bounds.");
 
-            byte[] profile = ExchangeEc(EcPacket(EcCommand.PowerProfile, 2, 3));
-            if (profile[5] != 3)
+            byte[] profile = ExchangeEc(EcPacket(EcCommand.PowerProfile, 2, ManualMode));
+            if (profile[5] != ManualMode)
                 throw new IOException("Atlas manual profile selector mismatch.");
 
             byte[] mode = ExchangeEc(EcPacket(EcCommand.OperatingMode, 2));
@@ -365,24 +471,37 @@ public partial class Atlas8 : IDevice
             minimumPower = min;
             maximumPower = max;
             maximumBoost = boost;
-            cTDP = [min, max];
+            cTDP = new double[] { min, max };
+            cTDPBoost = boost;
             configuredEc = ec;
 
             byte[] healthReply = ExchangeEc(EcPacket(EcCommand.Health, 1, 0));
             ushort health = BinaryPrimitives.ReadUInt16LittleEndian(healthReply.AsSpan(5));
 
+            // Health bit 0 declares the CPU temperature measurement.
+            cpuTemperature = (health & 1) != 0;
+
             // Only the measured Atlas topology is supported: SYS and SYS2, not CPU/GPU selectors.
+            bool fans = false;
             if (health == 0x02CD)
             {
                 using ManagementObjectSearcher searcher = new("root\\WMI", "SELECT * FROM AcerGamingFunction");
                 using ManagementObjectCollection collection = searcher.Get();
 
-                if (collection.Count != 0)
-                    Capabilities |= DeviceCapabilities.FanControl;
+                fans = collection.Count != 0;
+            }
+
+            if (fans)
+                Capabilities |= DeviceCapabilities.FanControl;
+            else
+            {
+                Capabilities &= ~DeviceCapabilities.FanControl;
+                LogManager.LogWarning("Atlas fan control unavailable: health mask 0x{0:X4} or AcerGamingFunction missing", health);
             }
         }
         catch (Exception ex)
         {
+            Capabilities &= ~DeviceCapabilities.FanControl;
             LogManager.LogWarning("Atlas EC initialization: {0}", ex.Message);
         }
     }
@@ -396,9 +515,15 @@ public partial class Atlas8 : IDevice
                 originalBatteryProtection ??= protection;
                 Capabilities |= DeviceCapabilities.BatteryChargeLimit;
             }
+            else
+            {
+                Capabilities &= ~DeviceCapabilities.BatteryChargeLimit;
+                LogManager.LogWarning("Atlas battery protection unavailable: firmware does not declare it");
+            }
         }
         catch (Exception ex)
         {
+            Capabilities &= ~DeviceCapabilities.BatteryChargeLimit;
             LogManager.LogWarning("Atlas battery initialization: {0}", ex.Message);
         }
     }
@@ -421,24 +546,19 @@ public partial class Atlas8 : IDevice
 
     private async Task ReadLoopAsync(HidDevice device, int id, int generation)
     {
+        HidStream? stream = null;
+
         try
         {
-            device.OpenDevice();
-            if (!device.IsOpen)
-                throw new IOException("Atlas OEM HID could not be opened.");
+            stream = HidStream.Open(device);
 
-            while (IsReading && generation == readGeneration && device.IsConnected)
+            // A disconnect fails the pending read, and Device_Removed() retires this generation.
+            while (IsReading && generation == readGeneration)
             {
-                // Bounded reads allow disconnect/close to retire this reader promptly.
-                HidDeviceData data = await device.ReadAsync(100).ConfigureAwait(false);
-                if (data.Status != HidDeviceData.ReadStatus.Success)
-                {
-                    if (data.Status == HidDeviceData.ReadStatus.WaitTimedOut)
-                        continue;
-
-                    LogManager.LogWarning("Atlas OEM reader failed: {0}", data.Status);
-                    break;
-                }
+                // Bounded, cancelled reads allow disconnect/close to retire this reader promptly.
+                byte[]? report = await stream.ReadAsync(100).ConfigureAwait(false);
+                if (report is null)
+                    continue;
 
                 lock (inputLock)
                 {
@@ -446,7 +566,7 @@ public partial class Atlas8 : IDevice
                     if (!IsReading || generation != readGeneration)
                         break;
 
-                    HandleInputReport(id, data.Data);
+                    HandleInputReport(id, report);
                 }
             }
         }
@@ -456,6 +576,8 @@ public partial class Atlas8 : IDevice
         }
         finally
         {
+            stream?.Dispose();
+
             lock (inputLock)
             {
                 if (generation == readGeneration)
@@ -540,6 +662,8 @@ public partial class Atlas8 : IDevice
             if (!hidDevices.ContainsKey(CommandHidId))
             {
                 configuredController = null;
+                commandStream?.Dispose();
+                commandStream = null;
                 lighting = null;
             }
 
@@ -558,33 +682,28 @@ public partial class Atlas8 : IDevice
 
     #region Controller HID commands
 
-    private void RequireWrite(HidDevice device, byte[] packet)
+    private void RequireWrite(byte[] packet)
     {
-        if (!device.Write(packet, 1000))
+        if (commandStream is null || !commandStream.Write(packet, 1000))
             throw new IOException("Atlas controller write failed; effect unknown, not retried.");
     }
 
     private byte[] ExchangeController(byte[] packet, Func<byte[], bool> matches)
     {
-        if (!hidDevices.TryGetValue(CommandHidId, out HidDevice? device) || !device.IsConnected)
+        if (commandStream is null || !hidDevices.TryGetValue(CommandHidId, out HidDevice? device) || !device.IsConnected)
             throw new IOException("Atlas command HID is unavailable.");
 
-        // Drain only this command collection, never the independent OEM input readers.
-        for (int count = 0; count < 64; count++)
-        {
-            if (device.Read(1).Status != HidDeviceData.ReadStatus.Success)
-                break;
-        }
-
-        RequireWrite(device, packet);
+        // This handle also receives other clients' replies. Drain only this command collection, never
+        // the independent OEM input readers.
+        commandStream.Flush();
+        RequireWrite(packet);
 
         long deadline = Environment.TickCount64 + 1000;
         while (Environment.TickCount64 < deadline)
         {
-            HidDeviceData reply = device.Read(100);
-            if (reply.Status == HidDeviceData.ReadStatus.Success && reply.Data.Length == 64 &&
-                reply.Data[0] == 0x10 && reply.Data[3] == 0x3C && matches(reply.Data))
-                return reply.Data;
+            byte[]? reply = commandStream.Read((int)Math.Max(1, deadline - Environment.TickCount64));
+            if (reply is not null && reply.Length == 64 && reply[0] == 0x10 && reply[3] == 0x3C && matches(reply))
+                return reply;
         }
 
         throw new IOException("Atlas controller reply timed out; command is not retried.");
@@ -654,41 +773,50 @@ public partial class Atlas8 : IDevice
     public override void set_long_limit(int limit) => SetPowerLimit(limit, false);
     public override void set_short_limit(int limit) => SetPowerLimit(limit, true);
 
+    private bool UseIPFMethod =>
+        hasIPF && (TDPMethod)ManagerFactory.settingsManager.GetInt("ConfigurableTDPMethod") == TDPMethod.IPF;
+
     private void SetPowerLimit(int limit, bool boost)
     {
+        // Opening the session waits for IPF's callbacks, so it never runs under the HID lock.
+        bool useIPF = UseIPFMethod && OpenIPF();
+
         lock (HidWriteLock)
         {
             if (closing || !DeviceOpen || originalPowerProfile is null || configuredEc is null)
                 return;
 
+            // The EC path keeps Intel's policy services off, or they pull MCHBAR PL1 back to 35 W.
+            // Each watchdog repeat also stops them again if something restarted them. Under the HID lock,
+            // so it cannot run after Close() restored them.
+            if (!useIPF)
+                IPF.DisablePolicy();
+
             try
             {
-                if (limit < minimumPower || limit > (boost ? maximumBoost : maximumPower))
-                    throw new ArgumentOutOfRangeException(nameof(limit));
+                // HC's TDP override can reach past the firmware range; apply the nearest supported value.
+                limit = Math.Clamp(limit, minimumPower, boost ? maximumBoost : maximumPower);
+
+                if (useIPF && ipf is not null)
+                {
+                    SetIPFLimit(limit, boost);
+                    return;
+                }
 
                 // Edit the retained manual profile rather than constructing a zero-filled replacement.
-                byte[] profile = ExchangeEc(EcPacket(EcCommand.PowerProfile, 2, 3))[..25];
-                int sustained = BinaryPrimitives.ReadUInt16LittleEndian(profile.AsSpan(6));
-                int fast = BinaryPrimitives.ReadUInt16LittleEndian(profile.AsSpan(10));
-
-                // HC applies PL1 and PL2 separately; keep the pair valid between calls.
-                if (boost)
-                {
-                    fast = limit;
-                    sustained = Math.Min(sustained, fast);
-                }
-                else
-                {
-                    sustained = limit;
-                    fast = Math.Max(fast, sustained);
-                }
+                byte[] profile = ExchangeEc(EcPacket(EcCommand.PowerProfile, 2, ManualMode))[..25];
+                (int sustained, int fast) = PairLimits(BinaryPrimitives.ReadUInt16LittleEndian(profile.AsSpan(6)),
+                    BinaryPrimitives.ReadUInt16LittleEndian(profile.AsSpan(10)), limit, boost);
 
                 if (sustained < minimumPower || sustained > maximumPower || fast > maximumBoost)
                     throw new IOException("Atlas manual limits are outside firmware bounds.");
 
+                // HC's TDP watchdog re-requests every few seconds. Each request rewrites Manual and selects it
+                // again, which the firmware needs to bring MCHBAR PL1 back after Intel's policy lowers it.
                 powerChanged = true;
+                manualOpened = false;
                 ExchangeEc(PowerProfilePacket(profile, sustained, fast));
-                ExchangeEc(EcPacket(EcCommand.OperatingMode, 1, 3));
+                ExchangeEc(EcPacket(EcCommand.OperatingMode, 1, ManualMode));
             }
             catch (Exception ex)
             {
@@ -697,11 +825,128 @@ public partial class Atlas8 : IDevice
         }
     }
 
+    /// <summary>Requests PL1/PL2 from IPF after selecting Manual, which is opened to the firmware maxima once.</summary>
+    /// <remarks>
+    /// Every changed limit selects Manual again because the firmware needs the mode switch. IPF keeps an
+    /// accepted request by itself, so unchanged watchdog repeats only confirm that Manual is still active.
+    /// </remarks>
+    private void SetIPFLimit(int limit, bool boost)
+    {
+        (int sustained, int fast) = PairLimits(ipfSustained, ipfBoost, limit, boost);
+
+        if (sustained < minimumPower || sustained > maximumPower || fast > maximumBoost)
+            throw new IOException("Atlas IPF limits are outside firmware bounds.");
+
+        if (ipfApplied && sustained == ipfSustained && fast == ipfBoost &&
+            ExchangeEc(EcPacket(EcCommand.OperatingMode, 2))[4] == ManualMode)
+            return;
+
+        powerChanged = true;
+        ipfApplied = false;
+
+        if (!manualOpened)
+        {
+            // The opened Manual profile must not cap the request; IPF carries the actual limits.
+            byte[] profile = ExchangeEc(EcPacket(EcCommand.PowerProfile, 2, ManualMode))[..25];
+            ExchangeEc(PowerProfilePacket(profile, maximumPower, maximumBoost));
+            manualOpened = true;
+            LogManager.LogInformation("Atlas EC Manual opened to {0}/{1} W; IPF applies the limits", maximumPower, maximumBoost);
+        }
+
+        ExchangeEc(EcPacket(EcCommand.OperatingMode, 1, ManualMode));
+        ipf!.WriteLimits(sustained, fast);
+
+        ipfSustained = sustained;
+        ipfBoost = fast;
+        ipfApplied = true;
+    }
+
+    /// <summary>Opens the IPF session once per selection; an unavailable session falls back to the EC path.</summary>
+    private bool OpenIPF()
+    {
+        int generation;
+        lock (ipfLock)
+        {
+            if (ipf is not null)
+                return true;
+
+            // The firmware bounds come from the EC; without them no request can be validated.
+            if (ipfUnavailable || ipfOpening || closing || !DeviceOpen || configuredEc is null)
+                return false;
+
+            ipfOpening = true;
+            generation = ipfGeneration;
+        }
+
+        // The service wait and session handshake take seconds, so they run without holding a lock;
+        // a CloseIPF() meanwhile advances the generation and the stale session is released below.
+        IPF? session = null;
+        try
+        {
+            // IPF must run for its own path; give back services the EC path held off.
+            IPF.RestorePolicy();
+            if (!IPF.WaitForRunning(TimeSpan.FromSeconds(20)))
+                throw new IOException("ipfsvc did not start, so IPF cannot apply the power limits.");
+
+            session = IPF.Open();
+            (double sustained, double boost) = session.ReadLimits();
+
+            lock (ipfLock)
+            {
+                ipfOpening = false;
+                if (generation != ipfGeneration || closing)
+                {
+                    session.Dispose();
+                    return false;
+                }
+
+                // Start the pair from IPF's own values; HC's next request replaces one side at a time.
+                ipf = session;
+                ipfSustained = Math.Clamp((int)Math.Round(sustained), minimumPower, Math.Max(minimumPower, maximumPower));
+                ipfBoost = Math.Clamp((int)Math.Round(boost), ipfSustained, Math.Max(ipfSustained, maximumBoost));
+                ipfApplied = false;
+            }
+
+            LogManager.LogInformation("Atlas IPF power path active; IPF reads PL1 {0:0.#} W, PL2 {1:0.#} W", sustained, boost);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            session?.Dispose();
+            lock (ipfLock)
+            {
+                ipfOpening = false;
+                if (generation == ipfGeneration)
+                    ipfUnavailable = true;
+            }
+
+            LogManager.LogWarning("Atlas IPF power path unavailable, using the EC firmware path: {0}", ex.Message);
+            return false;
+        }
+    }
+
+    /// <summary>Withdraws HC's IPF request; IPF's own policy value applies again.</summary>
+    private void CloseIPF()
+    {
+        IPF? session;
+        lock (ipfLock)
+        {
+            session = ipf;
+            ipf = null;
+            ipfGeneration++;
+            ipfApplied = false;
+            manualOpened = false;
+        }
+
+        // Disconnecting joins IPF's message pump, so it never runs under a lock.
+        session?.Dispose();
+    }
+
     public override float? ReadCPUTemperature()
     {
         lock (HidWriteLock)
         {
-            if (closing || !DeviceOpen || configuredEc is null)
+            if (closing || !DeviceOpen || configuredEc is null || !cpuTemperature)
                 return null;
 
             try
@@ -772,13 +1017,18 @@ public partial class Atlas8 : IDevice
 
                 if (enable)
                 {
-                    // Behavior 3 enables manual duty for both SYS fans.
+                    // Behavior 3 enables manual duty for both SYS fans; the re-arm keeps that duty absolute.
                     fansChanged = true;
+                    fanDuty = -1;
                     GamingCall("SetGamingFanBehavior", FanBehaviorPacket(3), true);
                     hasAppliedSoftwareFanProfile = true;
+                    fanRearm.Change(FanRearmInterval, Timeout.Infinite);
                 }
                 else if (fansChanged)
+                {
+                    fanRearm.Change(Timeout.Infinite, Timeout.Infinite);
                     RestoreFans();
+                }
             }
             catch (Exception ex)
             {
@@ -824,14 +1074,72 @@ public partial class Atlas8 : IDevice
             try
             {
                 // Duty occupies bits 8..15; selectors 2 and 3 address the left/right SYS fans.
-                ulong duty = (ulong)Math.Clamp(Math.Round(percent), 0, 100);
+                // Duty is an absolute share of full speed, about 70 RPM per percent, never below the stall floor.
+                ulong duty = (ulong)Math.Clamp(Math.Round(percent), MinimumFanDuty, 100);
+
+                // HC calls this on every temperature change; the re-arm already holds an unchanged duty.
+                if ((int)duty == fanDuty)
+                    return;
+
+                fanDuty = -1;
                 GamingCall("SetGamingFanSpeed", (duty << 8) | 2, true);
                 GamingCall("SetGamingFanSpeed", (duty << 8) | 3, true);
+                fanDuty = (int)duty;
             }
             catch (Exception ex)
             {
                 LogManager.LogWarning("Atlas fan duty: {0}", ex.Message);
             }
+        }
+    }
+
+    /// <summary>Re-arms behavior 3 each interval so the firmware keeps the absolute software duty.</summary>
+    /// <remarks>
+    /// Without it, the firmware adds the duty to its automatic level about five seconds after the behavior
+    /// write, and rewriting only the speed does not hold. A failed re-arm is resolved by readback rather than
+    /// repeated blindly: fans the firmware still reports manual stay held, anything else ends the hold.
+    /// </remarks>
+    private void RearmFans()
+    {
+        lock (HidWriteLock)
+        {
+            if (closing || !DeviceOpen || !fansChanged || !hasAppliedSoftwareFanProfile)
+                return;
+
+            try
+            {
+                GamingCall("SetGamingFanBehavior", FanBehaviorPacket(3), true);
+            }
+            catch (Exception ex)
+            {
+                if (!FansManual())
+                {
+                    hasAppliedSoftwareFanProfile = false;
+                    LogManager.LogWarning("Atlas fan manual hold lost: {0}", ex.Message);
+                    return;
+                }
+            }
+
+            fanRearm.Change(FanRearmInterval, Timeout.Infinite);
+        }
+    }
+
+    private static bool FansManual()
+    {
+        try
+        {
+            for (int fan = 0; fan < 2; fan++)
+            {
+                ulong behavior = GamingCall("GetGamingFanBehavior", (ulong)(1 << (fan + 1)), false);
+                if (((behavior >> (10 + fan * 2)) & 3) != 3)
+                    return false;
+            }
+
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 
@@ -958,8 +1266,24 @@ public partial class Atlas8 : IDevice
 
     protected override void SettingsManager_SettingValueChanged(string name, object? value, bool temporary, bool initializing)
     {
-        if (name == "BatteryChargeLimit")
-            SetBatteryChargeLimit(Convert.ToBoolean(value));
+        switch (name)
+        {
+            case "BatteryChargeLimit":
+                SetBatteryChargeLimit(Convert.ToBoolean(value));
+                break;
+
+            case "ConfigurableTDPMethod":
+                // Leaving IPF must withdraw its request, or the lowest request would keep capping the EC path.
+                // HC's TDP watchdog re-applies the current limits through the new path.
+                // Runs on the settings thread, so it takes no HID lock; an IPF open in progress is discarded.
+                CloseIPF();
+                ipfUnavailable = false;
+
+                // Only the EC path holds Intel's policy services off; IPF needs them, KX does not own them.
+                if ((TDPMethod)Convert.ToInt32(value) != TDPMethod.OEM)
+                    IPF.RestorePolicy();
+                break;
+        }
 
         base.SettingsManager_SettingValueChanged(name, value, temporary, initializing);
     }
@@ -1028,7 +1352,7 @@ public partial class Atlas8 : IDevice
                 int count = Math.Min(55, end - offset);
                 byte[] request = LightingPacket(ControllerCommand.WriteProfileToRam, LightingOffset + offset, count);
                 changed.AsSpan(offset, count).CopyTo(request.AsSpan(9));
-                RequireWrite(configuredController, request);
+                RequireWrite(request);
             }
 
             lighting = changed;
@@ -1094,14 +1418,21 @@ public partial class Atlas8 : IDevice
 
         lock (HidWriteLock)
         {
+            fanRearm.Change(Timeout.Infinite, Timeout.Infinite);
             if (fansChanged)
                 RestoreFans();
 
+            // Withdraw the IPF request and give back Intel's policy services before the EC profile and
+            // mode return to their originals.
+            CloseIPF();
+            IPF.RestorePolicy();
             RestorePower();
             RestoreBattery();
             RestoreController();
 
             configuredController = configuredEc = null;
+            commandStream?.Dispose();
+            commandStream = null;
             lighting = null;
             readers.Clear();
 
@@ -1184,7 +1515,7 @@ public partial class Atlas8 : IDevice
 
         try
         {
-            RequireWrite(command, ModePacket(originalControllerMode[0], originalControllerMode[1]));
+            RequireWrite(ModePacket(originalControllerMode[0], originalControllerMode[1]));
             controllerChanged = false;
         }
         catch (Exception ex)

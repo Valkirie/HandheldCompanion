@@ -58,6 +58,7 @@
                         <ComboBox SelectedIndex="{Binding ConfigurableTDPMethod, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
                             <ComboBoxItem>Default</ComboBoxItem>
                             <ComboBoxItem IsEnabled="{Binding HasWMIMethod, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">WMI</ComboBoxItem>
+                            <ComboBoxItem IsEnabled="{Binding HasIPFMethod, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">IPF</ComboBoxItem>
                         </ComboBox>
                     </ui:SettingsCard>
 

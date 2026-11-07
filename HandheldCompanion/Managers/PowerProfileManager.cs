@@ -1,5 +1,6 @@
 ﻿using HandheldCompanion.Devices;
 using HandheldCompanion.Misc;
+using HandheldCompanion.Processors;
 using HandheldCompanion.Shared;
 using HandheldCompanion.Utils;
 using Newtonsoft.Json;
@@ -176,9 +177,9 @@ namespace HandheldCompanion.Managers
             double threshold = Convert.ToDouble(value);
 
             // Define the condition based on the setting name.
-            Func<double, bool> shouldUpdate = name == "ConfigurableTDPOverrideDown"
-                ? (current => current < threshold)
-                : (current => current > threshold);
+            Func<double, double, bool> shouldUpdate = name == "ConfigurableTDPOverrideDown"
+                ? ((current, limit) => current < limit)
+                : ((current, limit) => current > limit);
 
             foreach (PowerProfile profile in profiles.Values)
             {
@@ -196,9 +197,14 @@ namespace HandheldCompanion.Managers
                 // Loop through all override values
                 for (int i = 0; i < profile.TDPOverrideValues.Length; i++)
                 {
-                    if (shouldUpdate(profile.TDPOverrideValues[i]))
+                    // PL2 has its own ceiling where the device declares one
+                    double limit = name == "ConfigurableTDPOverrideUp" && i == (int)PowerType.Fast
+                        ? PerformanceManager.GetBoostTDP(threshold)
+                        : threshold;
+
+                    if (shouldUpdate(profile.TDPOverrideValues[i], limit))
                     {
-                        profile.TDPOverrideValues[i] = threshold;
+                        profile.TDPOverrideValues[i] = limit;
                         updated = true;
                     }
                 }

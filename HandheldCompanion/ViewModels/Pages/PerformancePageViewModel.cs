@@ -195,6 +195,11 @@ namespace HandheldCompanion.ViewModels
             get => ManagerFactory.settingsManager.GetDouble(Settings.ConfigurableTDPOverrideUp);
         }
 
+        public double ConfigurableTDPBoostUp
+        {
+            get => PerformanceManager.GetBoostTDP(ConfigurableTDPOverrideUp);
+        }
+
         public double AutoTDPMaximum
         {
             get
@@ -271,7 +276,7 @@ namespace HandheldCompanion.ViewModels
                     try
                     {
                         _coerceGuard = true;
-                        tdpOverrideValues[(int)PowerType.Fast] = Math.Min(ConfigurableTDPOverrideUp, minPl2);
+                        tdpOverrideValues[(int)PowerType.Fast] = Math.Min(ConfigurableTDPBoostUp, minPl2);
                         OnPropertyChanged(nameof(PL2OverrideValue));
                     }
                     finally { _coerceGuard = false; }
@@ -294,7 +299,7 @@ namespace HandheldCompanion.ViewModels
                 if (Math.Abs(value - PL2OverrideValue) < double.Epsilon) return;
 
                 double minPl2 = PL1OverrideValue + RequiredDelta;
-                double clamped = Math.Max(minPl2, Math.Min(value, ConfigurableTDPOverrideUp));
+                double clamped = Math.Max(minPl2, Math.Min(value, ConfigurableTDPBoostUp));
 
                 var selectedPreset = SelectedPreset;
                 if (selectedPreset is null)
@@ -897,6 +902,7 @@ namespace HandheldCompanion.ViewModels
             nameof(AutoTDPMaximum),
             nameof(ConfigurableTDPOverrideDown),
             nameof(ConfigurableTDPOverrideUp),
+            nameof(ConfigurableTDPBoostUp),
             nameof(SupportsTDP),
 
             // UI state (display-only or indirect updates)
@@ -1316,6 +1322,7 @@ namespace HandheldCompanion.ViewModels
             OnPropertyChanged("ConfigurableTDPOverride");
             OnPropertyChanged("ConfigurableTDPOverrideDown");
             OnPropertyChanged("ConfigurableTDPOverrideUp");
+            OnPropertyChanged(nameof(ConfigurableTDPBoostUp));
             OnPropertyChanged(nameof(PerformanceManagerEnabled));
         }
 
@@ -1439,6 +1446,7 @@ namespace HandheldCompanion.ViewModels
                 case "ConfigurableTDPOverrideDown":
                 case "ConfigurableTDPOverrideUp":
                     OnPropertyChanged(name);
+                    OnPropertyChanged(nameof(ConfigurableTDPBoostUp));
                     break;
                 case "PerformanceManagerEnabled":
                     OnPropertyChanged(nameof(PerformanceManagerEnabled));
