@@ -137,6 +137,7 @@
                             x:Name="RecentGamesItems"
                             managers:UIGamepad.VerticalScrollAlignment="Bottom"
                             AlternationCount="20"
+                            GotKeyboardFocus="RecentGamesItems_GotKeyboardFocus"
                             ItemsSource="{Binding RecentGames}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -161,6 +162,13 @@
                             </ItemsControl.ItemContainerStyle>
                         </ItemsControl>
                     </ui:ScrollViewerEx>
+                    <ui:PipsPager
+                        x:Name="RecentGamesPager"
+                        Margin="0,10,0,0"
+                        HorizontalAlignment="Center"
+                        MaxVisiblePips="6"
+                        NumberOfPages="{Binding Items.Count, ElementName=RecentGamesItems}"
+                        SelectedIndexChanged="RecentGamesPager_SelectedIndexChanged" />
                 </StackPanel>
 
                 <ikw:SimpleStackPanel Spacing="8">
@@ -406,7 +414,7 @@
                     </controls:AdaptiveNavigationView.Resources>
 
                     <controls:AdaptiveNavigationView.MenuItemContainerStyle>
-                        <Style BasedOn="{StaticResource {x:Type ui:NavigationViewItem}}" TargetType="ui:NavigationViewItem">
+                        <Style BasedOn="{StaticResource AdaptiveNavigationViewItemStyle}" TargetType="ui:NavigationViewItem">
                             <Setter Property="Background" Value="{DynamicResource NavigationViewItemBackground}" />
                             <Setter Property="CornerRadius" Value="{DynamicResource OverlayCornerRadius}" />
                             <Setter Property="Content" Value="{Binding Title}" />

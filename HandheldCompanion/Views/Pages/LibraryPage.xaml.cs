@@ -5,6 +5,7 @@ using HandheldCompanion.Views.Pages.Library;
 using iNKORE.UI.WPF.Modern.Controls;
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Navigation;
 
 using Page = System.Windows.Controls.Page;
@@ -77,6 +78,34 @@ public partial class LibraryPage : Page
     private void HostScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         UpdateViewportHeight();
+    }
+
+    private void RecentGamesItems_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (e.NewFocus is not DependencyObject focusedElement)
+            return;
+
+        var container = System.Windows.Controls.ItemsControl.ContainerFromElement(RecentGamesItems, focusedElement);
+        if (container is null)
+            return;
+
+        int index = RecentGamesItems.ItemContainerGenerator.IndexFromContainer(container);
+        if (index >= 0 && RecentGamesPager.SelectedPageIndex != index)
+            RecentGamesPager.SelectedPageIndex = index;
+    }
+
+    private void RecentGamesPager_SelectedIndexChanged(object sender, object e)
+    {
+        if (sender is not PipsPager pager || !pager.IsLoaded || pager.SelectedPageIndex < 0 ||
+            pager.SelectedPageIndex >= RecentGamesItems.Items.Count)
+            return;
+
+        if (RecentGamesItems.ItemContainerGenerator.ContainerFromIndex(pager.SelectedPageIndex) is FrameworkElement container)
+        {
+            container.BringIntoView();
+            if (!container.IsKeyboardFocusWithin)
+                container.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        }
     }
 
     private void UpdateViewportHeight()
