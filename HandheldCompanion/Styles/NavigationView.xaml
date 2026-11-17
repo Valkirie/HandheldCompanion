@@ -2,6 +2,7 @@
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:HandheldCompanion.Controls"
     xmlns:ikw="http://schemas.inkore.net/lib/ui/wpf"
     xmlns:local="http://schemas.inkore.net/lib/ui/wpf/modern"
     xmlns:primitives="http://schemas.inkore.net/lib/ui/wpf/modern"
@@ -1760,6 +1761,33 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <Style x:Key="AdaptiveNavigationLabelStyle" TargetType="ui:ContentPresenterEx">
+        <Style.Triggers>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="Name" Value="ContentPresenter" />
+                    <Condition Property="controls:AdaptiveNavigationView.IsIconOnly" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter Property="Visibility" Value="Collapsed" />
+            </MultiTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="AdaptiveNavigationViewItemStyle" TargetType="local:NavigationViewItem" BasedOn="{StaticResource {x:Type local:NavigationViewItem}}">
+        <Style.Triggers>
+            <Trigger Property="controls:AdaptiveNavigationView.IsIconOnly" Value="True">
+                <Setter Property="MinWidth" Value="40" />
+                <Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style TargetType="controls:AdaptiveNavigationView" BasedOn="{StaticResource {x:Type local:NavigationView}}">
+        <Style.Resources>
+            <Style TargetType="local:NavigationViewItem" BasedOn="{StaticResource AdaptiveNavigationViewItemStyle}" />
+        </Style.Resources>
     </Style>
 
     <Style TargetType="local:NavigationViewItemSeparator">
