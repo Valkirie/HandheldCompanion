@@ -31,6 +31,8 @@ public static class WPFUtils
             && control.ActualHeight > 0
             && control is not ProgressBar
             && control is not ProgressRing
+            && control is not PipsPager
+            && FindParent<PipsPager>(control) is null
             && (control is not TextBox textBox || !textBox.IsReadOnly)
             && (control is not SettingsCard settingsCard || settingsCard.IsClickEnabled)
             && (!includeContentRules || !IsTransientContainerControl(control))
