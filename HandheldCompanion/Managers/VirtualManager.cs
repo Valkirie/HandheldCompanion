@@ -137,6 +137,7 @@ namespace HandheldCompanion.Managers
             SettingsManager_SettingValueChanged("HIDmode", selectedHIDMode, false, true);
             SettingsManager_SettingValueChanged("HIDstatus", ManagerFactory.settingsManager.GetString("HIDstatus"), false, true);
 
+            LogManager.LogInformation("Virtual controller startup: mode={0}, status={1}, serverRunning={2}, port={3}", defaultHIDmode, HIDstatus, ViiperServerManager.IsRunning, port);
             await SetControllerMode(defaultHIDmode).ConfigureAwait(false);
         }
 
@@ -162,6 +163,7 @@ namespace HandheldCompanion.Managers
 
         public static async Task Resume(bool OS)
         {
+            LogManager.LogInformation("Virtual controller resume: OS={0}, currentMode={1}, savedMode={2}, status={3}", OS, HIDmode, prevHIDmode, HIDstatus);
             if (OS)
             {
                 // Update DSU status
@@ -175,6 +177,7 @@ namespace HandheldCompanion.Managers
 
         public static async Task Suspend(bool OS)
         {
+            LogManager.LogInformation("Virtual controller suspend: OS={0}, currentMode={1}, savedMode={2}, status={3}", OS, HIDmode, prevHIDmode, HIDstatus);
             // Store current HIDmode
             prevHIDmode = HIDmode;
 
@@ -312,6 +315,7 @@ namespace HandheldCompanion.Managers
                 created++;
             }
 
+            LogManager.LogInformation("Temporary virtual controllers created: count={0}, activeDevices={1}", created, ViiperServerManager.ActiveDeviceCount);
             return created;
         }
 
@@ -319,22 +323,26 @@ namespace HandheldCompanion.Managers
         {
             lock (temporaryControllerLock)
             {
+                int count = temporaryControllers.Count;
                 foreach (VIIPERTarget target in temporaryControllers)
                 {
                     try
                     {
-                        target.Disconnect();
+                        if (!target.Disconnect() && target.IsConnected)
+                            LogManager.LogWarning("Temporary virtual controller disconnect failed; disposal will retry");
                     }
-                    catch { }
+                    catch (Exception ex) { LogManager.LogWarning("Temporary virtual controller disconnect failed: {0}", ex); }
 
                     try
                     {
                         target.Dispose();
                     }
-                    catch { }
+                    catch (Exception ex) { LogManager.LogWarning("Temporary virtual controller disposal failed: {0}", ex); }
                 }
 
                 temporaryControllers.Clear();
+                if (count > 0)
+                    LogManager.LogInformation("Temporary virtual controller cleanup finished: count={0}, activeDevices={1}", count, ViiperServerManager.ActiveDeviceCount);
             }
         }
 
@@ -346,6 +354,7 @@ namespace HandheldCompanion.Managers
                 if (temporaryProductIdSeed == 0)
                     temporaryProductIdSeed = 1;
 
+                LogManager.LogInformation("Creating temporary virtual controller: VID={0:X4}, PID={1:X4}", VendorId, temporaryProductIdSeed);
                 return new Xbox360Target(VendorId, temporaryProductIdSeed);
             }
         }
@@ -364,6 +373,7 @@ namespace HandheldCompanion.Managers
             await controllerLock.WaitAsync().ConfigureAwait(false);
             try
             {
+                LogManager.LogInformation("VIIPER configuration requested: enabled={0}, port={1}, restoreController={2}, serverRunning={3}", started, port ?? ViiperServerManager.Port, restoreController, ViiperServerManager.IsRunning);
                 await Task.Run(() =>
                 {
                     if (port.HasValue && port.Value is < 1 or > 65535)
@@ -385,11 +395,12 @@ namespace HandheldCompanion.Managers
             }
             catch (Exception ex)
             {
-                LogManager.LogError("VIIPER configuration failed: {0}", ex.Message);
+                LogManager.LogError("VIIPER configuration failed: {0}", ex);
                 StatusChanged?.Invoke(VirtualManagerStatus.Failed, 1, 1);
             }
             finally
             {
+                LogManager.LogInformation("VIIPER configuration finished: serverRunning={0}, mode={1}, status={2}, activeDevices={3}", ViiperServerManager.IsRunning, HIDmode, HIDstatus, ViiperServerManager.ActiveDeviceCount);
                 controllerLock.Release();
                 EndControllerOperation();
             }
@@ -429,13 +440,15 @@ namespace HandheldCompanion.Managers
                 if (version.HasValue && version.Value != Volatile.Read(ref profileRequestVersion))
                     return;
 
+                LogManager.LogInformation("Virtual mode requested: requested={0}, current={1}, status={2}, cachedConnected={3}", mode, HIDmode, HIDstatus, vTarget?.IsConnected ?? false);
                 // Establish request order before scheduling background device work.
                 if (runInBackground)
                     await Task.Run(() => SetControllerModeCore(mode)).ConfigureAwait(false);
                 else
                     await SetControllerModeCore(mode).ConfigureAwait(false);
+                LogManager.LogInformation("Virtual mode finished: requested={0}, current={1}, status={2}, cachedConnected={3}", mode, HIDmode, HIDstatus, vTarget?.IsConnected ?? false);
             }
-            catch { }
+            catch (Exception ex) { LogManager.LogError("Virtual mode change failed: requested={0}, error={1}", mode, ex); }
             finally
             {
                 controllerLock.Release();
@@ -450,12 +463,14 @@ namespace HandheldCompanion.Managers
             try
             {
                 await controllerLock.WaitAsync();
+                LogManager.LogInformation("Virtual status requested: requested={0}, current={1}, mode={2}, cachedConnected={3}", status, HIDstatus, HIDmode, vTarget?.IsConnected ?? false);
                 if (runInBackground)
                     await Task.Run(() => SetControllerStatusCore(status)).ConfigureAwait(false);
                 else
                     await SetControllerStatusCore(status);
+                LogManager.LogInformation("Virtual status finished: requested={0}, current={1}, mode={2}, cachedConnected={3}", status, HIDstatus, HIDmode, vTarget?.IsConnected ?? false);
             }
-            catch { }
+            catch (Exception ex) { LogManager.LogError("Virtual status change failed: requested={0}, error={1}", status, ex); }
             finally
             {
                 controllerLock.Release();
@@ -640,6 +655,7 @@ namespace HandheldCompanion.Managers
         /// </summary>
         public static async Task SetSystemSleepState(bool sleeping)
         {
+            LogManager.LogInformation("Virtual system sleep state: sleeping={0}, mode={1}, savedMode={2}, status={3}, cachedConnected={4}, serverRunning={5}, activeDevices={6}", sleeping, HIDmode, prevHIDmode, HIDstatus, vTarget?.IsConnected ?? false, ViiperServerManager.IsRunning, ViiperServerManager.ActiveDeviceCount);
             isSystemSleeping = sleeping;
         }
 

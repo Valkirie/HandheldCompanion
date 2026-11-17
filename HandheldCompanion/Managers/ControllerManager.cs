@@ -10,6 +10,7 @@ using HandheldCompanion.Misc;
 using HandheldCompanion.Notifications;
 using HandheldCompanion.Platforms;
 using HandheldCompanion.Shared;
+using HandheldCompanion.Targets.Viiper;
 using HandheldCompanion.Utils;
 using HandheldCompanion.Views;
 using HandheldCompanion.Views.Pages;
@@ -1120,12 +1121,20 @@ public static partial class ControllerManager
 
     private static void ControllerManager_ControllerPlugged(IController controller, bool isPowerCycling)
     {
+        LogManager.LogInformation("Controller topology arrival: name={0}, type={1}, instance={2}, container={3}, VID={4}, PID={5}, virtual={6}, physical={7}, slot={8}, cycling={9}, registryCountAtEvent={10}",
+            controller.ToString(), controller.GetType().Name, controller.GetInstanceId(), controller.GetContainerInstanceId(),
+            controller.GetVendorID(), controller.GetProductID(), controller.IsVirtual(), controller.IsPhysical(), controller.UserIndex, isPowerCycling, Controllers.Count);
+        _ = UsbipDiagnostics.RequestSnapshot("controller arrival");
         if (!isPowerCycling)
             slotHelper.HandleTopologyChanged();
     }
 
     private static void ControllerManager_ControllerUnplugged(IController controller, bool isPowerCycling, bool wasTarget)
     {
+        LogManager.LogInformation("Controller topology removal: name={0}, type={1}, instance={2}, container={3}, VID={4}, PID={5}, virtual={6}, physical={7}, slot={8}, cycling={9}, registryCountAtEvent={10}",
+            controller.ToString(), controller.GetType().Name, controller.GetInstanceId(), controller.GetContainerInstanceId(),
+            controller.GetVendorID(), controller.GetProductID(), controller.IsVirtual(), controller.IsPhysical(), controller.UserIndex, isPowerCycling, Controllers.Count);
+        _ = UsbipDiagnostics.RequestSnapshot("controller removal");
         if (!isPowerCycling)
             slotHelper.HandleTopologyChanged();
     }

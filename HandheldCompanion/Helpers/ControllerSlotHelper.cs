@@ -1,5 +1,6 @@
 using HandheldCompanion.Controllers;
 using HandheldCompanion.Managers;
+using HandheldCompanion.Shared;
 using HandheldCompanion.Utils;
 using SharpDX.XInput;
 using System;
@@ -203,6 +204,7 @@ public sealed class ControllerSlotHelper
     {
         try
         {
+            LogManager.LogInformation("Controller slot repair started: trigger={0}, mode={1}", trigger, VirtualManager.HIDmode);
             Interlocked.Exchange(ref attempts, 0);
             updateStatus(ControllerManager.ControllerManagerStatus.Busy, 0);
 
@@ -214,6 +216,7 @@ public sealed class ControllerSlotHelper
                 SlotProbeResult probe = await ProbeAsync().ConfigureAwait(false);
                 if (!probe.IsAvailable) { attempt--; await Task.Delay(100).ConfigureAwait(false); continue; }
                 if (!probe.NeedsFix) { MarkSuccess(); return; }
+                LogManager.LogInformation("Controller slot repair attempt {0}: {1}", attempt, probe.Reason);
                 if (probe.HasInvalidControllers) await FixDuplicates(probe).ConfigureAwait(false);
                 if (probe.EnsureVirtualSlot1 && !probe.VirtualInSlot1 && !await FixVirtualSlot(attempt).ConfigureAwait(false)) break;
 
@@ -225,7 +228,11 @@ public sealed class ControllerSlotHelper
 
             FinalizeFailure();
         }
-        catch { FinalizeFailure(); }
+        catch (Exception ex)
+        {
+            LogManager.LogError("Controller slot repair failed: {0}", ex);
+            FinalizeFailure();
+        }
         finally
         {
             settling = true;
@@ -287,40 +294,72 @@ public sealed class ControllerSlotHelper
             return false;
 
         // Suspend the physical controller to free up the slot and wait for it to be released before attempting to fix the virtual controller slot.
-        ControllerManager.SuspendController(physical.GetContainerInstanceId());
-        await WaitUntilAsync(() => GetSlotController((UserIndex)physical.UserIndex, true) is null, TimeSpan.FromSeconds(4)).ConfigureAwait(false);
-
-        // Suspend the virtual controller to free up the slot and wait for it to be released before attempting to fix the virtual controller slot.
-        await VirtualManager.SetControllerMode(HIDmode.NoController).ConfigureAwait(false);
-        await WaitUntilAsync(() => !HasSlotController(false), TimeSpan.FromSeconds(4)).ConfigureAwait(false);
-
-        if (attempt > 1)
+        LogManager.LogInformation("Controller slot repair suspending physical controller: container={0}, slot={1}", physical.GetContainerInstanceId(), physical.UserIndex);
+        if (!ControllerManager.SuspendController(physical.GetContainerInstanceId()) ||
+            !await WaitUntilAsync(() => DeviceManager.GetXInputIndex(physical.GetContainerPath()) == byte.MaxValue, TimeSpan.FromSeconds(4)).ConfigureAwait(false))
         {
-            // Create temporary virtual controllers to ensure all slots are occupied and wait for them to be created before disposing of them to free up the slot for the virtual controller.
-            try
-            {
-                int used = VirtualManager.CreateTemporaryControllers(XInputController.MaxControllers);
-                if (!await WaitUntilAsync(() => ControllerManager.GetVirtualControllers<XInputController>().Count() >= used, TimeSpan.FromSeconds(4)).ConfigureAwait(false))
-                    return false;
-            }
-            finally
-            {
-                VirtualManager.DisposeTemporaryControllers();
-            }
-
-            if (!await WaitUntilAsync(() => !HasSlotController(false), TimeSpan.FromSeconds(4)).ConfigureAwait(false))
-                return false;
+            LogManager.LogWarning("Controller slot repair timed out waiting for physical XInput slot release: container={0}", physical.GetContainerInstanceId());
+            return false;
         }
 
-        // Create the virtual controller and wait for it to be created before returning success.
-        await VirtualManager.SetControllerMode(HIDmode.Xbox360Controller).ConfigureAwait(false);
-        await WaitUntilAsync(() => HasSlotController(false), TimeSpan.FromSeconds(4)).ConfigureAwait(false);
+        HIDmode previousMode = VirtualManager.HIDmode;
+        try
+        {
+            // Suspend the virtual controller before reserving slots with temporary controllers.
+            await VirtualManager.SetControllerMode(HIDmode.NoController).ConfigureAwait(false);
+            if (!await WaitUntilAsync(() => !HasSlotController(false), TimeSpan.FromSeconds(4)).ConfigureAwait(false))
+            {
+                LogManager.LogWarning("Controller slot repair timed out waiting for virtual controller removal");
+                return false;
+            }
+
+            if (attempt > 1)
+            {
+                // Reserve and release the available slots before restoring the virtual controller.
+                try
+                {
+                    int used = VirtualManager.CreateTemporaryControllers(XInputController.MaxControllers);
+                    if (!await WaitUntilAsync(() => ControllerManager.GetVirtualControllers<XInputController>().Count() >= used, TimeSpan.FromSeconds(4)).ConfigureAwait(false))
+                    {
+                        LogManager.LogWarning("Controller slot repair timed out waiting for {0} temporary controllers", used);
+                        return false;
+                    }
+                }
+                finally
+                {
+                    VirtualManager.DisposeTemporaryControllers();
+                }
+
+                if (!await WaitUntilAsync(() => !HasSlotController(false), TimeSpan.FromSeconds(4)).ConfigureAwait(false))
+                {
+                    LogManager.LogWarning("Controller slot repair timed out waiting for temporary controller removal");
+                    return false;
+                }
+            }
+        }
+        finally
+        {
+            // Restore on timeout or exception too, but do not replace a newer mode selection.
+            if (VirtualManager.HIDmode == HIDmode.NoController)
+            {
+                LogManager.LogInformation("Controller slot repair restoring virtual mode: {0}", previousMode);
+                await VirtualManager.SetControllerMode(previousMode).ConfigureAwait(false);
+            }
+        }
+
+        if (!await WaitUntilAsync(() => HasSlotController(false), TimeSpan.FromSeconds(4)).ConfigureAwait(false))
+        {
+            LogManager.LogWarning("Controller slot repair timed out waiting for the restored virtual controller");
+            return false;
+        }
 
         return true;
     }
 
     private void MarkSuccess()
     {
+        if (watchdogRunning)
+            LogManager.LogInformation("Controller slot repair succeeded: mode={0}", VirtualManager.HIDmode);
         ControllerManager.ResumeControllers();
         SetIssue(false, string.Empty);
         consecutiveFailures = 0;
@@ -330,6 +369,7 @@ public sealed class ControllerSlotHelper
 
     private void FinalizeFailure()
     {
+        LogManager.LogWarning("Controller slot repair unsuccessful: attempt={0}, mode={1}, status={2}", attempts, VirtualManager.HIDmode, VirtualManager.HIDstatus);
         ControllerManager.ResumeControllers();
         if (++consecutiveFailures >= MaxConsecutiveFailures && mode == ControllerManager.ControllerSlotManagementMode.Automatic)
         {

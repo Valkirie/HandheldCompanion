@@ -47,6 +47,7 @@ public static class ViiperServerManager
         {
             if (service is not null)
                 return;
+            _ = UsbipDiagnostics.RequestSnapshot("VIIPER startup");
             var candidate = new ViiperService();
             try
             {
@@ -66,7 +67,7 @@ public static class ViiperServerManager
             {
                 candidate.Dispose();
                 failure = ex.Message;
-                LogManager.LogError("VIIPER startup failed: {0}", failure);
+                LogManager.LogError("VIIPER startup failed: {0}", ex);
             }
         }
         if (failure is not null)
@@ -98,6 +99,7 @@ public static class ViiperServerManager
             }
         }
         LogManager.LogInformation("VIIPER server stopped");
+        _ = UsbipDiagnostics.RequestSnapshot("VIIPER stopped");
         Stopped?.Invoke();
     }
 
@@ -116,12 +118,13 @@ public static class ViiperServerManager
                 busId = next;
             }
             var added = service.AddDevice(busId.Value, typeName, vendorId, productId);
+            _ = UsbipDiagnostics.RequestSnapshot($"VIIPER export creation: bus={busId.Value}, device={added.DeviceId}, success={added.Success}");
             if (!added.Success)
             {
                 if (devices.Count == 0)
                 {
-                    service.RemoveBus(busId.Value);
-                    busId = null;
+                    if (service.RemoveBus(busId.Value))
+                        busId = null;
                 }
                 return false;
             }
@@ -144,14 +147,17 @@ public static class ViiperServerManager
         {
             if (service is null || !devices.TryGetValue(handle.Token, out var current) || current != handle)
                 return false;
-            if (!service.RemoveDevice(handle.BusId, handle.DeviceId))
+            bool removed = service.RemoveDevice(handle.BusId, handle.DeviceId);
+            _ = UsbipDiagnostics.RequestSnapshot($"VIIPER export removal: bus={handle.BusId}, device={handle.DeviceId}, token={handle.Token}, success={removed}");
+            if (!removed)
                 return false;
             devices.Remove(handle.Token);
             if (devices.Count == 0)
             {
                 if (!service.RemoveBus(handle.BusId))
                     LogManager.LogWarning("VIIPER could not remove empty bus {0}", handle.BusId);
-                busId = null;
+                else
+                    busId = null;
             }
             return true;
         }
