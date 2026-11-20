@@ -72,7 +72,7 @@
         </Style.Resources>
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="IsTabStop" Value="True" />
-        <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}, TargetNullValue={x:Static sys:String.Empty}}" />
         <Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
         <Setter Property="ContentTemplate">
             <Setter.Value>

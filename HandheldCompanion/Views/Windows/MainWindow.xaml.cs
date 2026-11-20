@@ -1895,17 +1895,6 @@ public partial class MainWindow : GamepadWindow
         UIHelper.TryInvoke(() => gamepadFocusManager.TryMore());
     }
 
-    private void ProfileSearchBox_SuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
-    {
-        if (args.SelectedItem is not Profile profile)
-            return;
-
-        profilesPage.viewModel.SelectProfileFromToast(profile);
-        NavigateToPage("ProfilesPage");
-        sender.Text = profile.Name;
-        sender.IsSuggestionListOpen = false;
-    }
-
     private void GamepadUINavigation_Click(object sender, RoutedEventArgs e)
     {
         navView.IsPaneOpen = !navView.IsPaneOpen;

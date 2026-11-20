@@ -2,6 +2,7 @@
 using HandheldCompanion.Controls;
 using HandheldCompanion.Helpers;
 using HandheldCompanion.Inputs;
+using HandheldCompanion.Misc;
 using HandheldCompanion.Shared;
 using HandheldCompanion.UI;
 using HandheldCompanion.Utils;
@@ -1870,6 +1871,17 @@ namespace HandheldCompanion.Managers
             if (HasFlyoutOpen && focusedFlyoutItem is not null)
                 return focusedFlyoutItem;
 
+            if (parentFocus is AutoSuggestBox autoSuggestBox && forcedFocus is ListViewItem suggestion
+                && ItemsControl.ItemsControlFromItemContainer(suggestion) == autoSuggestBox.Template?.FindName("SuggestionsList", autoSuggestBox))
+            {
+                if (autoSuggestBox.IsSuggestionListOpen && WPFUtils.CanTarget(suggestion))
+                    return suggestion;
+
+                forcedFocus = null;
+                parentFocus = null;
+                Focus(WPFUtils.FindVisualChildren<TextBox>(autoSuggestBox).FirstOrDefault(textBox => WPFUtils.CanTarget(textBox)));
+            }
+
             IInputElement FocusedElement = forcedFocus is not null ? forcedFocus : gamepadWindow.GetFocusedElement();
 
             // If a regular Flyout is open, verify the focused element is within it.
@@ -2180,8 +2192,42 @@ namespace HandheldCompanion.Managers
             });
         }
 
+        private static Control? GetEditableTextInput(Control focusedElement)
+        {
+            if (!WPFUtils.CanTarget(focusedElement))
+                return null;
+
+            if (focusedElement is TextBoxBase textBox)
+                return textBox.IsReadOnly ? null : textBox;
+
+            if (focusedElement is PasswordBox)
+                return focusedElement;
+
+            if (focusedElement is AutoSuggestBox or ComboBox { IsEditable: true })
+            {
+                focusedElement.ApplyTemplate();
+                return WPFUtils.FindVisualChildren<TextBoxBase>(focusedElement)
+                    .FirstOrDefault(editor => !editor.IsReadOnly && WPFUtils.CanTarget(editor));
+            }
+
+            return null;
+        }
+
         private void ExecuteSelect(Control focusedElement)
         {
+            AutoSuggestBox? autoSuggestBox = GetFocusedAutoSuggestBox(focusedElement);
+            if (autoSuggestBox?.IsSuggestionListOpen == true && autoSuggestBox.ItemsSource?.Cast<object>().Any() == true
+                && SubmitAutoSuggestBox(autoSuggestBox, focusedElement))
+                return;
+
+            if (GetEditableTextInput(focusedElement) is Control textInput)
+            {
+                if (Focus(textInput) && !OnScreenKeyboard.IsOpen())
+                    OnScreenKeyboard.ToggleVisibility();
+
+                return;
+            }
+
             if (focusedElement is Button button && focusedElement is not DropDownButton)
             {
                 Focus(button);
@@ -2331,6 +2377,62 @@ namespace HandheldCompanion.Managers
                         gamepadWindow.currentFlyoutButton?.Flyout?.Hide();
                 }
             }
+        }
+
+        private AutoSuggestBox? GetFocusedAutoSuggestBox(Control focusedElement)
+        {
+            if (parentFocus is AutoSuggestBox parent && focusedElement is ListViewItem item
+                && ItemsControl.ItemsControlFromItemContainer(item) == parent.Template?.FindName("SuggestionsList", parent))
+                return parent;
+
+            return focusedElement as AutoSuggestBox ?? WPFUtils.FindParent<AutoSuggestBox>(focusedElement);
+        }
+
+        private bool SubmitAutoSuggestBox(AutoSuggestBox autoSuggestBox, Control focusedElement)
+        {
+            TextBox? editor = WPFUtils.FindVisualChildren<TextBox>(autoSuggestBox).FirstOrDefault();
+            editor?.ApplyTemplate();
+            if (editor?.Template?.FindName("QueryButton", editor) is not Button queryButton)
+                return false;
+
+            if (focusedElement is ListViewItem item && ItemsControl.ItemsControlFromItemContainer(item) is ListView list)
+                list.SelectedIndex = list.ItemContainerGenerator.IndexFromContainer(item);
+
+            forcedFocus = null;
+            parentFocus = null;
+            queryButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            return true;
+        }
+
+        private bool FocusAutoSuggestItem(AutoSuggestBox autoSuggestBox, Control focusedElement, WPFUtils.Direction direction)
+        {
+            autoSuggestBox.IsSuggestionListOpen = true;
+            if (autoSuggestBox.Template?.FindName("SuggestionsList", autoSuggestBox) is not ListView list)
+                return false;
+
+            int index = list.SelectedIndex;
+            if (focusedElement is ListViewItem item && ItemsControl.ItemsControlFromItemContainer(item) == list)
+                index = list.ItemContainerGenerator.IndexFromContainer(item);
+
+            int step = direction == WPFUtils.Direction.Up ? -1 : 1;
+            if (index < 0)
+                index = step > 0 ? 0 : list.Items.Count - 1;
+            else
+                index += step;
+
+            for (; index >= 0 && index < list.Items.Count; index += step)
+            {
+                list.ScrollIntoView(list.Items[index]);
+                list.UpdateLayout();
+                if (list.ItemContainerGenerator.ContainerFromIndex(index) is ListViewItem container && WPFUtils.CanTarget(container))
+                {
+                    list.SelectedIndex = index;
+                    Focus(container, autoSuggestBox, true, direction);
+                    return true;
+                }
+            }
+
+            return true;
         }
 
         private void ExecuteMore(Control focusedElement)
@@ -2617,6 +2719,7 @@ namespace HandheldCompanion.Managers
                     }
 
                     string elementType = focusedElement.GetType().Name;
+                    AutoSuggestBox? autoSuggestBox = GetFocusedAutoSuggestBox(focusedElement);
 
                     // set direction
                     WPFUtils.Direction direction = WPFUtils.Direction.None;
@@ -2627,6 +2730,25 @@ namespace HandheldCompanion.Managers
                     }
                     else if (controllerState.ButtonState.Buttons.Contains(ButtonFlags.B2) && !ManagerFactory.layoutManager.IsButtonMappedToMouseKeyboard(ButtonFlags.B2))
                     {
+                        if (autoSuggestBox is not null)
+                        {
+                            if (OnScreenKeyboard.IsOpen())
+                            {
+                                OnScreenKeyboard.Hide();
+                                autoSuggestBox.IsSuggestionListOpen = autoSuggestBox.ItemsSource?.Cast<object>().Any() == true;
+                                return;
+                            }
+
+                            if (autoSuggestBox.IsSuggestionListOpen)
+                            {
+                                autoSuggestBox.IsSuggestionListOpen = false;
+                                forcedFocus = null;
+                                parentFocus = null;
+                                Focus(WPFUtils.FindVisualChildren<TextBox>(autoSuggestBox).FirstOrDefault(textBox => WPFUtils.CanTarget(textBox)));
+                                return;
+                            }
+                        }
+
                         if (HasFlyoutOpen && focusedElement is MenuItem focusedMenuItem && TryCloseFlyoutSubmenu(focusedMenuItem))
                             return;
 
@@ -2837,6 +2959,13 @@ namespace HandheldCompanion.Managers
                     // navigation
                     if (direction != WPFUtils.Direction.None)
                     {
+                        if (direction is WPFUtils.Direction.Up or WPFUtils.Direction.Down && autoSuggestBox is not null
+                            && autoSuggestBox.ItemsSource?.Cast<object>().Any() == true)
+                        {
+                            if (FocusAutoSuggestItem(autoSuggestBox, focusedElement, direction))
+                                return;
+                        }
+
                         switch (elementType)
                         {
                             case "ListView":

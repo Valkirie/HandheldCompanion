@@ -4,6 +4,7 @@ using HandheldCompanion.ViewModels;
 using HandheldCompanion.Views.Pages.Library;
 using iNKORE.UI.WPF.Modern.Controls;
 using System.ComponentModel;
+using System.Linq;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Navigation;
@@ -60,6 +61,7 @@ public partial class LibraryPage : Page
 
     private void LibraryPage_Loaded(object sender, RoutedEventArgs e)
     {
+        ProfileSearchBox.DataContext = Window.GetWindow(this)?.DataContext;
         DetachHostScrollViewer();
         hostScrollViewer = WPFUtils.FindParent<ScrollViewer>(this);
 
@@ -156,6 +158,19 @@ public partial class LibraryPage : Page
     {
         if (ViewModel?.SelectNavigationItemByKey(navItemTag) == true)
             NavigateToSelectedPage();
+    }
+
+    private void ProfileSearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    {
+        Profile? selectedProfile = (sender.Template?.FindName("SuggestionsList", sender) as System.Windows.Controls.ListView)?.SelectedItem as Profile;
+        Profile? profile = args.ChosenSuggestion as Profile ?? selectedProfile ?? sender.ItemsSource?.OfType<Profile>().FirstOrDefault();
+        if (profile is null || Window.GetWindow(this) is not MainWindow mainWindow)
+            return;
+
+        MainWindow.profilesPage.viewModel.SelectProfileFromToast(profile);
+        mainWindow.NavigateToPage("ProfilesPage");
+        sender.Text = profile.Name;
+        sender.IsSuggestionListOpen = false;
     }
 
     private void navView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)

@@ -105,6 +105,7 @@
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="7*" />
+                            <ColumnDefinition Width="3*" MaxWidth="300" />
                             <ColumnDefinition Width="250" />
                         </Grid.ColumnDefinitions>
 
@@ -295,7 +296,25 @@
                             </ikw:SimpleStackPanel>
                         </Grid>
 
-                        <DockPanel Grid.Column="1" HorizontalAlignment="Right">
+                        <ui:AutoSuggestBox
+                            x:Name="ProfileSearchBox"
+                            Grid.Column="1"
+                            Margin="8,0,0,0"
+                            VerticalAlignment="Stretch"
+                            AutomationProperties.Name="Search profiles"
+                            DataContext="{x:Null}"
+                            ItemsSource="{Binding ProfileSearchResults}"
+                            PlaceholderText="Search profiles..."
+                            QuerySubmitted="ProfileSearchBox_QuerySubmitted"
+                            Text="{Binding ProfileSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            TextMemberPath="Name"
+                            UpdateTextOnSelect="False">
+                            <ui:AutoSuggestBox.QueryIcon>
+                                <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Search}" />
+                            </ui:AutoSuggestBox.QueryIcon>
+                        </ui:AutoSuggestBox>
+
+                        <DockPanel Grid.Column="2" HorizontalAlignment="Right">
                             <TextBlock
                                 VerticalAlignment="Center"
                                 Style="{StaticResource BaseTextBlockStyle}"
