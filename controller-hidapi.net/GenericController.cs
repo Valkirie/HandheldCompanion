@@ -31,7 +31,16 @@ namespace controller_hidapi.net
 
         internal virtual void OnInputReceived(HidDeviceInputReceivedEventArgs e)
         {
-            OnControllerInputReceived?.Invoke(e.Buffer);
+            if (e.Length == e.Buffer.Length)
+            {
+                OnControllerInputReceived?.Invoke(e.Buffer);
+            }
+            else
+            {
+                byte[] report = new byte[e.Length];
+                Buffer.BlockCopy(e.Buffer, 0, report, 0, report.Length);
+                OnControllerInputReceived?.Invoke(report);
+            }
         }
 
         public virtual bool Open(bool read = true)

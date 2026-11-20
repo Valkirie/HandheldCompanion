@@ -42,27 +42,67 @@
     </Window.Resources>
 
     <Grid>
-        <DockPanel Margin="12,6,0,0" VerticalAlignment="Top">
-            <ui:FontIcon
-                Name="BatteryIndicatorIcon"
-                VerticalAlignment="Center"
-                FontSize="30" />
-            <TextBlock
-                Name="BatteryIndicatorPercentage"
-                Margin="2,0,0,0"
-                VerticalAlignment="Center"
-                Style="{StaticResource BodyTextBlockStyle}" />
-            <TextBlock
-                Name="BatteryIndicatorLifeRemaining"
-                Margin="4,0,0,0"
-                VerticalAlignment="Center"
-                Style="{StaticResource BodyTextBlockStyle}" />
+        <Grid>
             <TextBlock
                 Name="Time"
-                Margin="12,0,0,0"
-                VerticalAlignment="Center"
+                Margin="12,10,48,0"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
                 Style="{StaticResource BodyTextBlockStyle}" />
-        </DockPanel>
+
+            <DockPanel Margin="12,8,0,0" VerticalAlignment="Top">
+                <ui:FontIcon
+                    Name="BatteryIndicatorIcon"
+                    VerticalAlignment="Center"
+                    FontSize="24" />
+
+                <TextBlock
+                    Name="BatteryIndicatorPercentage"
+                    Margin="2,0,0,0"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource BodyTextBlockStyle}" />
+
+                <TextBlock
+                    Name="BatteryIndicatorLifeRemaining"
+                    Margin="4,0,0,0"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource BodyTextBlockStyle}" />
+
+                <StackPanel
+                    Name="ControllerBatteryIndicator"
+                    Margin="12,0,0,0"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Visibility="Collapsed">
+                    <ui:FontIcon
+                        VerticalAlignment="Center"
+                        FontSize="20"
+                        Icon="{x:Static ui:SegoeFluentIcons.Game}" />
+                    <ItemsControl Name="ControllerBatteryEntries" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="4,0,0,0" Orientation="Horizontal">
+                                    <ui:FontIcon
+                                        VerticalAlignment="Center"
+                                        FontSize="20"
+                                        Glyph="{Binding Glyph}" />
+                                    <TextBlock
+                                        Margin="2,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource BodyTextBlockStyle}"
+                                        Text="{Binding Text}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </DockPanel>
+        </Grid>
 
         <ui:NavigationView
             Name="navView"

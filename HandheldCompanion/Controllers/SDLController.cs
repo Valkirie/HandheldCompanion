@@ -41,6 +41,36 @@ namespace HandheldCompanion.Controllers
         public override byte UserIndex => (byte)GetGamepadPlayerIndex(this.gamepad);
         public override bool IsWireless() => GetGamepadConnectionState(this.gamepad) == JoystickConnectionState.Wireless;
 
+        public override int? GetBatteryPercent()
+        {
+            var batteries = GetBatteries();
+            if (batteries.Count != 0)
+                return batteries[0].Percent;
+
+            return null;
+        }
+
+        public override IReadOnlyList<ControllerBattery> GetBatteries()
+        {
+            if (gamepad == IntPtr.Zero || _disposing || _disposed || !IsConnected() || IsVirtual())
+                return Array.Empty<ControllerBattery>();
+
+            PowerState state = GetGamepadPowerInfo(gamepad, out int percent);
+            if (state == PowerState.OnBattery || state == PowerState.Charging || state == PowerState.Charged)
+            {
+                int? availablePercent = null;
+                if (percent >= 0 && percent <= 100)
+                    availablePercent = percent;
+
+                return Array.AsReadOnly(new[]
+                {
+                    new ControllerBattery(string.Empty, availablePercent, state == PowerState.Charging, true)
+                });
+            }
+
+            return Array.Empty<ControllerBattery>();
+        }
+
         protected const byte TriggerThreshold = 60;
 
         private ulong lastCounter = GetPerformanceCounter();

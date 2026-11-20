@@ -20,6 +20,14 @@ namespace HandheldCompanion.Controllers.Steam
 
         public override bool IsLizardModeEnabled => Controller?.LizardModeEnabled ?? true;
 
+        public override int? GetBatteryPercent()
+        {
+            if (_disposing || _disposed || !IsConnected() || IsVirtual())
+                return null;
+
+            return Controller?.GetBatteryPercent();
+        }
+
         public override bool IsWireless()
         {
             return GetProductID() != 0x1102;

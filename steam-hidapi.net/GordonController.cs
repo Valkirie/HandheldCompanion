@@ -12,6 +12,7 @@ namespace steam_hidapi.net
         protected ushort _idle = 0;
         protected ushort _volt = 0;
         protected byte _battery = 0;
+        private volatile int _batteryPercent = -1;
 
         public Action<GordonControllerInputEventArgs> OnControllerInputReceived;
 
@@ -26,7 +27,7 @@ namespace steam_hidapi.net
         internal override void OnInputReceived(HidDeviceInputReceivedEventArgs e)
         {
             // this should always be so
-            if ((e.Buffer[0] != 1) || (e.Buffer[1] != 0))
+            if (e.Length < 3 || (e.Buffer[0] != 1) || (e.Buffer[1] != 0))
                 return;
 
             switch (e.Buffer[2])
@@ -41,6 +42,10 @@ namespace steam_hidapi.net
                     break;
                 case (byte)SCEventType.CONNECT:
                     {
+                        if (e.Length < 5)
+                            return;
+
+                        _batteryPercent = -1;
                         // TODO: how does this event work for wired?
                         byte status = e.Buffer[4];  // 0x01: disconnected, 0x02: connected
                         if (status == 0x02)
@@ -56,13 +61,38 @@ namespace steam_hidapi.net
                     break;
                 case (byte)SCEventType.BATTERY:
                     {
+                        if (e.Length < 15)
+                            return;
+
                         _volt = BitConverter.ToUInt16(e.Buffer, 12);
                         _battery = e.Buffer[14];  // in %
+                        _batteryPercent = _battery <= 100 ? _battery : -1;
                     }
                     break;
                 case (byte)SCEventType.DECK_INPUT_DATA:
                     break;
             }
+        }
+
+        public override void Open()
+        {
+            _batteryPercent = -1;
+            base.Open();
+        }
+
+        public override void Close()
+        {
+            base.Close();
+            _batteryPercent = -1;
+        }
+
+        public int? GetBatteryPercent()
+        {
+            int percent = _batteryPercent;
+            if (percent >= 0 && percent <= 100)
+                return percent;
+
+            return null;
         }
 
         public void SetGyroscope(bool gyro)

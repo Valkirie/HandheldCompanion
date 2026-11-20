@@ -303,6 +303,18 @@ namespace HandheldCompanion.Controllers
             return UserIndex;
         }
 
+        // Percentage from 0 to 100; null when unavailable or unsupported.
+        public virtual int? GetBatteryPercent() => null;
+
+        public virtual IReadOnlyList<ControllerBattery> GetBatteries()
+        {
+            int? percent = GetBatteryPercent();
+            if (percent is >= 0 and <= 100)
+                return Array.AsReadOnly(new[] { new ControllerBattery(string.Empty, percent, IsConnected: true) });
+
+            return Array.Empty<ControllerBattery>();
+        }
+
         public virtual string GetInstanceId()
         {
             if (Details is not null)

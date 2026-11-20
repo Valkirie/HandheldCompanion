@@ -65,7 +65,7 @@ namespace HandheldCompanion.Controllers.Lenovo
             }
         }
 
-        private void Controller_OnControllerInputReceived(byte[] Data)
+        protected virtual void Controller_OnControllerInputReceived(byte[] Data)
         {
             Buffer.BlockCopy(Data, 0, this.data, 0, Data.Length);
         }

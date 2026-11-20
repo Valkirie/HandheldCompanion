@@ -727,11 +727,15 @@
                 <!--  Response curve  -->
             </ikw:SimpleStackPanel>
 
-            <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="Response curve" />
+            <TextBlock
+                Style="{StaticResource BaseTextBlockStyle}"
+                Text="Response curve"
+                Visibility="{Binding IsAxisMapping, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
             <Border
                 Padding="15,12,12,12"
                 Background="{DynamicResource ExpanderHeaderBackground}"
-                CornerRadius="{DynamicResource ControlCornerRadius}">
+                CornerRadius="{DynamicResource ControlCornerRadius}"
+                Visibility="{Binding IsAxisMapping, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <ikw:SimpleStackPanel Spacing="12">
                     <lvc:CartesianChart
                         Name="responseCurveChart"

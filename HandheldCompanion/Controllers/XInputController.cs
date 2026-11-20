@@ -1,6 +1,7 @@
 using HandheldCompanion.Inputs;
 using SharpDX.XInput;
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Windows.Media;
 
@@ -135,6 +136,46 @@ public class XInputController : IController, IXInputController
         {
             return false;
         }
+    }
+
+    public override IReadOnlyList<ControllerBattery> GetBatteries()
+    {
+        var controller = Controller;
+        if (controller is null || _disposing || _disposed)
+            return Array.Empty<ControllerBattery>();
+
+        try
+        {
+            ControllerBattery? battery = ReadBatteryInformation(controller.GetBatteryInformation(BatteryDeviceType.Gamepad));
+            if (battery.HasValue)
+                return Array.AsReadOnly(new[] { battery.Value });
+        }
+        catch
+        {
+            // Battery information is not supported by every XInput driver.
+        }
+
+        return Array.Empty<ControllerBattery>();
+    }
+
+    internal static ControllerBattery? ReadBatteryInformation(BatteryInformation information)
+    {
+        if (information.BatteryType is not (BatteryType.Alkaline or BatteryType.Nimh))
+            return null;
+
+        ControllerBatteryLevel? level = information.BatteryLevel switch
+        {
+            BatteryLevel.Empty => ControllerBatteryLevel.Empty,
+            BatteryLevel.Low => ControllerBatteryLevel.Low,
+            BatteryLevel.Medium => ControllerBatteryLevel.Medium,
+            BatteryLevel.Full => ControllerBatteryLevel.Full,
+            _ => null
+        };
+
+        if (!level.HasValue)
+            return null;
+
+        return new ControllerBattery(string.Empty, null, IsConnected: true, Level: level);
     }
 
     public override bool IsConnected()

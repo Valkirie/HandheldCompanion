@@ -281,6 +281,7 @@ namespace hidapi
                     if (len > 0 && onInputReceived != null)
                     {
                         Buffer.BlockCopy(_buffer, 0, _eventArgs.Buffer, 0, len);
+                        _eventArgs.Length = len;
                         onInputReceived(_eventArgs);
                     }
                     else if (len < 0)

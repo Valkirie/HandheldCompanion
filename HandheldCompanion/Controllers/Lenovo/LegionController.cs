@@ -5,7 +5,9 @@ using HandheldCompanion.Managers;
 using HandheldCompanion.Shared;
 using HandheldCompanion.Utils;
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace HandheldCompanion.Controllers.Lenovo
 {
@@ -95,6 +97,104 @@ namespace HandheldCompanion.Controllers.Lenovo
         #endregion
 
         public override bool IsReady => IsWireless() || IsWired();
+
+        private IReadOnlyList<ControllerBattery> batteries = Array.Empty<ControllerBattery>();
+
+        public override IReadOnlyList<ControllerBattery> GetBatteries()
+        {
+            if (_disposing || _disposed || Controller?.Reading != true || !Controller.IsDeviceValid || IsVirtual())
+                return Array.Empty<ControllerBattery>();
+
+            return Volatile.Read(ref batteries);
+        }
+
+        protected override void Open()
+        {
+            Volatile.Write(ref batteries, Array.Empty<ControllerBattery>());
+            base.Open();
+        }
+
+        protected override void Close()
+        {
+            base.Close();
+            Volatile.Write(ref batteries, Array.Empty<ControllerBattery>());
+        }
+
+        public override void Gone()
+        {
+            base.Gone();
+            Volatile.Write(ref batteries, Array.Empty<ControllerBattery>());
+        }
+
+        protected override void Controller_OnControllerInputReceived(byte[] Data)
+        {
+            base.Controller_OnControllerInputReceived(Data);
+            if (!TryReadBatteries(Data, out ControllerBattery left, out ControllerBattery right))
+                return;
+
+            var previous = Volatile.Read(ref batteries);
+            if (previous.Count == 2 && previous[0] == left && previous[1] == right)
+                return;
+
+            Volatile.Write(ref batteries, Array.AsReadOnly(new[] { left, right }));
+        }
+
+        // GoTweaks 99ed5f5 battery protocol; source and MIT notice: docs/controller-batteries.md.
+        internal static bool TryReadBatteries(byte[] report, out ControllerBattery left, out ControllerBattery right)
+        {
+            left = default;
+            right = default;
+            if (report.Length < 14 || report[0] != 0x04)
+                return false;
+
+            int batteryOffset;
+            int connectionOffset;
+            if (report[1] == 0x00 && report[2] == 0xA1)
+            {
+                batteryOffset = 3;
+                connectionOffset = 10;
+            }
+            else if (report[1] == 0x3C && report[2] == 0x74)
+            {
+                batteryOffset = 5;
+                connectionOffset = 12;
+            }
+            else
+            {
+                return false;
+            }
+
+            left = ReadBattery("L", batteryOffset, connectionOffset);
+            right = ReadBattery("R", batteryOffset + 2, connectionOffset + 1);
+            return true;
+
+            ControllerBattery ReadBattery(string label, int offset, int connection)
+            {
+                bool? connected = null;
+                bool? docked = null;
+                switch (report[connection])
+                {
+                    case 0x01: connected = false; docked = false; break;
+                    case 0x02: connected = true; docked = true; break;
+                    case 0x03: connected = true; docked = false; break;
+                }
+
+                int? percent = null;
+                bool? charging = null;
+                if (connected == true)
+                {
+                    if (report[offset] <= 100)
+                        percent = report[offset];
+
+                    if (report[offset + 1] == 0x01)
+                        charging = false;
+                    else if (report[offset + 1] == 0x02)
+                        charging = true;
+                }
+
+                return new ControllerBattery(label, percent, charging, connected, docked);
+            }
+        }
 
         public LegionController() : base()
         { }
