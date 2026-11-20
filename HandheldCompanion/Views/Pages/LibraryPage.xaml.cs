@@ -166,9 +166,12 @@ public partial class LibraryPage : Page
         ViewModel?.SelectNavigationItemByKey(key);
     }
 
-    public void UpdateFocusedProfile(ProfileViewModel profile)
+    public void UpdateFocusedProfile(ProfileViewModel profile, DependencyObject focusedElement)
     {
-        ViewModel?.UpdateFocusedProfile(profile);
+        if (System.Windows.Controls.ItemsControl.ContainerFromElement(RecentGamesItems, focusedElement) is not null)
+            ViewModel?.UpdateFocusedProfile(profile);
+        else
+            ViewModel?.ClearFocusedProfile();
     }
 
     private void navView_Loaded(object sender, RoutedEventArgs e)

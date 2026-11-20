@@ -71,6 +71,86 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="64" />
         </Grid.RowDefinitions>
+        <ContentControl
+            x:Name="LibraryArtwork"
+            HorizontalContentAlignment="Stretch"
+            VerticalContentAlignment="Top"
+            Focusable="False"
+            IsHitTestVisible="False">
+            <ContentControl.ContentTemplate>
+                <DataTemplate>
+                    <Border
+                        Height="{Binding HeroHeight}"
+                        VerticalAlignment="Top"
+                        Visibility="{Binding Artwork, Converter={StaticResource HasArtworkConverter}}">
+                        <Border.OpacityMask>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Offset="0.3" Color="{DynamicResource MaskGradientStartColor}" />
+                                <GradientStop Offset="1.0" Color="{DynamicResource MaskGradientEndColor}" />
+                            </LinearGradientBrush>
+                        </Border.OpacityMask>
+                        <Grid Background="Transparent" ClipToBounds="True">
+                            <Image
+                                Margin="-18"
+                                RenderTransformOrigin="0.5,0.5"
+                                Source="{Binding Artwork, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, NotifyOnTargetUpdated=True}"
+                                Stretch="UniformToFill">
+                                <Image.RenderTransform>
+                                    <TransformGroup>
+                                        <ScaleTransform ScaleX="1" ScaleY="1" />
+                                        <TranslateTransform X="0" Y="0" />
+                                    </TransformGroup>
+                                </Image.RenderTransform>
+                                <Image.Triggers>
+                                    <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                        <BeginStoryboard x:Name="ArtworkIdleStoryboard">
+                                            <Storyboard RepeatBehavior="Forever" Duration="0:0:40">
+                                                <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)">
+                                                    <LinearDoubleKeyFrame KeyTime="0:0:0" Value="1" />
+                                                    <LinearDoubleKeyFrame KeyTime="0:0:20" Value="1.04" />
+                                                    <LinearDoubleKeyFrame KeyTime="0:0:40" Value="1" />
+                                                </DoubleAnimationUsingKeyFrames>
+                                                <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)">
+                                                    <LinearDoubleKeyFrame KeyTime="0:0:0" Value="1" />
+                                                    <LinearDoubleKeyFrame KeyTime="0:0:20" Value="1.04" />
+                                                    <LinearDoubleKeyFrame KeyTime="0:0:40" Value="1" />
+                                                </DoubleAnimationUsingKeyFrames>
+                                                <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.X)">
+                                                    <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0" />
+                                                    <LinearDoubleKeyFrame KeyTime="0:0:14" Value="16" />
+                                                    <LinearDoubleKeyFrame KeyTime="0:0:28" Value="-16" />
+                                                    <LinearDoubleKeyFrame KeyTime="0:0:40" Value="0" />
+                                                </DoubleAnimationUsingKeyFrames>
+                                                <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)">
+                                                    <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0" />
+                                                    <LinearDoubleKeyFrame KeyTime="0:0:10" Value="-16" />
+                                                    <LinearDoubleKeyFrame KeyTime="0:0:24" Value="16" />
+                                                    <LinearDoubleKeyFrame KeyTime="0:0:40" Value="0" />
+                                                </DoubleAnimationUsingKeyFrames>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </EventTrigger>
+                                    <EventTrigger RoutedEvent="FrameworkElement.Unloaded">
+                                        <StopStoryboard BeginStoryboardName="ArtworkIdleStoryboard" />
+                                    </EventTrigger>
+                                    <EventTrigger RoutedEvent="Binding.TargetUpdated">
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation
+                                                    Storyboard.TargetProperty="Opacity"
+                                                    From="0"
+                                                    To="1.0"
+                                                    Duration="0:0:0.3" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </EventTrigger>
+                                </Image.Triggers>
+                            </Image>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
         <ui:InfoBar
             Title="{Binding InfoBarTitle}"
             Margin="0,0,24,12"
@@ -208,55 +288,46 @@
             </Border>
         </ui:ContentDialog>
 
-        <ui:NavigationView
+        <controls:MainNavigationView
             x:Name="navView"
+            AlwaysShowHeader="False"
             BackRequested="navView_BackRequested"
+            Background="Transparent"
             IsBackButtonVisible="Collapsed"
             IsBackEnabled="{Binding ElementName=ContentFrame, Path=CanGoBack, Mode=OneWay}"
             IsFooterSeparatorVisible="True"
-            IsPaneOpen="True"
-            IsPaneToggleButtonVisible="True"
+            IsPaneOpen="False"
+            IsPaneToggleButtonVisible="False"
             IsSettingsVisible="False"
             IsTitleBarAutoPaddingEnabled="False"
             ItemInvoked="navView_ItemInvoked"
             Loaded="navView_Loaded"
-            OpenPaneLength="250"
-            PaneDisplayMode="Left"
-            SelectionFollowsFocus="Disabled">
+            OpenPaneLength="0"
+            PaneDisplayMode="Top"
+            SelectionFollowsFocus="Disabled"
+            Style="{StaticResource {x:Type ui:NavigationView}}">
+
 
             <ui:NavigationView.Resources>
-                <StaticResource x:Key="TopNavigationViewItemBackgroundPointerOver" ResourceKey="NavigationViewItemBackgroundPointerOver" />
-                <StaticResource x:Key="TopNavigationViewItemBackgroundPressed" ResourceKey="NavigationViewItemBackgroundPressed" />
-                <StaticResource x:Key="TopNavigationViewItemBackgroundSelected" ResourceKey="NavigationViewItemBackgroundSelected" />
-                <StaticResource x:Key="TopNavigationViewItemBackgroundSelectedPointerOver" ResourceKey="NavigationViewItemBackgroundSelectedPointerOver" />
-                <StaticResource x:Key="TopNavigationViewItemBackgroundSelectedPressed" ResourceKey="NavigationViewItemBackgroundSelectedPressed" />
-                <StaticResource x:Key="TopNavigationViewItemForegroundPointerOver" ResourceKey="NavigationViewSelectionIndicatorForeground" />
-                <StaticResource x:Key="TopNavigationViewItemForegroundPressed" ResourceKey="NavigationViewSelectionIndicatorForeground" />
-                <StaticResource x:Key="TopNavigationViewItemForegroundSelected" ResourceKey="NavigationViewSelectionIndicatorForeground" />
-                <StaticResource x:Key="TopNavigationViewItemForegroundSelectedPointerOver" ResourceKey="NavigationViewSelectionIndicatorForeground" />
-                <StaticResource x:Key="TopNavigationViewItemForegroundSelectedPressed" ResourceKey="NavigationViewSelectionIndicatorForeground" />
+                <ResourceDictionary>
+                    <ResourceDictionary.MergedDictionaries>
+                        <ResourceDictionary Source="/HandheldCompanion;component/Styles/MainNavigationView.xaml" />
+                    </ResourceDictionary.MergedDictionaries>
+                </ResourceDictionary>
             </ui:NavigationView.Resources>
 
             <ui:NavigationView.MenuItemContainerStyle>
-                <Style TargetType="ui:NavigationViewItem">
-                    <Setter Property="Background" Value="{DynamicResource NavigationViewItemBackground}" />
-                    <Setter Property="CornerRadius" Value="{DynamicResource OverlayCornerRadius}" />
-                    <Setter Property="IsTabStop" Value="True" />
-                </Style>
+                <Style BasedOn="{StaticResource MainNavigationItemStyle}" TargetType="ui:NavigationViewItem" />
             </ui:NavigationView.MenuItemContainerStyle>
 
-            <ui:NavigationView.HeaderTemplate>
-                <DataTemplate />
-            </ui:NavigationView.HeaderTemplate>
-
             <ui:NavigationView.MenuItems>
-                <ui:NavigationViewItem IsEnabled="False">
+                <ui:NavigationViewItem VerticalAlignment="Top" IsEnabled="False">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon
                             Name="GamepadUILB"
-                            Margin="-6,0,-6,0"
                             FontFamily="PromptFont"
-                            FontSize="22"
+                            FontSize="28"
+                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=controls:MainNavigationView}}"
                             Glyph="&#x2198;" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
@@ -335,34 +406,6 @@
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
 
-                <ui:NavigationViewItem IsEnabled="False">
-                    <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon
-                            Name="GamepadUIRB"
-                            Margin="-6,0,0,0"
-                            FontFamily="PromptFont"
-                            FontSize="22"
-                            Glyph="&#x2199;" />
-                    </ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
-            </ui:NavigationView.MenuItems>
-
-            <ui:NavigationView.AutoSuggestBox>
-                <ui:AutoSuggestBox
-                    x:Name="ProfileSearchBox"
-                    AutomationProperties.Name="Search"
-                    ItemsSource="{Binding ProfileSearchResults}"
-                    PlaceholderText="Search profiles..."
-                    SuggestionChosen="ProfileSearchBox_SuggestionChosen"
-                    Text="{Binding ProfileSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                    TextMemberPath="Name">
-                    <ui:AutoSuggestBox.QueryIcon>
-                        <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Search}" />
-                    </ui:AutoSuggestBox.QueryIcon>
-                </ui:AutoSuggestBox>
-            </ui:NavigationView.AutoSuggestBox>
-
-            <ui:NavigationView.FooterMenuItems>
                 <!--  Notifications icon  -->
                 <ui:NavigationViewItem
                     Name="navNotifications"
@@ -398,51 +441,28 @@
                         <ui:FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE946;" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
-            </ui:NavigationView.FooterMenuItems>
+
+                <ui:NavigationViewItem VerticalAlignment="Top" IsEnabled="False">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon
+                            Name="GamepadUIRB"
+                            FontFamily="PromptFont"
+                            FontSize="28"
+                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=controls:MainNavigationView}}"
+                            Glyph="&#x2199;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+            </ui:NavigationView.MenuItems>
 
             <ui:NavigationView.Content>
-                <ui:ScrollViewerEx
-                    x:Name="scrollViewer"
-                    Margin="0,-80,0,0"
-                    PanningMode="VerticalFirst">
+                <ui:ScrollViewerEx x:Name="scrollViewer" PanningMode="VerticalFirst">
                     <ui:Frame
                         Name="ContentFrame"
                         Width="{Binding ActualWidth, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type FrameworkElement}}}"
                         HorizontalAlignment="Center" />
                 </ui:ScrollViewerEx>
             </ui:NavigationView.Content>
-        </ui:NavigationView>
-
-        <!--  Caption buttons scrim: page content scrolls under the extended title bar, so fade the theme background behind min/max/close (3 x 46px buttons, 48px title bar)  -->
-        <Rectangle
-            Grid.Row="0"
-            Width="340"
-            Height="120"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Top"
-            Fill="{DynamicResource SystemControlPageBackgroundAltHighBrush}"
-            IsHitTestVisible="False">
-            <Rectangle.Style>
-                <Style TargetType="Rectangle">
-                    <Style.Triggers>
-                        <!--  Borderless (fullscreen) windows have no caption buttons, so there is nothing to keep readable  -->
-                        <DataTrigger Binding="{Binding WindowStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="None">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Rectangle.Style>
-            <Rectangle.OpacityMask>
-                <RadialGradientBrush Center="1,0" GradientOrigin="1,0" RadiusX="1" RadiusY="1">
-                    <GradientStop Offset="0.0" Color="#B3000000" />
-                    <GradientStop Offset="0.25" Color="#A6000000" />
-                    <GradientStop Offset="0.45" Color="#80000000" />
-                    <GradientStop Offset="0.65" Color="#4D000000" />
-                    <GradientStop Offset="0.82" Color="#1F000000" />
-                    <GradientStop Offset="1.0" Color="#00000000" />
-                </RadialGradientBrush>
-            </Rectangle.OpacityMask>
-        </Rectangle>
+        </controls:MainNavigationView>
 
         <!--  Bottom bar  -->
         <Border

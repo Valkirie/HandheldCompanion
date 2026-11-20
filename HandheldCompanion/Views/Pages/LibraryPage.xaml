@@ -32,76 +32,6 @@
     </Page.Resources>
 
     <Grid>
-        <Border
-            Height="{Binding HeroHeight, ConverterParameter=x, Converter={StaticResource Math}}"
-            VerticalAlignment="Top"
-            IsHitTestVisible="False"
-            Visibility="{Binding Artwork, Converter={StaticResource HasArtworkConverter}}">
-            <Border.OpacityMask>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                    <GradientStop Offset="0.3" Color="{DynamicResource MaskGradientStartColor}" />
-                    <GradientStop Offset="1.0" Color="{DynamicResource MaskGradientEndColor}" />
-                </LinearGradientBrush>
-            </Border.OpacityMask>
-            <Grid Background="Transparent" ClipToBounds="True">
-                <Image
-                    RenderTransformOrigin="0.5,0.5"
-                    Source="{Binding Artwork, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, NotifyOnTargetUpdated=True}"
-                    Stretch="UniformToFill">
-                    <Image.RenderTransform>
-                        <TransformGroup>
-                            <ScaleTransform ScaleX="1" ScaleY="1" />
-                            <TranslateTransform X="0" Y="0" />
-                        </TransformGroup>
-                    </Image.RenderTransform>
-                    <Image.Triggers>
-                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                            <BeginStoryboard x:Name="ArtworkIdleStoryboard">
-                                <Storyboard RepeatBehavior="Forever" Duration="0:0:40">
-                                    <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)">
-                                        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="1" />
-                                        <LinearDoubleKeyFrame KeyTime="0:0:20" Value="1.04" />
-                                        <LinearDoubleKeyFrame KeyTime="0:0:40" Value="1" />
-                                    </DoubleAnimationUsingKeyFrames>
-                                    <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)">
-                                        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="1" />
-                                        <LinearDoubleKeyFrame KeyTime="0:0:20" Value="1.04" />
-                                        <LinearDoubleKeyFrame KeyTime="0:0:40" Value="1" />
-                                    </DoubleAnimationUsingKeyFrames>
-                                    <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.X)">
-                                        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0" />
-                                        <LinearDoubleKeyFrame KeyTime="0:0:14" Value="16" />
-                                        <LinearDoubleKeyFrame KeyTime="0:0:28" Value="-16" />
-                                        <LinearDoubleKeyFrame KeyTime="0:0:40" Value="0" />
-                                    </DoubleAnimationUsingKeyFrames>
-                                    <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)">
-                                        <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0" />
-                                        <LinearDoubleKeyFrame KeyTime="0:0:10" Value="-16" />
-                                        <LinearDoubleKeyFrame KeyTime="0:0:24" Value="16" />
-                                        <LinearDoubleKeyFrame KeyTime="0:0:40" Value="0" />
-                                    </DoubleAnimationUsingKeyFrames>
-                                </Storyboard>
-                            </BeginStoryboard>
-                        </EventTrigger>
-                        <EventTrigger RoutedEvent="FrameworkElement.Unloaded">
-                            <StopStoryboard BeginStoryboardName="ArtworkIdleStoryboard" />
-                        </EventTrigger>
-                        <EventTrigger RoutedEvent="Binding.TargetUpdated">
-                            <BeginStoryboard>
-                                <Storyboard>
-                                    <DoubleAnimation
-                                        Storyboard.TargetProperty="Opacity"
-                                        From="0"
-                                        To="1.0"
-                                        Duration="0:0:0.3" />
-                                </Storyboard>
-                            </BeginStoryboard>
-                        </EventTrigger>
-                    </Image.Triggers>
-                </Image>
-            </Grid>
-        </Border>
-
         <StackPanel>
             <StackPanel.Style>
                 <Style TargetType="StackPanel">
@@ -406,6 +336,14 @@
                     TopNavItemsAlignment="Center">
 
                     <controls:AdaptiveNavigationView.Resources>
+                        <StaticResource x:Key="TopNavigationViewItemBackgroundPointerOver" ResourceKey="NavigationViewItemBackgroundPointerOver" />
+                        <StaticResource x:Key="TopNavigationViewItemBackgroundPressed" ResourceKey="NavigationViewItemBackgroundPressed" />
+                        <StaticResource x:Key="TopNavigationViewItemBackgroundSelected" ResourceKey="NavigationViewItemBackgroundSelected" />
+                        <StaticResource x:Key="TopNavigationViewItemBackgroundSelectedPointerOver" ResourceKey="NavigationViewItemBackgroundSelectedPointerOver" />
+                        <StaticResource x:Key="TopNavigationViewItemBackgroundSelectedPressed" ResourceKey="NavigationViewItemBackgroundSelectedPressed" />
+                        <StaticResource x:Key="TopNavigationViewItemForegroundPointerOver" ResourceKey="NavigationViewSelectionIndicatorForeground" />
+                        <StaticResource x:Key="TopNavigationViewItemForegroundPressed" ResourceKey="NavigationViewSelectionIndicatorForeground" />
+                        <StaticResource x:Key="TopNavigationViewItemForegroundSelectedPointerOver" ResourceKey="NavigationViewSelectionIndicatorForeground" />
                         <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
                         <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
                         <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="Transparent" />
@@ -415,6 +353,7 @@
 
                     <controls:AdaptiveNavigationView.MenuItemContainerStyle>
                         <Style BasedOn="{StaticResource AdaptiveNavigationViewItemStyle}" TargetType="ui:NavigationViewItem">
+                            <Setter Property="MinHeight" Value="40" />
                             <Setter Property="Background" Value="{DynamicResource NavigationViewItemBackground}" />
                             <Setter Property="CornerRadius" Value="{DynamicResource OverlayCornerRadius}" />
                             <Setter Property="Content" Value="{Binding Title}" />

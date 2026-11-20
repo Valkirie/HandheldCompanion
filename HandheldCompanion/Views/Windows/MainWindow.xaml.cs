@@ -519,7 +519,7 @@ public partial class MainWindow : GamepadWindow
                 SetLibraryOptionsTarget(focusedProfileViewModel, control);
 
                 if (ContentFrame.Content is LibraryPage currentLibraryPage)
-                    currentLibraryPage.UpdateFocusedProfile(focusedProfileViewModel);
+                    currentLibraryPage.UpdateFocusedProfile(focusedProfileViewModel, control);
             }
             else if (control.Tag is CollectionGroupViewModel { CanDelete: true } collectionGroup)
             {
@@ -1934,6 +1934,8 @@ public partial class MainWindow : GamepadWindow
 
     private void On_Navigated(object sender, NavigationEventArgs e)
     {
+        LibraryArtwork.Content = e.Content is LibraryPage page ? page.DataContext : null;
+
         if (ContentFrame.SourcePageType is not null)
         {
             CurrentPageName = ContentFrame.CurrentSourcePageType.Name;

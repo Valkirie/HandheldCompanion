@@ -384,6 +384,25 @@
         </Setter>
     </Style>
 
+    <Style x:Key="TopNavigationViewItemContentGridStyle" TargetType="Grid" />
+    <Style x:Key="TopNavigationViewItemLabelStyle" TargetType="ui:ContentPresenterEx">
+        <Setter Property="Margin" Value="{DynamicResource TopNavigationViewItemContentPresenterMargin}" />
+        <Style.Triggers>
+            <Trigger Property="controls:AdaptiveNavigationView.IsIconOnly" Value="True">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <GridLength x:Key="TopNavigationViewItemColumnWidth">Auto</GridLength>
+    <GridLength x:Key="TopNavigationViewItemRowHeight">*</GridLength>
+    <Thickness x:Key="TopNavigationViewItemSelectionIndicatorMargin">16,0,16,4</Thickness>
+    <VerticalAlignment x:Key="TopNavigationViewItemSelectionIndicatorAlignment">Bottom</VerticalAlignment>
+    <Thickness x:Key="TopNavigationViewItemIconOnlyIconMargin">10,0</Thickness>
+    <Style x:Key="TopNavigationViewItemIconStyle" TargetType="Viewbox">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+    </Style>
+
     <Style x:Key="MUX_NavigationViewItemPresenterStyleWhenOnTopPane" TargetType="primitives:NavigationViewItemPresenter">
         <Setter Property="Foreground" Value="{DynamicResource TopNavigationViewItemForeground}" />
         <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
@@ -417,25 +436,24 @@
                                 x:Name="PointerRectangle"
                                 Fill="Transparent"
                                 Visibility="Collapsed" />
-                            <Grid x:Name="ContentGrid">
+                            <Grid x:Name="ContentGrid" Style="{DynamicResource TopNavigationViewItemContentGridStyle}">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="{DynamicResource TopNavigationViewItemColumnWidth}" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
 
                                 <Grid.RowDefinitions>
-                                    <RowDefinition Height="*" />
-                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="{DynamicResource TopNavigationViewItemRowHeight}" />
+                                    <RowDefinition Height="{DynamicResource TopNavigationViewItemRowHeight}" />
                                 </Grid.RowDefinitions>
 
                                 <Viewbox
                                     x:Name="IconBox"
-                                    Width="16"
-                                    Height="16"
                                     HorizontalAlignment="Center"
-                                    VerticalAlignment="Bottom">
+                                    VerticalAlignment="Bottom"
+                                    Style="{DynamicResource TopNavigationViewItemIconStyle}">
                                     <ui:ContentPresenterEx
                                         x:Name="Icon"
                                         Content="{TemplateBinding Icon}"
@@ -444,13 +462,13 @@
                                 <ui:ContentPresenterEx
                                     x:Name="ContentPresenter"
                                     Grid.Row="1"
-                                    Margin="{DynamicResource TopNavigationViewItemContentPresenterMargin}"
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Top"
                                     Content="{TemplateBinding Content}"
                                     ContentTemplate="{TemplateBinding ContentTemplate}"
                                     ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
                                     Foreground="{TemplateBinding Foreground}"
+                                    Style="{DynamicResource TopNavigationViewItemLabelStyle}"
                                     TextWrapping="NoWrap" />
                                 <Grid
                                     x:Name="ExpandCollapseChevron"
@@ -486,9 +504,9 @@
                             </Grid>
                             <Grid
                                 x:Name="SelectionIndicatorGrid"
-                                Margin="16,0,16,4"
+                                Margin="{DynamicResource TopNavigationViewItemSelectionIndicatorMargin}"
                                 HorizontalAlignment="Center"
-                                VerticalAlignment="Bottom">
+                                VerticalAlignment="{DynamicResource TopNavigationViewItemSelectionIndicatorAlignment}">
                                 <Rectangle
                                     x:Name="SelectionIndicator"
                                     Width="16"
@@ -594,7 +612,7 @@
                             <Setter TargetName="LayoutRoot" Property="Width" Value="36" />
                             <Setter TargetName="LayoutRoot" Property="Height" Value="36" />
                             <Setter TargetName="LayoutRoot" Property="Margin" Value="2" />
-                            <Setter TargetName="IconBox" Property="Margin" Value="10,0" />
+                            <Setter TargetName="IconBox" Property="Margin" Value="{DynamicResource TopNavigationViewItemIconOnlyIconMargin}" />
                             <Setter TargetName="ContentPresenter" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="SelectionIndicatorGrid" Property="Margin" Value="0" />
                             <Setter TargetName="ExpandCollapseChevron" Property="Margin" Value="{DynamicResource TopNavigationViewItemIconOnlyExpandChevronMargin}" />

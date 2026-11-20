@@ -1,0 +1,90 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+    xmlns:ui="http://schemas.inkore.net/lib/ui/wpf/modern">
+    <SolidColorBrush x:Key="NavigationViewTopPaneBackground" Color="Transparent" />
+    <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+    <sys:Double x:Key="NavigationViewTopPaneHeight">NaN</sys:Double>
+    <Style
+        x:Key="MainNavigationItemStyle"
+        BasedOn="{StaticResource NavigationViewItemStyle1}"
+        TargetType="ui:NavigationViewItem">
+        <Style.Resources>
+            <GridLength x:Key="TopNavigationViewItemColumnWidth">*</GridLength>
+            <GridLength x:Key="TopNavigationViewItemRowHeight">Auto</GridLength>
+            <Thickness x:Key="TopNavigationViewItemSelectionIndicatorMargin">8,0,8,0</Thickness>
+            <VerticalAlignment x:Key="TopNavigationViewItemSelectionIndicatorAlignment">Top</VerticalAlignment>
+            <Thickness x:Key="TopNavigationViewItemIconOnlyIconMargin">0</Thickness>
+            <Style TargetType="ui:FontIcon">
+                <Setter Property="FontSize" Value="18" />
+                <Setter Property="FontWeight" Value="Normal" />
+            </Style>
+            <Style x:Key="TopNavigationViewItemIconStyle" TargetType="Viewbox">
+                <Setter Property="Width" Value="18" />
+                <Setter Property="Height" Value="18" />
+                <Setter Property="StretchDirection" Value="DownOnly" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Content, RelativeSource={RelativeSource AncestorType=ui:NavigationViewItem}}" Value="{x:Null}">
+                        <Setter Property="Width" Value="32" />
+                        <Setter Property="Height" Value="28" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="TopNavigationViewItemContentGridStyle" TargetType="Grid">
+                <Setter Property="Width" Value="38" />
+                <Setter Property="MinHeight" Value="28" />
+                <Setter Property="Margin" Value="0,8" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Content, RelativeSource={RelativeSource AncestorType=ui:NavigationViewItem}}" Value="{x:Null}">
+                        <Setter Property="Width" Value="30" />
+                        <Setter Property="Margin" Value="0" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="TopNavigationViewItemLabelStyle" TargetType="ui:ContentPresenterEx">
+                <Setter Property="Width" Value="160" />
+                <Setter Property="Margin" Value="-64,4,-64,6" />
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ui:NavigationViewItem}}" Value="True">
+                        <Setter Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ui:NavigationViewItem}}" Value="True">
+                        <Setter Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=ui:NavigationViewItem}}" Value="True">
+                        <Setter Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <SolidColorBrush x:Key="TopNavigationViewItemBackgroundPointerOver" Color="Transparent" />
+            <SolidColorBrush x:Key="TopNavigationViewItemBackgroundPressed" Color="Transparent" />
+            <SolidColorBrush x:Key="TopNavigationViewItemBackgroundSelected" Color="Transparent" />
+            <SolidColorBrush x:Key="TopNavigationViewItemBackgroundSelectedPointerOver" Color="Transparent" />
+            <SolidColorBrush x:Key="TopNavigationViewItemBackgroundSelectedPressed" Color="Transparent" />
+            <SolidColorBrush x:Key="TopNavigationViewItemForegroundPointerOver" Color="{Binding Color, Source={StaticResource NavigationViewSelectionIndicatorForeground}}" />
+            <SolidColorBrush x:Key="TopNavigationViewItemForegroundPressed" Color="{Binding Color, Source={StaticResource NavigationViewSelectionIndicatorForeground}}" />
+            <SolidColorBrush x:Key="TopNavigationViewItemForegroundSelected" Color="{Binding Color, Source={StaticResource NavigationViewSelectionIndicatorForeground}}" />
+            <SolidColorBrush x:Key="TopNavigationViewItemForegroundSelectedPointerOver" Color="{Binding Color, Source={StaticResource NavigationViewSelectionIndicatorForeground}}" />
+            <SolidColorBrush x:Key="TopNavigationViewItemForegroundSelectedPressed" Color="{Binding Color, Source={StaticResource NavigationViewSelectionIndicatorForeground}}" />
+        </Style.Resources>
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="IsTabStop" Value="True" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
+        <Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <TextBlock
+                        MaxWidth="160"
+                        FontSize="12"
+                        Text="{Binding}"
+                        TextAlignment="Center"
+                        TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

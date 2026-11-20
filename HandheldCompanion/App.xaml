@@ -22,6 +22,7 @@
                             <Thickness x:Key="SearchBoxBorderThickness">0</Thickness>
                             <SolidColorBrush x:Key="CustomThemeBrush" Color="Red" />
                             <SolidColorBrush x:Key="AppBackgroundBrush" Color="#FFF1F1F1" />
+                            <SolidColorBrush x:Key="MainNavigationHeaderBackground" Color="#E6F1F1F1" />
                             <SolidColorBrush x:Key="PageHeaderForegroundBrush" Color="Black" />
                             <Thickness x:Key="ControlExampleDisplayBorderThickness">0</Thickness>
                             <SolidColorBrush x:Key="SearchBoxBorderBrush" Color="Transparent" />
@@ -41,6 +42,7 @@
                             <Thickness x:Key="SearchBoxBorderThickness">0</Thickness>
                             <SolidColorBrush x:Key="CustomThemeBrush" Color="Yellow" />
                             <SolidColorBrush x:Key="AppBackgroundBrush" Color="#FF232323" />
+                            <SolidColorBrush x:Key="MainNavigationHeaderBackground" Color="#E6232323" />
                             <SolidColorBrush x:Key="PageHeaderForegroundBrush" Color="White" />
                             <Thickness x:Key="ControlExampleDisplayBorderThickness">0</Thickness>
                             <SolidColorBrush x:Key="SearchBoxBorderBrush" Color="Transparent" />
