@@ -46,7 +46,7 @@ internal static class UsbipDiagnostics
                 pending = 0;
             }
 
-            LogManager.LogInformation("USBIP import snapshot requested: lastReason={0}, coalescedRequests={1}", reason, requests);
+            LogManager.LogDebug("USBIP import snapshot requested: lastReason={0}, coalescedRequests={1}", reason, requests);
             await CaptureAsync(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "USBip", "usbip.exe")).ConfigureAwait(false);
 
             lock (Sync)
@@ -66,7 +66,7 @@ internal static class UsbipDiagnostics
         {
             if (!File.Exists(executable))
             {
-                LogManager.LogInformation("USBIP import snapshot unavailable: diagnostic utility not found at {0}; no device changes made", executable);
+                LogManager.LogDebug("USBIP import snapshot unavailable: diagnostic utility not found at {0}; no device changes made", executable);
                 return;
             }
 
@@ -88,7 +88,7 @@ internal static class UsbipDiagnostics
                 Task<string> output = ReadOutputAsync(process.StandardOutput, timeout.Token);
                 Task<string> error = ReadOutputAsync(process.StandardError, timeout.Token);
                 await Task.WhenAll(output, error, process.WaitForExitAsync(timeout.Token)).ConfigureAwait(false);
-                LogManager.LogInformation("USBIP import snapshot: exitCode={0}, stdout={1}, stderr={2}", process.ExitCode,
+                LogManager.LogDebug("USBIP import snapshot: exitCode={0}, stdout={1}, stderr={2}", process.ExitCode,
                     string.IsNullOrWhiteSpace(output.Result) ? "<empty>" : output.Result,
                     string.IsNullOrWhiteSpace(error.Result) ? "<empty>" : error.Result);
             }

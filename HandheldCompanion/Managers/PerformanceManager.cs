@@ -1133,7 +1133,7 @@ public static class PerformanceManager
             }
         }
 
-        LogManager.LogDebug("User requested power scheme: {0}", guid);
+        LogManager.LogTrace("User requested power scheme: {0}", guid);
 
         if (PowerSetActiveOverlayScheme(guid) != 0)
             LogManager.LogWarning("Failed to set requested power scheme: {0}", guid);
@@ -1196,7 +1196,7 @@ public static class PerformanceManager
         PowerScheme.WritePowerCfg(PowerSubGroup.SUB_PROCESSOR, PowerSetting.HETEROGENEOUS_THREAD_SCHEDULING_POLICY, threadAC, threadDC);
         PowerScheme.WritePowerCfg(PowerSubGroup.SUB_PROCESSOR, PowerSetting.HETEROGENEOUS_SHORT_THREAD_SCHEDULING_POLICY, shortAC, shortDC);
 
-        LogManager.LogDebug("User requested Core Parking Mode: {0}", coreParkingMode);
+        LogManager.LogTrace("User requested Core Parking Mode: {0}", coreParkingMode);
     }
 
     private static void RequestEPP(uint EPPOverrideValue)
@@ -1212,7 +1212,7 @@ public static class PerformanceManager
         if (EPP[0] == requestedEPP[0] && EPP[1] == requestedEPP[1])
             return;
 
-        LogManager.LogDebug("User requested EPP AC: {0}, DC: {1}", requestedEPP[0], requestedEPP[1]);
+        LogManager.LogTrace("User requested EPP AC: {0}, DC: {1}", requestedEPP[0], requestedEPP[1]);
 
         // Set profile EPP
         PowerScheme.WritePowerCfg(PowerSubGroup.SUB_PROCESSOR, PowerSetting.PERFEPP, requestedEPP[0], requestedEPP[1]);
@@ -1245,7 +1245,7 @@ public static class PerformanceManager
         PowerScheme.WritePowerCfg(PowerSubGroup.SUB_PROCESSOR, PowerSetting.CPMINCORES, currentCoreCountPercent, currentCoreCountPercent);
         PowerScheme.WritePowerCfg(PowerSubGroup.SUB_PROCESSOR, PowerSetting.CPMAXCORES, currentCoreCountPercent, currentCoreCountPercent);
 
-        LogManager.LogDebug("User requested CoreCount: {0} ({1}%)", CoreCount, currentCoreCountPercent);
+        LogManager.LogTrace("User requested CoreCount: {0} ({1}%)", CoreCount, currentCoreCountPercent);
 
         // Has the CPMINCORES value been applied?
         CPMINCORES = PowerScheme.ReadPowerCfg(PowerSubGroup.SUB_PROCESSOR, PowerSetting.CPMINCORES);
@@ -1270,7 +1270,7 @@ public static class PerformanceManager
         // Set profile PerfBoostMode
         PowerScheme.WritePowerCfg(PowerSubGroup.SUB_PROCESSOR, PowerSetting.PERFBOOSTMODE, value, value);
 
-        LogManager.LogDebug("User requested perfboostmode: {0}", value);
+        LogManager.LogTrace("User requested perfboostmode: {0}", value);
 
         // Has the value been applied?
         perfBoostMode = PowerScheme.ReadPowerCfg(PowerSubGroup.SUB_PROCESSOR, PowerSetting.PERFBOOSTMODE);
@@ -1293,7 +1293,7 @@ public static class PerformanceManager
 
         double maxClock = MotherboardInfo.ProcessorMaxTurboSpeed;
         double cpuPercentage = cpuClock / maxClock * 100.0d;
-        LogManager.LogDebug("User requested PROCFREQMAX: {0} ({1}%)", cpuClock, cpuPercentage);
+        LogManager.LogTrace("User requested PROCFREQMAX: {0} ({1}%)", cpuClock, cpuPercentage);
 
         // Has the value been applied?
         currentClock = PowerScheme.ReadPowerCfg(PowerSubGroup.SUB_PROCESSOR, PowerSetting.PROCFREQMAX);

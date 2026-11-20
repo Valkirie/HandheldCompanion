@@ -73,7 +73,7 @@ public class Processor
 
     public virtual void SetTDPLimit(PowerType type, double limit, bool immediate = false, int result = 0)
     {
-        LogManager.LogDebug("User requested {0} TDP limit: {1}W, error code: {2}", type, (uint)limit, result);
+        LogManager.LogTrace("User requested {0} TDP limit: {1}W, error code: {2}", type, (uint)limit, result);
     }
 
     public virtual void SetGPUClock(double clock, int result = 0)
@@ -86,7 +86,7 @@ public class Processor
          * #define ADJ_ERR_MEMORY_ACCESS        -5
          */
 
-        LogManager.LogDebug("User requested GPU clock: {0}, error code: {1}", clock, result);
+        LogManager.LogTrace("User requested GPU clock: {0}, error code: {1}", clock, result);
     }
 
     public virtual uint GetTDPLimit(PowerType type)

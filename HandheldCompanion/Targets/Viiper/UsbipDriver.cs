@@ -161,7 +161,7 @@ internal sealed class UsbipDriver : IDisposable
             throw new IOException("USBIP returned an invalid reconnect cancellation response.");
         int count = BinaryPrimitives.ReadInt32LittleEndian(request.AsSpan(1104));
         if (count > 0)
-            LogManager.LogInformation("USBIP reconnect requests cancelled: host={0}, service={1}, export={2}, count={3}", host, service, busId, count);
+            LogManager.LogDebug("USBIP reconnect requests cancelled: host={0}, service={1}, export={2}, count={3}", host, service, busId, count);
     }
 
     public int ReconcileImports(int serverPort, uint busId = 0, uint deviceId = 0)

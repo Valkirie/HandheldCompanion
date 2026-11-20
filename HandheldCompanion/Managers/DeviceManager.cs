@@ -1041,7 +1041,7 @@ public class DeviceManager : IManager
             }
 
             string[] candidates = SelectStaleDevices(snapshot);
-            LogManager.LogInformation("USBIP cleanup inspected {0} device instances; selected {1} stale instances", snapshot.Length, candidates.Length);
+            LogManager.LogDebug("USBIP cleanup inspected {0} device instances; selected {1} stale instances", snapshot.Length, candidates.Length);
             if (candidates.Length == 0)
                 return;
 
@@ -1091,7 +1091,7 @@ public class DeviceManager : IManager
             }
             var candidateIds = candidates.ToHashSet(StringComparer.OrdinalIgnoreCase);
             int? remaining = GetDevices(null, presentOnly: false)?.Count(candidateIds.Contains);
-            LogManager.LogInformation("USBIP cleanup: {0} removals succeeded; {1} of {2} candidate instances remain", removed, remaining?.ToString() ?? "unknown", candidates.Length);
+            LogManager.LogDebug("USBIP cleanup: {0} removals succeeded; {1} of {2} candidate instances remain", removed, remaining?.ToString() ?? "unknown", candidates.Length);
         }
         catch (Exception ex)
         {
