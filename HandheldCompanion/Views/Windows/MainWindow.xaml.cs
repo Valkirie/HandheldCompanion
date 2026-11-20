@@ -1093,14 +1093,13 @@ public partial class MainWindow : GamepadWindow
                         PerformanceManager.Resume(true);
 
                         ManagerFactory.Resume();
-
-                        // resume platform(s)
-                        PlatformManager.LibreHardware.Start();
-
                         await VirtualManager.SetSystemSleepState(false);
                         ControllerManager.Resume(true);
                         SensorsManager.Resume(true);
                         ManagerFactory.deviceManager.Resume();
+
+                        // Restore input before slow LibreHardwareMonitor hardware enumeration.
+                        PlatformManager.LibreHardware.Start();
                     }
 
                     // open device, when ready
