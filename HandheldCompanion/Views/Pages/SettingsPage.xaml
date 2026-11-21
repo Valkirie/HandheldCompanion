@@ -27,6 +27,11 @@
     </Page.Resources>
 
     <ikw:SimpleStackPanel Spacing="28">
+        <TextBlock
+            Margin="0,0,0,8"
+            behaviors:TextBlockUpperCase.IsUpperCase="True"
+            Style="{StaticResource CapitalAccentTextBlockStyle}"
+            Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Page}}" />
 
         <ikw:SimpleStackPanel Spacing="8">
             <!--  Update manager  -->

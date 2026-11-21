@@ -8,7 +8,9 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Navigation;
+using System.Windows.Threading;
 
+using Control = System.Windows.Controls.Control;
 using Page = System.Windows.Controls.Page;
 using ScrollViewer = System.Windows.Controls.ScrollViewer;
 
@@ -31,6 +33,7 @@ public partial class LibraryPage : Page
         if (ViewModel is { } vm)
         {
             vm.BackAvailabilityChanged += LibraryPageViewModel_BackAvailabilityChanged;
+            vm.FocusedProfileReplacing += LibraryPageViewModel_FocusedProfileReplacing;
 
             if (vm is INotifyPropertyChanged inpc)
                 inpc.PropertyChanged += LibraryPageViewModel_PropertyChanged;
@@ -52,6 +55,7 @@ public partial class LibraryPage : Page
         if (ViewModel is { } vm)
         {
             vm.BackAvailabilityChanged -= LibraryPageViewModel_BackAvailabilityChanged;
+            vm.FocusedProfileReplacing -= LibraryPageViewModel_FocusedProfileReplacing;
             vm.ClearFocusedProfile();
 
             if (vm is INotifyPropertyChanged inpc)
@@ -121,6 +125,37 @@ public partial class LibraryPage : Page
         hostScrollViewer?.SizeChanged -= HostScrollViewer_SizeChanged;
 
         hostScrollViewer = null;
+    }
+
+    private void LibraryPageViewModel_FocusedProfileReplacing(ProfileViewModel removedProfile, ProfileViewModel? replacement)
+    {
+        FrameworkElement? removedContainer = RecentGamesItems.ItemContainerGenerator.ContainerFromItem(removedProfile) as FrameworkElement;
+        if (removedContainer?.IsKeyboardFocusWithin != true)
+            return;
+
+        IInputElement? previousFocus = Keyboard.FocusedElement;
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (!IsLoaded || Window.GetWindow(this)?.IsActive != true)
+                return;
+
+            // Leave focus alone if another control gained it while removal and layout were settling.
+            if (Keyboard.FocusedElement is Control currentControl && !ReferenceEquals(currentControl, previousFocus)
+                && currentControl.Focusable && currentControl.IsVisible && currentControl.IsEnabled)
+                return;
+
+            if (replacement == null || ViewModel?.RecentGames.Contains(replacement) != true)
+                replacement = ViewModel?.RecentGames.FirstOrDefault();
+
+            if (replacement != null && RecentGamesItems.ItemContainerGenerator.ContainerFromItem(replacement) is FrameworkElement nextContainer)
+            {
+                nextContainer.BringIntoView();
+                if (nextContainer.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)))
+                    return;
+            }
+
+            SortComboBox.Focus();
+        }, DispatcherPriority.ApplicationIdle);
     }
 
     private void LibraryPageViewModel_BackAvailabilityChanged(bool canGoBack)

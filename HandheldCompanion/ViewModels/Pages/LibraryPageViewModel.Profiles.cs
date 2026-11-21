@@ -117,24 +117,7 @@ namespace HandheldCompanion.ViewModels
                 {
                     ProfileViewModel? foundProfile = Profiles.FirstOrDefault(p => p.Profile == profile || p.Profile.Guid == profile.Guid);
                     if (foundProfile is not null)
-                    {
-                        Profiles.Remove(foundProfile);
-
-                        // Remove from recent games.
-                        RecentGames.Remove(foundProfile);
-                        OnPropertyChanged(nameof(HasRecentGames));
-
-                        // Remove from collection groups.
-                        foreach (CollectionGroupViewModel group in CollectionGroups.ToList())
-                        {
-                            group.Profiles.Remove(foundProfile);
-                            if (group.Profiles.Count == 0)
-                                CollectionGroups.Remove(group);
-                        }
-
-                        foundProfile.Dispose();
-                        OnPropertyChanged(nameof(GameCount));
-                    }
+                        RemoveProfile(foundProfile);
                 }
                 finally
                 {
@@ -205,6 +188,20 @@ namespace HandheldCompanion.ViewModels
 
         private void RemoveProfile(ProfileViewModel profileViewModel)
         {
+            if (ReferenceEquals(_focusedProfile, profileViewModel))
+            {
+                int recentIndex = RecentGames.IndexOf(profileViewModel);
+                ProfileViewModel? nextProfile = RecentGames.Skip(recentIndex + 1).FirstOrDefault(candidate => !ReferenceEquals(candidate, profileViewModel))
+                    ?? RecentGames.FirstOrDefault(candidate => !ReferenceEquals(candidate, profileViewModel));
+
+                // Notify before removing the card so the view can capture whether it held keyboard focus.
+                FocusedProfileReplacing?.Invoke(profileViewModel, nextProfile);
+                if (nextProfile != null)
+                    UpdateFocusedProfile(nextProfile);
+                else
+                    ClearFocusedProfile();
+            }
+
             Profiles.Remove(profileViewModel);
             RecentGames.Remove(profileViewModel);
             RemoveFromCollectionGroups(profileViewModel);

@@ -164,6 +164,8 @@ namespace HandheldCompanion.ViewModels
         private ProfileViewModel? _focusedProfile;
         private int _focusedArtworkRequestVersion;
 
+        public event Action<ProfileViewModel, ProfileViewModel?>? FocusedProfileReplacing;
+
         public void UpdateFocusedProfile(ProfileViewModel profile)
         {
             if (ReferenceEquals(_focusedProfile, profile))
@@ -498,6 +500,12 @@ namespace HandheldCompanion.ViewModels
                 collectionNavigationItems.Remove($"collection:{collection.Id}");
                 if (SelectedNavigationItem?.CollectionId == collection.Id)
                     SelectedNavigationItem = FindNavigationItemByKey(AllGamesNavigationKey);
+
+                if (FindNavigationItemByKey(CollectionsNavigationKey) is { } collectionsItem)
+                {
+                    HashSet<Guid> activeCollectionIds = ManagerFactory.profileManager.GetCollections().Select(candidate => candidate.Id).ToHashSet();
+                    collectionsItem.GameCount = Profiles.Count(candidate => candidate.Profile.Collections.Any(activeCollectionIds.Contains));
+                }
                 OnPropertyChanged(nameof(NavigationItems));
 
                 // Remove the collection group.

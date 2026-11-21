@@ -10668,7 +10668,7 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Browse library.
+        ///   Looks up a localized string similar to Game artwork.
         /// </summary>
         public static string ProfilesPage_LibraryDownload {
             get {
@@ -10676,6 +10676,15 @@ namespace HandheldCompanion.Properties {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Search SteamGridDB and IGDB for this game's artwork.
+        /// </summary>
+        public static string ProfilesPage_LibraryDownloadDesc {
+            get {
+                return ResourceManager.GetString("ProfilesPage_LibraryDownloadDesc", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Image.
         /// </summary>
