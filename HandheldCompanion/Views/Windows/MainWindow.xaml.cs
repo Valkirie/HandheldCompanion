@@ -1035,6 +1035,9 @@ public partial class MainWindow : GamepadWindow
                 await WaitForViewModelInitializedAsync(libraryVm);
         }
 
+        if (appClosing)
+            return;
+
         // load gamepad navigation manager
         gamepadFocusManager.Loaded();
 
@@ -1043,10 +1046,6 @@ public partial class MainWindow : GamepadWindow
 
         HwndSource source = (HwndSource)PresentationSource.FromVisual(this);
         source?.AddHook(WndProc); // Hook into the window's message loop
-
-        System.Diagnostics.Debug.Assert(
-            WindowState == WindowState.Minimized && !ShowInTaskbar && !ShowActivated && !notifyIcon.Visible,
-            "MainWindow must remain minimized, off the taskbar, and without a tray icon until startup is ready.");
 
         // hide the startup overlay — home page is rendered and ready
         ((MainWindowViewModel)DataContext).IsInitializing = false;
@@ -1203,14 +1202,17 @@ public partial class MainWindow : GamepadWindow
             if (fullScreenExperienceMonitor.IsActive)
             {
                 preFseWindowState = targetState == WindowState.Minimized ? prevWindowState : targetState;
+                preFseResizeMode = ResizeMode;
+                preFseCloseButtonAvailability = TitleBar.GetCloseButtonAvailability(this);
                 isFseActive = true;
+                TitleBar.SetCloseButtonAvailability(this, TitleBarButtonAvailability.Collapsed);
                 ResizeMode = ResizeMode.NoResize;
             }
 
-            if (targetState == WindowState.Minimized)
-                TryHide();
-            else if (isFseActive)
+            if (isFseActive)
                 SetState(WindowState.Maximized);
+            else if (targetState == WindowState.Minimized)
+                TryHide();
             else if (!StartMinimized && StartMaximized)
                 EnterFullscreen(targetState);
             else
@@ -1374,6 +1376,9 @@ public partial class MainWindow : GamepadWindow
 
         try
         {
+            fullScreenExperienceMonitor.FseStateChanged -= FullScreenExperienceMonitor_FseStateChanged;
+            fullScreenExperienceMonitor.Dispose();
+
             // wait until all managers have initialized
             if (ManagerFactory.Managers.Any(manager => manager.Status.HasFlag(ManagerStatus.Initializing)))
             {
@@ -1494,17 +1499,22 @@ public partial class MainWindow : GamepadWindow
                 break;
         }
 
-        if (ManagerFactory.settingsManager.GetBoolean("CloseMinimises") && !appClosing)
+        // FSE has no tray, so a close request must exit instead of hiding HC.
+        if (ManagerFactory.settingsManager.GetBoolean("CloseMinimises") && !appClosing && !isFseActive)
         {
             e.Cancel = true;
             _isClosingToMinimize = true;
             SetState(WindowState.Minimized);
             return;
         }
+
+        appClosing = true;
     }
 
     private bool isFseActive;
     private WindowState preFseWindowState = WindowState.Normal;
+    private ResizeMode preFseResizeMode = ResizeMode.CanResize;
+    private TitleBarButtonAvailability preFseCloseButtonAvailability = TitleBarButtonAvailability.Auto;
 
 
     protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
@@ -1591,26 +1601,26 @@ public partial class MainWindow : GamepadWindow
     {
         UIHelper.TryInvoke(() =>
         {
-            if (!startupStateApplied || appClosing)
+            if (!startupStateApplied || appClosing || e.IsActive == isFseActive)
                 return;
 
             if (e.IsActive)
             {
-                if (!isFseActive)
-                {
-                    // capture once, before we force maximize
-                    preFseWindowState = (WindowState == WindowState.Minimized) ? prevWindowState : WindowState;
-                    isFseActive = true;
-                }
+                preFseWindowState = (WindowState == WindowState.Minimized) ? prevWindowState : WindowState;
+                preFseResizeMode = ResizeMode;
+                preFseCloseButtonAvailability = TitleBar.GetCloseButtonAvailability(this);
+                isFseActive = true;
 
-                ResizeMode = ResizeMode.NoResize;          // removes Min/Max buttons
-                SetState(WindowState.Maximized);           // force max while FSE
+                TitleBar.SetCloseButtonAvailability(this, TitleBarButtonAvailability.Collapsed);
+                ResizeMode = ResizeMode.NoResize;
+                SetState(WindowState.Maximized);
             }
             else
             {
-                ResizeMode = ResizeMode.CanResize;         // restore buttons
-                SetState(preFseWindowState);               // restore what we captured
                 isFseActive = false;
+                TitleBar.SetCloseButtonAvailability(this, preFseCloseButtonAvailability);
+                ResizeMode = preFseResizeMode;
+                SetState(preFseWindowState);
             }
         });
     }
@@ -1620,6 +1630,9 @@ public partial class MainWindow : GamepadWindow
         // UI thread
         UIHelper.TryInvoke(() =>
         {
+            if (appClosing || isFseActive)
+                return;
+
             if (!startupStateApplied)
             {
                 WindowState restoreState = startupWindowState == WindowState.Minimized ? prevWindowState : startupWindowState;
@@ -1649,6 +1662,9 @@ public partial class MainWindow : GamepadWindow
     {
         UIHelper.TryInvoke(() =>
         {
+            if (appClosing || (isFseActive && windowState != WindowState.Maximized))
+                return;
+
             if (!startupStateApplied)
             {
                 pendingWindowState = windowState;
@@ -1656,21 +1672,27 @@ public partial class MainWindow : GamepadWindow
                 return;
             }
 
-            // WPF skips StateChanged when the state is set while hidden. Show first
-            // so restoring also updates the tray/taskbar and activates the window.
-            if (windowState != WindowState.Minimized)
+            if (isFseActive)
+            {
+                // FSE requires restoring the state before showing the window.
+                WindowState = WindowState.Maximized;
+
+                // WPF can skip StateChanged while hidden.
+                notifyIcon.Visible = false;
+                ShowInTaskbar = true;
                 Show();
-            else if (isFseActive)
-                Hide(true);
+            }
+            else
+            {
+                // Show first so StateChanged updates the tray/taskbar and activates the window.
+                if (windowState != WindowState.Minimized)
+                    Show();
 
-            WindowState = windowState;
+                WindowState = windowState;
 
-            if (windowState == WindowState.Minimized && !isFseActive)
-                Hide(true);
-
-            System.Diagnostics.Debug.Assert(
-                windowState == WindowState.Minimized || (IsVisible && ShowInTaskbar && !notifyIcon.Visible),
-                "Restoring MainWindow must show it on the taskbar and remove its tray icon.");
+                if (windowState == WindowState.Minimized)
+                    Hide(true);
+            }
         });
     }
 
@@ -1696,6 +1718,15 @@ public partial class MainWindow : GamepadWindow
 
     private void TryHide()
     {
+        if (appClosing)
+            return;
+
+        if (isFseActive)
+        {
+            SetState(WindowState.Maximized);
+            return;
+        }
+
         Dialog.Reset(this);
 
         try { Hide(true); } catch { }
@@ -1712,8 +1743,15 @@ public partial class MainWindow : GamepadWindow
 
     protected override void Window_StateChanged(object? sender, EventArgs e)
     {
-        if (!startupWindowReady || !startupStateApplied)
+        if (!startupWindowReady || !startupStateApplied || appClosing)
             return;
+
+        // Shell actions can bypass SetState; FSE still owns the window state.
+        if (isFseActive && WindowState != WindowState.Maximized)
+        {
+            SetState(WindowState.Maximized);
+            return;
+        }
 
         switch (WindowState)
         {
