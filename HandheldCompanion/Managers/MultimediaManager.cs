@@ -1248,6 +1248,13 @@ public class MultimediaManager : IManager
     /// </summary>
     private bool SetDisplayMode(DisplayTarget target, int width, int height, int frequency, bool frequencyOnly)
     {
+        DisplayDevice current = GetDisplay(target.DeviceName);
+        if (frequencyOnly)
+        {
+            width = current.dmPelsWidth;
+            height = current.dmPelsHeight;
+        }
+
         ScreenResolution? resolution = DisplayModeHelper.FindResolution(target.Resolutions, width, height, r => r.Width, r => r.Height);
 
         if (resolution is null || resolution.Frequencies.Count == 0)
@@ -1259,7 +1266,6 @@ public class MultimediaManager : IManager
         frequency = DisplayModeHelper.SnapRefreshRate(resolution.Frequencies.Keys, frequency);
 
         // keep the current orientation
-        DisplayDevice current = GetDisplay(target.DeviceName);
         width = resolution.Width;
         height = resolution.Height;
         if ((current.dmPelsWidth > current.dmPelsHeight) != (width > height))
