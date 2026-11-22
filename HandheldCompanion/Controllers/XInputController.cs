@@ -90,10 +90,17 @@ public class XInputController : IController, IXInputController
 
         try
         {
-            Gamepad = Controller.GetState().Gamepad;
+            var state = Controller.GetState();
+            Gamepad = state.Gamepad;
 
             if (SourceButtons.Contains(ButtonFlags.Special))
+            {
                 XInputGetStateSecret14(UserIndex, out State);
+                if (State.wButtons.HasFlag(XInputStateButtons.Xbox))
+                    Gamepad.Buttons |= (GamepadButtonFlags)XInputStateButtons.Xbox;
+            }
+
+            Gamepad = TransformGamepad(state.PacketNumber, Gamepad);
 
             Inputs.ButtonState[ButtonFlags.B1] |= Gamepad.Buttons.HasFlag(GamepadButtonFlags.A);
             Inputs.ButtonState[ButtonFlags.B2] |= Gamepad.Buttons.HasFlag(GamepadButtonFlags.B);
@@ -121,7 +128,7 @@ public class XInputController : IController, IXInputController
             Inputs.ButtonState[ButtonFlags.DPadRight] |= Gamepad.Buttons.HasFlag(GamepadButtonFlags.DPadRight);
 
             if (SourceButtons.Contains(ButtonFlags.Special))
-                Inputs.ButtonState[ButtonFlags.Special] |= State.wButtons.HasFlag(XInputStateButtons.Xbox);
+                Inputs.ButtonState[ButtonFlags.Special] |= Gamepad.Buttons.HasFlag((GamepadButtonFlags)XInputStateButtons.Xbox);
 
             Inputs.AxisState[AxisFlags.LeftStickX] = Gamepad.LeftThumbX;
             Inputs.AxisState[AxisFlags.LeftStickY] = Gamepad.LeftThumbY;
@@ -137,6 +144,8 @@ public class XInputController : IController, IXInputController
             return false;
         }
     }
+
+    protected virtual Gamepad TransformGamepad(int packetNumber, Gamepad gamepad) => gamepad;
 
     public override IReadOnlyList<ControllerBattery> GetBatteries()
     {

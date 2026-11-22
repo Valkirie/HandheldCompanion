@@ -251,9 +251,7 @@
                     </ComboBox>
                 </ui:SettingsCard>
 
-                <ui:SettingsCard
-                    Description="{l:Static resx:Resources.SettingsPage_LargerTextDesc}"
-                    Header="{l:Static resx:Resources.SettingsPage_LargerText}">
+                <ui:SettingsCard Description="{l:Static resx:Resources.SettingsPage_LargerTextDesc}" Header="{l:Static resx:Resources.SettingsPage_LargerText}">
                     <ui:ToggleSwitch Name="Toggle_LargerText" Toggled="Toggle_LargerText_Toggled" />
                 </ui:SettingsCard>
 

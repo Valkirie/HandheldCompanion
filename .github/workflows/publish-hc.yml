@@ -32,7 +32,6 @@ jobs:
 
     env:
       SOLUTION_NAME: HandheldCompanion
-      INNO_VERSION: 7.1.0
 
     steps:
       - name: Checkout
@@ -70,8 +69,8 @@ jobs:
 
       - name: Install Innosetup
         run: |
-          choco install innosetup --version=${{ env.INNO_VERSION }} --force
-          
+          choco install innosetup --force
+
       - name: Setup dotnet 10 SDK
         uses: actions/setup-dotnet@v3
         with:

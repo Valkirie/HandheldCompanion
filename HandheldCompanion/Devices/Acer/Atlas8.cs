@@ -7,13 +7,11 @@ using HandheldCompanion.Shared;
 using HidLibrary;
 using System;
 using System.Buffers.Binary;
-using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Management;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows.Media;
 using WindowsInput.Events;
 using static HandheldCompanion.Utils.DeviceUtils;
@@ -31,12 +29,6 @@ namespace HandheldCompanion.Devices.Acer;
 /// </remarks>
 public partial class Atlas8 : IDevice
 {
-    // OEM readers and button state belong to this device, not the XInput controller.
-    private readonly Dictionary<int, Task> readers = [];
-    private readonly Dictionary<ButtonFlags, bool> buttons = [];
-    private readonly object inputLock = new();
-    private readonly Timer guideRelease;
-    private int readGeneration;
     private bool closing;
     private HidDevice? configuredController;
     private HidStream? commandStream;
@@ -83,6 +75,11 @@ public partial class Atlas8 : IDevice
 
     #region Device setup
 
+    protected virtual int MinimumPowerWatts => AttendedMinimumWatts;
+    protected virtual bool SupportsSoftwareFans => true;
+    protected virtual bool SupportsSecondLedColor => true;
+    protected virtual bool IsControllerModeSupported(byte mode) => mode <= 6;
+
     public Atlas8()
     {
         ProductModel = "Acer Predator Atlas 8";
@@ -101,9 +98,10 @@ public partial class Atlas8 : IDevice
             { QamHidId, new HidFilter(0x88, 1) },
             { EcHidId, new HidFilter(unchecked((short)0xFF05), 1) }
         };
+
         // nominal limits; the EC supplies the supported range when the device opens
         nTDP = new double[] { 25, 25, 37 };
-        cTDP = new double[] { AttendedMinimumWatts, 40 };
+        cTDP = new double[] { MinimumPowerWatts, 40 };
         cTDPBoost = 65;
 
         DevicePowerProfiles[0].TDPOverrideValues = (double[])nTDP.Clone();
@@ -124,14 +122,14 @@ public partial class Atlas8 : IDevice
         DynamicLightingCapabilities |= LEDLevel.Ambilight;
 
         // Atlas manual profiles; added tiers use fixed GUIDs so each start finds the same profile
-        DevicePowerProfiles.Add(new("Battery Saver", "Atlas manual profile: 8 W sustained, 8 W boost.")
+        DevicePowerProfiles.Add(new("Battery Saver", $"Atlas manual profile: {MinimumPowerWatts} W sustained, {MinimumPowerWatts} W boost.")
         {
             Default = true,
             DeviceDefault = true,
             OSPowerMode = OSPowerMode.BetterBattery,
             Guid = new Guid("eeb5b374-637b-449c-81e2-bfcfebf96209"),
             TDPOverrideEnabled = true,
-            TDPOverrideValues = new[] { 8.0d, 8.0d, 8.0d }
+            TDPOverrideValues = new[] { (double)MinimumPowerWatts, (double)MinimumPowerWatts, (double)MinimumPowerWatts }
         });
 
         DevicePowerProfiles.Add(new("Efficiency", "Atlas manual profile: 12 W sustained, 15 W boost.")
@@ -200,6 +198,10 @@ public partial class Atlas8 : IDevice
         OEMChords.Add(new KeyboardChord(name: "M1 (right)", button: ButtonFlags.OEM3));
         OEMChords.Add(new KeyboardChord(name: "M2 (left)", button: ButtonFlags.OEM4));
 
+        // Front-button holds use the keyboard lane; short taps still arrive on the independent HID lanes.
+        OEMChords.Add(new KeyboardChord("Guide / Task hold", [KeyCode.LWin, KeyCode.Tab], [KeyCode.LWin, KeyCode.Tab], button: ButtonFlags.OEM1));
+        OEMChords.Add(new KeyboardChord("Predator / Quick Access hold", [KeyCode.F22], [KeyCode.F22], button: ButtonFlags.OEM2));
+
         // Acer's stack injects LeftWin+G about 200 ms after the Guide notification, which opens Game Bar over
         // HC. Guide already arrives as OEM1 from the vendor lane, so the injected chord is only swallowed.
         OEMChords.Add(new KeyboardChord("Win+G", [KeyCode.LWin, KeyCode.G], [KeyCode.G, KeyCode.LWin], true, ButtonFlags.None));
@@ -208,7 +210,7 @@ public partial class Atlas8 : IDevice
         DeviceHotkeys[typeof(QuickToolsCommands)].inputsChord.ButtonState[ButtonFlags.OEM2] = true;
 
         // Guide sends a press notification without a corresponding release report.
-        guideRelease = new(_ => SetButton(ButtonFlags.OEM1, false));
+        guideRelease = new(_ => ReleaseGuide());
         fanRearm = new(_ => RearmFans());
     }
 
@@ -257,7 +259,7 @@ public partial class Atlas8 : IDevice
                     continue;
 
                 if (!IsSupportedControllerReport(id, candidate.Attributes.ProductId, candidate.Attributes.Version,
-                    caps.InputReportByteLength, caps.OutputReportByteLength))
+                    caps.InputReportByteLength, caps.OutputReportByteLength, caps.FeatureReportByteLength))
                     continue;
 
                 // OEM reports come from separate USB interfaces, not the command reader.
@@ -387,36 +389,43 @@ public partial class Atlas8 : IDevice
             commandStream?.Dispose();
             commandStream = HidStream.Open(command);
 
-            byte[] mode = ExchangeController(ModePacket(),
+            byte[] modeQuery = ModePacket();
+            byte[] mode = ExchangeController(modeQuery,
                 reply => (ControllerCommand)reply[4] == ControllerCommand.ReadModeAck);
-            if (mode[5] > 6 || mode[6] > 2)
+            byte gamepadMode = mode[5];
+            byte rearKeyMode = mode[6];
+            if (!IsControllerModeSupported(gamepadMode) || rearKeyMode > 2)
                 throw new IOException("Unsupported Atlas controller mode.");
 
             // Retain the original modes before enabling native rear-button reports.
-            originalControllerMode ??= [mode[5], mode[6]];
+            originalControllerMode ??= [gamepadMode, rearKeyMode];
             configuredController = command;
 
-            if (mode[5] != 1 || mode[6] != 1)
+            if (gamepadMode != 1 || rearKeyMode != 1)
             {
                 controllerChanged = true;
-                RequireWrite(ModePacket(1));
+                byte[] enableRearKeys = ModePacket(1);
+                RequireWrite(enableRearKeys);
                 Thread.Sleep(20);
 
                 // DInput and XInput use different PIDs; this handle cannot survive the switch.
                 if (command.Attributes.ProductId == DInputProductId)
                     return false;
 
-                byte[] applied = ExchangeController(ModePacket(),
+                byte[] confirmationQuery = ModePacket();
+                byte[] applied = ExchangeController(confirmationQuery,
                     reply => (ControllerCommand)reply[4] == ControllerCommand.ReadModeAck);
                 if (applied[5] != 1 || applied[6] != 1)
                     throw new IOException("Atlas rear-key mode was not confirmed.");
             }
 
             lighting = ReadLighting();
+            WriteLightingOutput(lighting);
 
             Capabilities |= DeviceCapabilities.DynamicLighting;
             Capabilities |= DeviceCapabilities.DynamicLightingBrightness;
-            Capabilities |= DeviceCapabilities.DynamicLightingSecondLEDColor;
+            if (SupportsSecondLedColor)
+                Capabilities |= DeviceCapabilities.DynamicLightingSecondLEDColor;
         }
         catch (Exception ex)
         {
@@ -448,23 +457,26 @@ public partial class Atlas8 : IDevice
 
             // Power bounds are firmware values, not the processor's advertised TDP range. The PL1 floor is
             // the lower of selector 1 and the attended 8 W; the maxima stay selectors 2 and 4 on every path.
-            int min = Math.Min(ReadPowerBound(1), AttendedMinimumWatts);
+            int reportedMinimum = ReadPowerBound(1);
+            int min = Math.Min(reportedMinimum, MinimumPowerWatts);
             int max = ReadPowerBound(2);
             int boost = ReadPowerBound(4);
 
             if (min <= 0 || max < min || boost < max || boost > 200)
                 throw new IOException("Invalid Atlas firmware power bounds.");
 
-            byte[] profile = ExchangeEc(EcPacket(EcCommand.PowerProfile, 2, ManualMode));
-            if (profile[5] != ManualMode)
+            byte[] profileRequest = EcPacket(EcCommand.PowerProfile, 2, ManualMode);
+            byte[] profile = ExchangeEc(profileRequest);
+            if (profile[5] != ManualProfileId)
                 throw new IOException("Atlas manual profile selector mismatch.");
 
-            byte[] mode = ExchangeEc(EcPacket(EcCommand.OperatingMode, 2));
+            byte[] modeRequest = EcPacket(EcCommand.OperatingMode, 2);
+            byte[] mode = ExchangeEc(modeRequest);
             if (mode[4] > 3)
                 throw new IOException("Unsupported Atlas power mode.");
 
             // Preserve the entire manual profile, including fields HC does not own.
-            originalPowerProfile ??= profile[..25];
+            originalPowerProfile ??= profile.AsSpan(0, 25).ToArray();
             originalPowerMode ??= mode[4];
 
             minimumPower = min;
@@ -474,15 +486,16 @@ public partial class Atlas8 : IDevice
             cTDPBoost = boost;
             configuredEc = ec;
 
-            byte[] healthReply = ExchangeEc(EcPacket(EcCommand.Health, 1, 0));
-            ushort health = BinaryPrimitives.ReadUInt16LittleEndian(healthReply.AsSpan(5));
+            byte[] healthRequest = EcPacket(EcCommand.Health, 1, 0);
+            byte[] healthReply = ExchangeEc(healthRequest);
+            ushort health = BinaryPrimitives.ReadUInt16LittleEndian(healthReply.AsSpan(5, 2));
 
             // Health bit 0 declares the CPU temperature measurement.
             cpuTemperature = (health & 1) != 0;
 
             // Only the measured Atlas topology is supported: SYS and SYS2, not CPU/GPU selectors.
             bool fans = false;
-            if (health == 0x02CD)
+            if (SupportsSoftwareFans && health == 0x02CD)
             {
                 using ManagementObjectSearcher searcher = new("root\\WMI", "SELECT * FROM AcerGamingFunction");
                 using ManagementObjectCollection collection = searcher.Get();
@@ -529,130 +542,15 @@ public partial class Atlas8 : IDevice
 
     #endregion
 
-    #region OEM input
-
-    private void StartReader(int id)
-    {
-        if (!hidDevices.TryGetValue(id, out HidDevice? device) || !device.IsConnected)
-            return;
-
-        if (readers.TryGetValue(id, out Task? reader) && !reader.IsCompleted)
-            return;
-
-        int generation = readGeneration;
-        readers[id] = Task.Run(() => ReadLoopAsync(device, id, generation));
-    }
-
-    private async Task ReadLoopAsync(HidDevice device, int id, int generation)
-    {
-        HidStream? stream = null;
-
-        try
-        {
-            stream = HidStream.Open(device);
-
-            // A disconnect fails the pending read, and Device_Removed() retires this generation.
-            while (IsReading && generation == readGeneration)
-            {
-                // Bounded, cancelled reads allow disconnect/close to retire this reader promptly.
-                byte[]? report = await stream.ReadAsync(100).ConfigureAwait(false);
-                if (report is null)
-                    continue;
-
-                lock (inputLock)
-                {
-                    // A previous connection must not publish input after a replacement was bound.
-                    if (!IsReading || generation != readGeneration)
-                        break;
-
-                    HandleInputReport(id, report);
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            LogManager.LogWarning("Atlas OEM reader stopped: {0}", ex.Message);
-        }
-        finally
-        {
-            stream?.Dispose();
-
-            lock (inputLock)
-            {
-                if (generation == readGeneration)
-                {
-                    if (id == VendorHidId)
-                    {
-                        SetButton(ButtonFlags.OEM1, false);
-                        SetButton(ButtonFlags.OEM3, false);
-                        SetButton(ButtonFlags.OEM4, false);
-                    }
-                    else
-                        SetButton(ButtonFlags.OEM2, false);
-                }
-            }
-        }
-    }
-
-    private void HandleInputReport(int id, byte[] report)
-    {
-        if (id == VendorHidId)
-        {
-            // Rear reports contain the full held state: M1 is right, M2 is left.
-            if (TryDecodeRear(report, out bool left, out bool right))
-            {
-                SetButton(ButtonFlags.OEM3, right);
-                SetButton(ButtonFlags.OEM4, left);
-            }
-            else if (IsGuidePress(report))
-            {
-                SetButton(ButtonFlags.OEM1, true);
-                guideRelease.Change(KeyPressDelay, Timeout.Infinite);
-            }
-
-            return;
-        }
-
-        // QAM has native press/release reports on its own collection.
-        if (TryDecodeQam(report, out bool pressed))
-            SetButton(ButtonFlags.OEM2, pressed);
-    }
-
-    private void SetButton(ButtonFlags button, bool pressed)
-    {
-        lock (inputLock)
-        {
-            if (buttons.GetValueOrDefault(button) == pressed)
-                return;
-
-            buttons[button] = pressed;
-
-            if (pressed)
-                KeyPress(button);
-            else
-                KeyRelease(button);
-        }
-    }
-
-    private void ReleaseButtons()
-    {
-        lock (inputLock)
-        {
-            IsReading = false;
-            readGeneration++;
-            guideRelease.Change(Timeout.Infinite, Timeout.Infinite);
-
-            foreach (ButtonFlags button in buttons.Keys.ToArray())
-                SetButton(button, false);
-        }
-    }
+    #region HID removal
 
     protected override void Device_Removed()
     {
         lock (updateLock)
         lock (HidWriteLock)
         {
-            foreach (int id in hidDevices.Where(pair => !pair.Value.IsConnected).Select(pair => pair.Key).ToArray())
+            int[] disconnectedIds = hidDevices.Where(pair => !pair.Value.IsConnected).Select(pair => pair.Key).ToArray();
+            foreach (int id in disconnectedIds)
             {
                 hidDevices.Remove(id, out HidDevice? disconnected);
                 disconnected?.Dispose();
@@ -700,7 +598,9 @@ public partial class Atlas8 : IDevice
         long deadline = Environment.TickCount64 + 1000;
         while (Environment.TickCount64 < deadline)
         {
-            byte[]? reply = commandStream.Read((int)Math.Max(1, deadline - Environment.TickCount64));
+            long remainingMilliseconds = deadline - Environment.TickCount64;
+            int readTimeout = (int)Math.Max(1, remainingMilliseconds);
+            byte[]? reply = commandStream.Read(readTimeout);
             if (reply is not null && reply.Length == 64 && reply[0] == 0x10 && reply[3] == 0x3C && matches(reply))
                 return reply;
         }
@@ -712,7 +612,7 @@ public partial class Atlas8 : IDevice
 
     #region EC power and temperature
 
-    private byte[] ExchangeEc(byte[] payload)
+    protected byte[] ExchangeEc(byte[] payload)
     {
         if (!hidDevices.TryGetValue(EcHidId, out HidDevice? device) || !device.IsConnected ||
             payload.Length < 4 || payload.Length > Math.Min(64, device.Capabilities.FeatureReportByteLength - 1) ||
@@ -747,11 +647,13 @@ public partial class Atlas8 : IDevice
             // SetFeature alone does not confirm the command; read the matching E000 reply.
             Thread.Sleep(20);
 
-            if (!device.ReadFeatureData(out byte[] reply, 0xA0) ||
-                !IsEcReply(reply, (EcCommand)BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(2))))
+            ushort commandCode = BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(2, 2));
+            EcCommand command = (EcCommand)commandCode;
+            if (!device.ReadFeatureData(out byte[] reply, 0xA0) || !IsEcReply(reply, command))
                 throw new IOException("Atlas EC acknowledgement failed; effect unknown, not retried.");
 
-            return reply[1..];
+            byte[] replyPayload = reply.AsSpan(1).ToArray();
+            return replyPayload;
         }
         finally
         {
@@ -762,18 +664,32 @@ public partial class Atlas8 : IDevice
 
     private int ReadPowerBound(byte selector)
     {
-        byte[] reply = ExchangeEc(PowerBoundPacket(selector));
+        byte[] request = PowerBoundPacket(selector);
+        byte[] reply = ExchangeEc(request);
         if (reply[25] != selector)
             throw new IOException("Atlas power bound selector mismatch.");
 
-        return BinaryPrimitives.ReadUInt16LittleEndian(reply.AsSpan(26));
+        int powerBound = BinaryPrimitives.ReadUInt16LittleEndian(reply.AsSpan(26, 2));
+        return powerBound;
     }
 
     public override void set_long_limit(int limit) => SetPowerLimit(limit, false);
     public override void set_short_limit(int limit) => SetPowerLimit(limit, true);
 
-    private bool UseIPFMethod =>
-        hasIPF && (TDPMethod)ManagerFactory.settingsManager.GetInt("ConfigurableTDPMethod") == TDPMethod.IPF;
+    protected virtual byte ManualProfileId => ManualMode;
+    protected virtual byte? StockModeForLimits(int sustained, int boost) => null;
+
+    private bool UseIPFMethod
+    {
+        get
+        {
+            if (!hasIPF)
+                return false;
+
+            TDPMethod method = (TDPMethod)ManagerFactory.settingsManager.GetInt("ConfigurableTDPMethod");
+            return method == TDPMethod.IPF;
+        }
+    }
 
     private void SetPowerLimit(int limit, bool boost)
     {
@@ -794,7 +710,9 @@ public partial class Atlas8 : IDevice
         }
 
         // Opening the session waits for IPF's callbacks, so it never runs under the HID lock.
-        bool useIPF = method == TDPMethod.IPF && UseIPFMethod && OpenIPF(generation);
+        bool useIPF = false;
+        if (method == TDPMethod.IPF && UseIPFMethod)
+            useIPF = OpenIPF(generation);
 
         lock (HidWriteLock)
         {
@@ -806,7 +724,10 @@ public partial class Atlas8 : IDevice
             try
             {
                 // HC's TDP override can reach past the firmware range; apply the nearest supported value.
-                limit = Math.Clamp(limit, minimumPower, boost ? maximumBoost : maximumPower);
+                int upperLimit = maximumPower;
+                if (boost)
+                    upperLimit = maximumBoost;
+                limit = Math.Clamp(limit, minimumPower, upperLimit);
 
                 if (useIPF && ipf is not null)
                 {
@@ -828,9 +749,10 @@ public partial class Atlas8 : IDevice
                     IPF.DisablePolicy();
 
                 // Edit the retained manual profile rather than constructing a zero-filled replacement.
-                byte[] profile = ExchangeEc(EcPacket(EcCommand.PowerProfile, 2, ManualMode))[..25];
-                (int sustained, int fast) = PairLimits(BinaryPrimitives.ReadUInt16LittleEndian(profile.AsSpan(6)),
-                    BinaryPrimitives.ReadUInt16LittleEndian(profile.AsSpan(10)), limit, boost);
+                byte[] profile = ReadManualProfile();
+                int storedSustained = BinaryPrimitives.ReadUInt16LittleEndian(profile.AsSpan(6, 2));
+                int storedBoost = BinaryPrimitives.ReadUInt16LittleEndian(profile.AsSpan(10, 2));
+                (int sustained, int fast) = PairLimits(storedSustained, storedBoost, limit, boost);
 
                 ipfSustained = sustained;
                 ipfBoost = fast;
@@ -848,11 +770,24 @@ public partial class Atlas8 : IDevice
         if (sustained < minimumPower || sustained > maximumPower || fast < sustained || fast > maximumBoost)
             throw new IOException("Atlas manual limits are outside firmware bounds.");
 
-        profile ??= ExchangeEc(EcPacket(EcCommand.PowerProfile, 2, ManualMode))[..25];
+        profile ??= ReadManualProfile();
         powerChanged = true;
-        ExchangeEc(PowerProfilePacket(profile, sustained, fast));
-        ExchangeEc(EcPacket(EcCommand.OperatingMode, 1, ManualMode));
+        byte[] profileRequest = PowerProfilePacket(profile, sustained, fast, ManualProfileId);
+        ExchangeEc(profileRequest);
+        byte[] modeRequest = EcPacket(EcCommand.OperatingMode, 1, ManualMode);
+        ExchangeEc(modeRequest);
         manualOpened = false;
+    }
+
+    private byte[] ReadManualProfile()
+    {
+        byte[] request = EcPacket(EcCommand.PowerProfile, 2, ManualMode);
+        byte[] reply = ExchangeEc(request);
+        byte[] profile = reply.AsSpan(0, 25).ToArray();
+        if (profile[5] != ManualProfileId)
+            throw new IOException("Atlas manual profile selector mismatch.");
+
+        return profile;
     }
 
     /// <summary>Requests PL1/PL2 from IPF, retaining bounded EC limits until the request succeeds.</summary>
@@ -867,14 +802,37 @@ public partial class Atlas8 : IDevice
         if (sustained < minimumPower || sustained > maximumPower || fast > maximumBoost)
             throw new IOException("Atlas IPF limits are outside firmware bounds.");
 
-        if (ipf!.IsActive && ipfApplied && sustained == ipfSustained && fast == ipfBoost &&
-            ExchangeEc(EcPacket(EcCommand.OperatingMode, 2))[4] == ManualMode)
-            return;
+        byte? stockMode = StockModeForLimits(sustained, fast);
+        if (ipf!.IsActive && ipfApplied && sustained == ipfSustained && fast == ipfBoost)
+        {
+            byte[] modeQuery = EcPacket(EcCommand.OperatingMode, 2);
+            byte[] modeReply = ExchangeEc(modeQuery);
+            byte currentMode = modeReply[4];
+            byte expectedMode = stockMode ?? ManualMode;
+            if (currentMode == expectedMode)
+                return;
+        }
 
         powerChanged = true;
         ipfApplied = false;
         ipfSustained = sustained;
         ipfBoost = fast;
+
+        if (stockMode is byte mode)
+        {
+            // Atlas 7's stock fan table can carry these limits without opening the loud Manual table.
+            // Leaving an opened Manual profile first bounds it before any IPF request is withdrawn.
+            if (manualOpened)
+                SetEcLimits(sustained, fast);
+            byte[] stockModeRequest = EcPacket(EcCommand.OperatingMode, 1, mode);
+            ExchangeEc(stockModeRequest);
+            ipf.WriteLimits(sustained, fast);
+            if (!ipf.IsActive)
+                throw new IOException("Atlas IPF session lost while applying stock-mode limits.");
+
+            ipfApplied = true;
+            return;
+        }
 
         SetEcLimits(sustained, fast);
         ipf.WriteLimits(sustained, fast);
@@ -882,11 +840,13 @@ public partial class Atlas8 : IDevice
             throw new IOException("Atlas IPF session lost before opening Manual.");
 
         // Preserve the calibrated maxima -> Manual -> IPF sequence, but only after a live request exists.
-        byte[] profile = ExchangeEc(EcPacket(EcCommand.PowerProfile, 2, ManualMode))[..25];
+        byte[] profile = ReadManualProfile();
         manualOpened = true;
-        ExchangeEc(PowerProfilePacket(profile, maximumPower, maximumBoost));
+        byte[] maximumLimitsRequest = PowerProfilePacket(profile, maximumPower, maximumBoost, ManualProfileId);
+        ExchangeEc(maximumLimitsRequest);
 
-        ExchangeEc(EcPacket(EcCommand.OperatingMode, 1, ManualMode));
+        byte[] manualModeRequest = EcPacket(EcCommand.OperatingMode, 1, ManualMode);
+        ExchangeEc(manualModeRequest);
         ipf.WriteLimits(sustained, fast);
         if (!ipf.IsActive)
             throw new IOException("Atlas IPF session lost while applying limits.");
@@ -942,8 +902,12 @@ public partial class Atlas8 : IDevice
                 ipf.SessionLost += IPF_SessionLost;
                 if (ipfSustained == 0)
                 {
-                    ipfSustained = Math.Clamp((int)Math.Round(sustained), minimumPower, Math.Max(minimumPower, maximumPower));
-                    ipfBoost = Math.Clamp((int)Math.Round(boost), ipfSustained, Math.Max(ipfSustained, maximumBoost));
+                    int roundedSustained = (int)Math.Round(sustained);
+                    int roundedBoost = (int)Math.Round(boost);
+                    int sustainedCeiling = Math.Max(minimumPower, maximumPower);
+                    ipfSustained = Math.Clamp(roundedSustained, minimumPower, sustainedCeiling);
+                    int boostCeiling = Math.Max(ipfSustained, maximumBoost);
+                    ipfBoost = Math.Clamp(roundedBoost, ipfSustained, boostCeiling);
                 }
                 ipfApplied = false;
                 session = null;
@@ -1020,10 +984,14 @@ public partial class Atlas8 : IDevice
             try
             {
                 // Health index 1 is CPU temperature in degrees Celsius.
-                byte[] reply = ExchangeEc(EcPacket(EcCommand.Health, 2, 1));
-                int temperature = BinaryPrimitives.ReadUInt16LittleEndian(reply.AsSpan(7));
+                byte[] request = EcPacket(EcCommand.Health, 2, 1);
+                byte[] reply = ExchangeEc(request);
+                int temperature = BinaryPrimitives.ReadUInt16LittleEndian(reply.AsSpan(7, 2));
 
-                return temperature <= 150 ? temperature : null;
+                if (temperature > 150)
+                    return null;
+
+                return temperature;
             }
             catch (Exception ex)
             {
@@ -1088,7 +1056,8 @@ public partial class Atlas8 : IDevice
                     // Behavior 3 enables manual duty for both SYS fans; the re-arm keeps that duty absolute.
                     fansChanged = true;
                     fanDuty = -1;
-                    GamingCall("SetGamingFanBehavior", FanBehaviorPacket(3), true);
+                    ulong behaviorRequest = FanBehaviorPacket(3);
+                    GamingCall("SetGamingFanBehavior", behaviorRequest, true);
                     hasAppliedSoftwareFanProfile = true;
                     fanRearm.Change(FanRearmInterval, Timeout.Infinite);
                 }
@@ -1112,15 +1081,20 @@ public partial class Atlas8 : IDevice
             try
             {
                 // SYS/SYS2 use selection bits 1/2 and getter behavior fields at bits 10/12.
-                ulong behavior = GamingCall("GetGamingFanBehavior", (ulong)(1 << (fan + 1)), false);
-                int value = (int)((behavior >> (10 + fan * 2)) & 3);
+                ulong behaviorSelector = (ulong)(1 << (fan + 1));
+                ulong behavior = GamingCall("GetGamingFanBehavior", behaviorSelector, false);
+                int behaviorShift = 10 + fan * 2;
+                ulong behaviorField = behavior >> behaviorShift;
+                int value = (int)(behaviorField & 3);
 
                 if (value is >= 1 and <= 3)
                     originalFanBehaviors[fan] = value;
 
                 // Only manual behavior has a duty value worth restoring.
-                ulong speedReply = GamingCall("GetGamingFanSpeed", (ulong)(fan + 2), false);
-                int speed = (int)((speedReply >> 8) & 0xFF);
+                ulong speedSelector = (ulong)(fan + 2);
+                ulong speedReply = GamingCall("GetGamingFanSpeed", speedSelector, false);
+                ulong speedField = speedReply >> 8;
+                int speed = (int)(speedField & 0xFF);
 
                 if (value == 3 && speed <= 100)
                     originalFanSpeeds[fan] = speed;
@@ -1143,15 +1117,19 @@ public partial class Atlas8 : IDevice
             {
                 // Duty occupies bits 8..15; selectors 2 and 3 address the left/right SYS fans.
                 // Duty is an absolute share of full speed, about 70 RPM per percent, never below the stall floor.
-                ulong duty = (ulong)Math.Clamp(Math.Round(percent), MinimumFanDuty, 100);
+                double roundedPercent = Math.Round(percent);
+                ulong duty = (ulong)Math.Clamp(roundedPercent, MinimumFanDuty, 100);
 
                 // HC calls this on every temperature change; the re-arm already holds an unchanged duty.
                 if ((int)duty == fanDuty)
                     return;
 
                 fanDuty = -1;
-                GamingCall("SetGamingFanSpeed", (duty << 8) | 2, true);
-                GamingCall("SetGamingFanSpeed", (duty << 8) | 3, true);
+                ulong dutyField = duty << 8;
+                ulong leftFanRequest = dutyField | 2;
+                ulong rightFanRequest = dutyField | 3;
+                GamingCall("SetGamingFanSpeed", leftFanRequest, true);
+                GamingCall("SetGamingFanSpeed", rightFanRequest, true);
                 fanDuty = (int)duty;
             }
             catch (Exception ex)
@@ -1176,7 +1154,8 @@ public partial class Atlas8 : IDevice
 
             try
             {
-                GamingCall("SetGamingFanBehavior", FanBehaviorPacket(3), true);
+                ulong behaviorRequest = FanBehaviorPacket(3);
+                GamingCall("SetGamingFanBehavior", behaviorRequest, true);
             }
             catch (Exception ex)
             {
@@ -1198,8 +1177,12 @@ public partial class Atlas8 : IDevice
         {
             for (int fan = 0; fan < 2; fan++)
             {
-                ulong behavior = GamingCall("GetGamingFanBehavior", (ulong)(1 << (fan + 1)), false);
-                if (((behavior >> (10 + fan * 2)) & 3) != 3)
+                ulong selector = (ulong)(1 << (fan + 1));
+                ulong behaviorReply = GamingCall("GetGamingFanBehavior", selector, false);
+                int behaviorShift = 10 + fan * 2;
+                ulong behaviorField = behaviorReply >> behaviorShift;
+                ulong behavior = behaviorField & 3;
+                if (behavior != 3)
                     return false;
             }
 
@@ -1220,7 +1203,7 @@ public partial class Atlas8 : IDevice
             try
             {
                 int behavior = originalFanBehaviors[fan] ?? 1;
-                if (originalFanBehaviors[fan] is null || behavior == 3 && originalFanSpeeds[fan] is null)
+                if (originalFanBehaviors[fan] is null || (behavior == 3 && originalFanSpeeds[fan] is null))
                 {
                     behavior = 1;
                     LogManager.LogWarning("Atlas fan original unknown; restoring firmware Auto (unverified).");
@@ -1234,7 +1217,12 @@ public partial class Atlas8 : IDevice
                 GamingCall("SetGamingFanBehavior", packedBehavior, true);
 
                 if (behavior == 3 && originalFanSpeeds[fan] is int speed)
-                    GamingCall("SetGamingFanSpeed", ((ulong)(uint)speed << 8) | (uint)(fan + 2), true);
+                {
+                    ulong speedField = (ulong)(uint)speed << 8;
+                    uint speedSelector = (uint)(fan + 2);
+                    ulong speedRequest = speedField | speedSelector;
+                    GamingCall("SetGamingFanSpeed", speedRequest, true);
+                }
             }
             catch (Exception ex)
             {
@@ -1309,6 +1297,10 @@ public partial class Atlas8 : IDevice
 
     private static void WriteBatteryProtection(bool enabled)
     {
+        byte protectionStatus = 0;
+        if (enabled)
+            protectionStatus = 1;
+
         bool acknowledged = WMI.Call<bool>("root\\WMI",
             "SELECT * FROM BatteryControl",
             "SetBatteryHealthControl",
@@ -1316,10 +1308,17 @@ public partial class Atlas8 : IDevice
             {
                 { "uBatteryNo", (byte)1 },
                 { "uFunctionMask", (byte)1 },
-                { "uFunctionStatus", enabled ? (byte)1 : (byte)0 },
+                { "uFunctionStatus", protectionStatus },
                 { "uReservedIn", new byte[5] }
             },
-            output => output["uReturn"].Value is object status && Convert.ToUInt16(status) == 0);
+            output =>
+            {
+                if (output["uReturn"].Value is not object status)
+                    return false;
+
+                ushort returnCode = Convert.ToUInt16(status);
+                return returnCode == 0;
+            });
 
         if (!acknowledged)
             throw new IOException("Atlas battery write was not acknowledged; effect unknown.");
@@ -1362,20 +1361,29 @@ public partial class Atlas8 : IDevice
 
     #region Dynamic lighting
 
+    protected virtual void WriteLightingOutput(byte[] value) { }
+
     private byte[] ReadLighting()
     {
         // Snapshot all animations before editing any bytes in the selected animation.
         byte[] retained = new byte[LightingLength];
 
-        for (int offset = 0; offset < retained.Length; offset += 55)
+        const int maximumChunkLength = 55;
+        for (int offset = 0; offset < retained.Length; offset += maximumChunkLength)
         {
             int address = LightingOffset + offset;
-            int count = Math.Min(55, retained.Length - offset);
+            int count = Math.Min(maximumChunkLength, retained.Length - offset);
 
-            byte[] reply = ExchangeController(LightingPacket(ControllerCommand.ReadProfile, address, count), response =>
-                (ControllerCommand)response[4] == ControllerCommand.ReadProfileAck &&
-                response[5] == 1 && response[8] == count &&
-                BinaryPrimitives.ReadUInt16BigEndian(response.AsSpan(6)) == address);
+            byte[] request = LightingPacket(ControllerCommand.ReadProfile, address, count);
+            byte[] reply = ExchangeController(request, response =>
+            {
+                ControllerCommand command = (ControllerCommand)response[4];
+                byte status = response[5];
+                byte returnedCount = response[8];
+                ushort returnedAddress = BinaryPrimitives.ReadUInt16BigEndian(response.AsSpan(6, 2));
+                return command == ControllerCommand.ReadProfileAck && status == 1 &&
+                    returnedCount == count && returnedAddress == address;
+            });
 
             reply.AsSpan(9, count).CopyTo(retained.AsSpan(offset));
         }
@@ -1394,17 +1402,23 @@ public partial class Atlas8 : IDevice
         {
             lighting ??= ReadLighting();
 
+            int brightness = 0;
+            if (ledEnabled)
+                brightness = ledBrightness;
+
             byte[] changed;
             if (updateColor)
             {
-                changed = EditLighting(lighting, ledEnabled ? ledBrightness : 0, ledEffect, ledSpeed,
+                changed = EditLighting(lighting, brightness, ledEffect, ledSpeed,
                     leftColor.R, leftColor.G, leftColor.B, rightColor.R, rightColor.G, rightColor.B);
             }
             else
             {
                 // Off/brightness must not replace the current colors or effect.
                 changed = (byte[])lighting.Clone();
-                changed[AnimationOffset(changed) + 3] = (byte)(ledEnabled ? ledBrightness : 0);
+                int animationOffset = AnimationOffset(changed);
+                int brightnessOffset = animationOffset + 3;
+                changed[brightnessOffset] = (byte)brightness;
             }
 
             // Write only the changed RAM range; never issue the ROM-save command.
@@ -1412,10 +1426,14 @@ public partial class Atlas8 : IDevice
             int end = changed.Length;
 
             while (first < end && changed[first] == lighting[first])
+            {
                 first++;
+            }
 
             while (end > first && changed[end - 1] == lighting[end - 1])
+            {
                 end--;
+            }
 
             for (int offset = first; offset < end; offset += 55)
             {
@@ -1425,6 +1443,7 @@ public partial class Atlas8 : IDevice
                 RequireWrite(request);
             }
 
+            WriteLightingOutput(changed);
             lighting = changed;
             return true;
         }
@@ -1466,7 +1485,10 @@ public partial class Atlas8 : IDevice
         {
             leftColor = mainColor;
             rightColor = secondaryColor;
-            ledEffect = level == LEDLevel.Breathing ? (byte)2 : (byte)1;
+            if (level == LEDLevel.Breathing)
+                ledEffect = 2;
+            else
+                ledEffect = 1;
             ledSpeed = speed;
             return ApplyLighting(true);
         }
@@ -1534,7 +1556,8 @@ public partial class Atlas8 : IDevice
 
         try
         {
-            ExchangeEc(PowerProfileWritePacket(originalPowerProfile));
+            byte[] profileRequest = PowerProfileWritePacket(originalPowerProfile, ManualProfileId);
+            ExchangeEc(profileRequest);
             profileRestored = true;
         }
         catch (Exception ex)
@@ -1547,7 +1570,8 @@ public partial class Atlas8 : IDevice
         {
             if (originalPowerMode is byte mode)
             {
-                ExchangeEc(EcPacket(EcCommand.OperatingMode, 1, mode));
+                byte[] modeRequest = EcPacket(EcCommand.OperatingMode, 1, mode);
+                ExchangeEc(modeRequest);
                 modeRestored = true;
             }
         }

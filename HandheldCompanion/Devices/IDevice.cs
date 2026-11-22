@@ -752,24 +752,28 @@ public abstract class IDevice
         if (device is not null)
             return device;
 
-        var ManufacturerName = MotherboardInfo.Manufacturer.ToUpper();
-        var ProductName = MotherboardInfo.Product;
-        var SystemName = MotherboardInfo.SystemName;
-        var SystemModel = MotherboardInfo.SystemModel;
-        var SystemSKU = MotherboardInfo.SystemSKU;
-        var Version = MotherboardInfo.Version;
-        var Processor = MotherboardInfo.ProcessorName;
-        var NumberOfCores = MotherboardInfo.NumberOfCores;
+        string ManufacturerName = MotherboardInfo.Manufacturer.ToUpper().Trim();
+        string ProductName = MotherboardInfo.Product.Trim();
+        string SystemName = MotherboardInfo.SystemName.Trim();
+        string SystemModel = MotherboardInfo.SystemModel.Trim();
+        string SystemSKU = MotherboardInfo.SystemSKU.Trim();
+        string Version = MotherboardInfo.Version.Trim();
+        string Processor = MotherboardInfo.ProcessorName.Trim();
+        int NumberOfCores = MotherboardInfo.NumberOfCores;
 
         switch (ManufacturerName)
         {
             case "PTL":
                 {
-                    // The baseboard is PTL F900_PTG; the system model separates the Atlas from other F900 boards.
-                    // SMBIOS strings can carry padding, so both compare trimmed and case-insensitive.
-                    if (ProductName.Trim().Equals("F900_PTG", StringComparison.OrdinalIgnoreCase) &&
-                        SystemModel.Trim().Equals("Predator PA08-I51", StringComparison.OrdinalIgnoreCase))
-                        device = new Atlas8();
+                    switch ((ProductName, SystemModel))
+                    {
+                        case ("F900_PTG", "Predator PA08-I51"):
+                            device = new Atlas8();
+                            break;
+                        case ("G310_PTG", "Predator PA07-I51"):
+                            device = new Atlas7();
+                            break;
+                    }
                 }
                 break;
 

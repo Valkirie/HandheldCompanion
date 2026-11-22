@@ -73,7 +73,11 @@ public partial class Atlas8
             try
             {
                 int read = await stream.ReadAsync(buffer, cancellation.Token).ConfigureAwait(false);
-                return read == buffer.Length ? buffer : buffer[..read];
+                if (read == buffer.Length)
+                    return buffer;
+
+                byte[] partialReport = buffer.AsSpan(0, read).ToArray();
+                return partialReport;
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
@@ -81,7 +85,12 @@ public partial class Atlas8
             }
         }
 
-        public byte[]? Read(int timeout) => ReadAsync(timeout).GetAwaiter().GetResult();
+        public byte[]? Read(int timeout)
+        {
+            Task<byte[]?> readTask = ReadAsync(timeout);
+            var awaiter = readTask.GetAwaiter();
+            return awaiter.GetResult();
+        }
 
         /// <summary>Writes one complete output report; a write that does not finish in time is cancelled.</summary>
         public bool Write(byte[] report, int timeout)
@@ -90,7 +99,10 @@ public partial class Atlas8
 
             try
             {
-                stream.WriteAsync(report, cancellation.Token).AsTask().GetAwaiter().GetResult();
+                ValueTask writeOperation = stream.WriteAsync(report, cancellation.Token);
+                Task writeTask = writeOperation.AsTask();
+                var awaiter = writeTask.GetAwaiter();
+                awaiter.GetResult();
                 return true;
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

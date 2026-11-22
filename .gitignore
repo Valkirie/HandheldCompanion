@@ -6,10 +6,5 @@ install/
 *Backup.csproj
 *tmp.csproj
 .idea/
-cache/motherboard.json
 HandheldCompanion/SecretKeys.cs
 HandheldCompanion/SecretKeys.cs.bak
-/tests
-/scripts
-/checks
-/tools

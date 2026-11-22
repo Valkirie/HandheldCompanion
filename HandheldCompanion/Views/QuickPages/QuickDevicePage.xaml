@@ -87,10 +87,10 @@
                         <!--  ContentControl, not ContentPresenter: a ContentPresenter takes its Content as DataContext, which broke its own Visibility binding  -->
                         <ContentControl
                             VerticalAlignment="Center"
-                            Focusable="False"
-                            IsTabStop="False"
                             Content="{Binding SingleDisplayMonitor, Mode=OneWay}"
                             ContentTemplate="{StaticResource DisplayMonitorItemTemplate}"
+                            Focusable="False"
+                            IsTabStop="False"
                             Visibility="{Binding IsSingleDisplay, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </Grid>
                 </ui:SettingsCard>

@@ -114,14 +114,23 @@
             <sys:Double x:Key="ControlContentThemeFontSize">14</sys:Double>
             <sys:Double x:Key="SettingsCardDescriptionFontSize">14</sys:Double>
 
-            <Style x:Key="HandheldTextBlockStyle" BasedOn="{StaticResource BaseTextBlockStyle}" TargetType="TextBlock">
+            <Style
+                x:Key="HandheldTextBlockStyle"
+                BasedOn="{StaticResource BaseTextBlockStyle}"
+                TargetType="TextBlock">
                 <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
             </Style>
             <Style TargetType="TextBlock">
                 <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
             </Style>
-            <Style x:Key="BodyTextBlockStyle" BasedOn="{StaticResource HandheldTextBlockStyle}" TargetType="TextBlock" />
-            <Style x:Key="CaptionTextBlockStyle" BasedOn="{StaticResource HandheldTextBlockStyle}" TargetType="TextBlock" />
+            <Style
+                x:Key="BodyTextBlockStyle"
+                BasedOn="{StaticResource HandheldTextBlockStyle}"
+                TargetType="TextBlock" />
+            <Style
+                x:Key="CaptionTextBlockStyle"
+                BasedOn="{StaticResource HandheldTextBlockStyle}"
+                TargetType="TextBlock" />
 
             <Style
                 x:Key="CapitalAccentTextBlockStyle"
