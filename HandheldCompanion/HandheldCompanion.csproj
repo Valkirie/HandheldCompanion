@@ -259,7 +259,6 @@
 		<PackageReference Include="protobuf-net.Core" Version="3.4.40" />
 		<PackageReference Include="RAMSPDToolkit-NDD" Version="1.6.4" />
 		<PackageReference Include="SDL3-CS" Version="3.4.20" />
-		<PackageReference Include="Sentry" Version="7.0.1" />
 		<PackageReference Include="SharpDX" Version="4.2.0" />
 		<PackageReference Include="SharpDX.Direct3D9" Version="4.2.0" />
 		<PackageReference Include="SharpDX.DirectInput" Version="4.2.0" />

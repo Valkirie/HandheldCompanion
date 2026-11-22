@@ -70,13 +70,6 @@
                     <ui:ToggleSwitch IsOn="{Binding ToastNotifications, Mode=TwoWay}" />
                 </ui:SettingsCard>
 
-                <ui:SettingsCard Description="Help improve Handheld Companion by sending anonymous usage data." Header="Telemetry">
-                    <ui:SettingsCard.HeaderIcon>
-                        <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xE774;" />
-                    </ui:SettingsCard.HeaderIcon>
-                    <ui:ToggleSwitch IsOn="{Binding TelemetryEnabled, Mode=TwoWay}" />
-                </ui:SettingsCard>
-
                 <ui:SettingsCard Description="Used at startup and adjustable later." Header="HC system priority">
                     <ui:SettingsCard.HeaderIcon>
                         <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.SpeedHigh}" />

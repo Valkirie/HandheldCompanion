@@ -28,7 +28,6 @@ public class WelcomeViewModel : BaseViewModel
     private int mainWindowBackdrop;
     private bool enhancedSleep;
     private bool toastNotifications;
-    private bool telemetryEnabled;
     private bool disableOemStack;
     private bool oemStackChanged;
     private bool coreIsolation;
@@ -53,7 +52,6 @@ public class WelcomeViewModel : BaseViewModel
         mainWindowBackdrop = 1;
         enhancedSleep = true;
         toastNotifications = true;
-        telemetryEnabled = true;
         coreIsolation = false;
         performanceManagerEnabled = true;
         gpuManagementEnabled = true;
@@ -74,7 +72,6 @@ public class WelcomeViewModel : BaseViewModel
         processPriority = ManagerFactory.settingsManager.GetInt("ProcessPriority");
         enhancedSleep = ManagerFactory.settingsManager.GetBoolean("EnhancedSleep");
         toastNotifications = ManagerFactory.settingsManager.GetBoolean("ToastEnable");
-        telemetryEnabled = ManagerFactory.settingsManager.GetBoolean("TelemetryEnabled");
 
         // device
         coreIsolationWatcher = new CoreIsolationWatcher();
@@ -242,16 +239,6 @@ public class WelcomeViewModel : BaseViewModel
         {
             if (SetProperty(ref toastNotifications, value))
                 ApplySetting("ToastEnable", value);
-        }
-    }
-
-    public bool TelemetryEnabled
-    {
-        get => telemetryEnabled;
-        set
-        {
-            if (SetProperty(ref telemetryEnabled, value))
-                ApplySetting("TelemetryEnabled", value);
         }
     }
 

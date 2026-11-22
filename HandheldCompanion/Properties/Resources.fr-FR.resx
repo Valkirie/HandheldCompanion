@@ -2836,12 +2836,6 @@ Interrupteur d'entrée de mouvement : appuyez sur le(s) bouton(s) sélectionné(
   <data name="PowerProfileOneXPlayerX1IntelBetterPerformanceDesc" xml:space="preserve">
     <value>Équilibre performance, température et acoustique dans tous les scénarios.</value>
   </data>
-  <data name="SettingsPage_Telemetry" xml:space="preserve">
-    <value>Télémétrie</value>
-  </data>
-  <data name="SettingsPage_TelemetryDesc" xml:space="preserve">
-    <value>Activé les données de télémétrie à envoyer automatiquement en cas de plantage</value>
-  </data>
   <data name="SettingsPage_ScreenRotation_FlippedLandscape" xml:space="preserve">
     <value>Paysage inversé</value>
   </data>
@@ -3000,19 +2994,6 @@ Interrupteur d'entrée de mouvement : appuyez sur le(s) bouton(s) sélectionné(
   </data>
   <data name="SettingsPage_QuickToolsDevicePathDesc" xml:space="preserve">
     <value>Écran d’affichage de QuickTool</value>
-  </data>
-  <data name="MainWindow_TelemetryText" xml:space="preserve">
-    <value>Si vous l’autorisez, HC enverra automatiquement des rapports de plantage comprenant des données sur le matériel et le système d’exploitation de votre appareil.
-Aucune donnée privée ni personnellement identifiable n’est collectée.
-
-Ces informations nous permettent d’améliorer la qualité du logiciel et de mieux prioriser nos efforts. Elles nous aident également à identifier les configurations rares qui provoquent des bugs, des problèmes de performances ou de stabilité.
-
-Cette autorisation est optionnelle (désactivée par défaut) et peut être modifiée à tout moment dans les paramètres principaux.
-
-Merci d’utiliser HC et de nous aider à l’améliorer.</value>
-  </data>
-  <data name="MainWindow_TelemetryTitle" xml:space="preserve">
-    <value>Télémétrie</value>
   </data>
   <data name="ProfilesPage_ProfileArguments" xml:space="preserve">
     <value>Arguments</value>

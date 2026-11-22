@@ -2726,18 +2726,6 @@
   <data name="SettingsPage_QuickToolsDevicePathDesc" xml:space="preserve">
     <value>Quicktools가 표시될 디스플레이</value>
   </data>
-  <data name="MainWindow_TelemetryText" xml:space="preserve">
-    <value>Handheld Companion이 HC 개발자에게 정보를 보고하도록 승인하시겠습니까?
-
-승인을 받으면 HC는 시스템 하드웨어 및 운영 체제에 대한 데이터를 포함한 충돌 보고서를 자동으로 업로드합니다. 개인 정보나 개인 식별 데이터는 수집되지 않습니다.
-
-이 정보를 통해 소프트웨어의 품질을 개선하고 우선순위를 정할 수 있습니다. 또한 버그, 성능 및 안정성 문제를 일으키는 드문 구성을 식별하는 데 도움이 됩니다. 이 권한은 옵트인(기본값 해제)으로 설정되어 있으며 언제든지 기본 설정에서 변경할 수 있습니다.
-
-HC를 사용해 주시고 더 나은 서비스를 제공할 수 있도록 도와주셔서 감사합니다.</value>
-  </data>
-  <data name="MainWindow_TelemetryTitle" xml:space="preserve">
-    <value>원격 분석</value>
-  </data>
   <data name="ProfilesPage_ProfileArguments" xml:space="preserve">
     <value>인자</value>
   </data>

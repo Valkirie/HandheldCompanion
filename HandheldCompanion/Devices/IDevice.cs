@@ -18,7 +18,6 @@ using HandheldCompanion.Shared;
 using HandheldCompanion.Utils;
 using HidLibrary;
 using Nefarius.Utilities.DeviceManagement.PnP;
-using Sentry;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -1203,16 +1202,6 @@ public abstract class IDevice
                 }
                 break;
         }
-
-        // update sentry device context
-        SentrySdk.ConfigureScope(scope =>
-        {
-            scope.Contexts.Device.Model = SystemModel;
-            scope.Contexts.Device.Manufacturer = ManufacturerName;
-            scope.Contexts.Device.Name = ProductName;
-            scope.Contexts.Device.CpuDescription = Processor;
-            scope.Contexts.Device.DeviceType = device is not null ? device.DeviceType : "Unknown";
-        });
 
         LogManager.LogInformation("{0} from {1}", ProductName, ManufacturerName);
 

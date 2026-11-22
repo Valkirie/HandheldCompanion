@@ -11,7 +11,6 @@ using HandheldCompanion.Views.Windows;
 using HandheldCompanion.Watchers;
 using iNKORE.UI.WPF.Modern.Common;
 using iNKORE.UI.WPF.Modern.Controls;
-using Sentry;
 using System;
 using System.Diagnostics;
 using System.Globalization;
@@ -80,8 +79,6 @@ public partial class App : Application
     /// </summary>
     public App()
     {
-        InitializeSentry();
-
         ShadowAssist.UseBitmapCache = false;
 
         InjectResource();
@@ -638,11 +635,6 @@ public partial class App : Application
     {
         Exception ex = e.Exception;
 
-        // send to sentry
-        bool IsSentryEnabled = ManagerFactory.settingsManager.GetBoolean("TelemetryEnabled");
-        if (SentrySdk.IsEnabled && IsSentryEnabled)
-            SentrySdk.CaptureException(ex);
-
         if (ex.InnerException != null)
             LogManager.LogCritical(ex.InnerException.Message + "\t" + ex.InnerException.StackTrace);
 
@@ -652,11 +644,6 @@ public partial class App : Application
     private void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)
     {
         Exception ex = (Exception)e.ExceptionObject;
-
-        // send to sentry
-        bool IsSentryEnabled = ManagerFactory.settingsManager.GetBoolean("TelemetryEnabled");
-        if (SentrySdk.IsEnabled && IsSentryEnabled)
-            SentrySdk.CaptureException(ex);
 
         if (ex.InnerException != null)
             LogManager.LogCritical(ex.InnerException.Message + "\t" + ex.InnerException.StackTrace);
@@ -672,11 +659,6 @@ public partial class App : Application
         if (ex.Message.Contains("ItemsRepeater"))
             goto Handled;
 
-        // send to sentry
-        bool IsSentryEnabled = ManagerFactory.settingsManager.GetBoolean("TelemetryEnabled");
-        if (SentrySdk.IsEnabled && IsSentryEnabled)
-            SentrySdk.CaptureException(ex);
-
         if (ex.InnerException != null)
             LogManager.LogCritical(ex.InnerException.Message + "\t" + ex.InnerException.StackTrace);
         else
@@ -690,11 +672,6 @@ public partial class App : Application
     private void TaskScheduler_UnobservedTaskException(object? sender, System.Threading.Tasks.UnobservedTaskExceptionEventArgs e)
     {
         Exception ex = e.Exception;
-
-        // send to sentry
-        bool IsSentryEnabled = ManagerFactory.settingsManager.GetBoolean("TelemetryEnabled");
-        if (SentrySdk.IsEnabled && IsSentryEnabled)
-            SentrySdk.CaptureException(ex);
 
         // Log all inner exceptions from the AggregateException
         if (ex is AggregateException aggEx)
@@ -713,27 +690,4 @@ public partial class App : Application
         e.SetObserved();
     }
 
-    private void InitializeSentry()
-    {
-        string url = SecretKeys.DSN_URL;
-
-        if (!string.IsNullOrEmpty(url))
-        {
-            SentrySdk.Init(options =>
-            {
-                // Tells which project in Sentry to send events to:
-                options.Dsn = url;
-
-#if DEBUG
-                // When configuring for the first time, to see what the SDK is doing:
-                options.Debug = true;
-#else
-                options.Debug = false;
-#endif
-
-                // Enable Global Mode since this is a client app
-                options.IsGlobalModeEnabled = true;
-            });
-        }
-    }
 }

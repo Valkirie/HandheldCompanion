@@ -2824,12 +2824,6 @@
   <data name="PowerProfileOneXPlayerX1IntelBetterPerformanceDesc" xml:space="preserve">
     <value>Balances performance, temperature and acoustic for any scenario.</value>
   </data>
-  <data name="SettingsPage_Telemetry" xml:space="preserve">
-    <value>遙測</value>
-  </data>
-  <data name="SettingsPage_TelemetryDesc" xml:space="preserve">
-    <value>啟用遙測以自動傳送程式崩潰數據</value>
-  </data>
   <data name="SettingsPage_ScreenRotation_FlippedLandscape" xml:space="preserve">
     <value>横屏（翻轉）</value>
   </data>
@@ -2988,24 +2982,6 @@
   </data>
   <data name="SettingsPage_QuickToolsDevicePathDesc" xml:space="preserve">
     <value>工具窗口顯示的螢幕</value>
-  </data>
-  <data name="MainWindow_TelemetryText" xml:space="preserve">
-    <value>您是否授權掌機伴侶向開發團隊回報資訊? 
-
-
-
-如果允許，掌機伴侶將自動上傳崩潰報告，該報告將包含系統硬體及作業系統的資訊。但並不包含任何隱私及個人身份資訊。 
-
-
-
-這些資訊將使我們提高軟體的品質及工作優先序。該資訊亦協助我們識別造成錯誤、性能及穩定性問題的罕見設定。該授權是選擇性的（預設關閉），可隨時於設定中更改。
-
-
-
-感謝您使用掌機伴侶並協助我們做得更好。</value>
-  </data>
-  <data name="MainWindow_TelemetryTitle" xml:space="preserve">
-    <value>遙測</value>
   </data>
   <data name="ProfilesPage_ProfileArguments" xml:space="preserve">
     <value>參數</value>

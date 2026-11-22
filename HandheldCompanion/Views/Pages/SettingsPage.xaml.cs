@@ -8,7 +8,6 @@ using HandheldCompanion.Views.Windows;
 using iNKORE.UI.WPF.Modern;
 using iNKORE.UI.WPF.Modern.Controls;
 using iNKORE.UI.WPF.Modern.Helpers.Styles;
-using Sentry;
 using System;
 using System.Diagnostics;
 using System.Globalization;
@@ -95,7 +94,6 @@ public partial class SettingsPage : Page
         SettingsManager_SettingValueChanged("QuickToolsLocation", ManagerFactory.settingsManager.GetString("QuickToolsLocation"), false, true);
         SettingsManager_SettingValueChanged("QuickToolsAutoHide", ManagerFactory.settingsManager.GetString("QuickToolsAutoHide"), false, true);
         SettingsManager_SettingValueChanged("UISounds", ManagerFactory.settingsManager.GetString("UISounds"), false, true);
-        SettingsManager_SettingValueChanged("TelemetryEnabled", ManagerFactory.settingsManager.GetString("TelemetryEnabled"), false, true);
         SettingsManager_SettingValueChanged("ProcessPriority", ManagerFactory.settingsManager.GetString("ProcessPriority"), false, true);
         SettingsManager_SettingValueChanged("QuickKeyboardVisibility", ManagerFactory.settingsManager.GetString("QuickKeyboardVisibility"), false, true);
         SettingsManager_SettingValueChanged("QuickTrackpadVisibility", ManagerFactory.settingsManager.GetString("QuickTrackpadVisibility"), false, true);
@@ -274,20 +272,6 @@ public partial class SettingsPage : Page
                 case "UISounds":
                     Toggle_UISounds.IsEnabled = ManagerFactory.multimediaManager.HasVolumeSupport();
                     Toggle_UISounds.IsOn = Convert.ToBoolean(value);
-                    break;
-                case "TelemetryEnabled":
-                    {
-                        // send device details to sentry
-                        bool IsSentryEnabled = Convert.ToBoolean(value);
-                        Toggle_Telemetry.IsOn = IsSentryEnabled;
-
-                        // ignore if initializing
-                        if (ManagerFactory.settingsManager.Status.HasFlag(ManagerStatus.Initializing))
-                            return;
-
-                        if (SentrySdk.IsEnabled && IsSentryEnabled)
-                            SentrySdk.CaptureMessage("Telemetry enabled on the device");
-                    }
                     break;
                 case "ProcessPriority":
                     cB_Priority.SelectedIndex = Convert.ToInt32(value);
@@ -565,14 +549,6 @@ public partial class SettingsPage : Page
             return;
 
         ManagerFactory.settingsManager.SetProperty("UISounds", Toggle_UISounds.IsOn);
-    }
-
-    private void Toggle_Telemetry_Toggled(object sender, RoutedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty("TelemetryEnabled", Toggle_Telemetry.IsOn);
     }
 
     private void cB_QuickToolsDevicePath_SelectionChanged(object sender, SelectionChangedEventArgs e)

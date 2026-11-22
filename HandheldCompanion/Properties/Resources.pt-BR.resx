@@ -2844,12 +2844,6 @@ Entrada de movimento alternada: Pressione o(s) botão(ões) selecionado(s) para 
   <data name="PowerProfileOneXPlayerX1IntelBetterPerformanceDesc" xml:space="preserve">
     <value>Equilibra desempenho, temperatura e acústica para qualquer cenário.</value>
   </data>
-  <data name="SettingsPage_Telemetry" xml:space="preserve">
-    <value>Telemetria</value>
-  </data>
-  <data name="SettingsPage_TelemetryDesc" xml:space="preserve">
-    <value>Habilitar os dados de telemetria serem automaticamente enviados em caso de um travamento/encerramento inesperado</value>
-  </data>
   <data name="SettingsPage_ScreenRotation_FlippedLandscape" xml:space="preserve">
     <value>Paisagem Invertido</value>
   </data>
@@ -3008,18 +3002,6 @@ Entrada de movimento alternada: Pressione o(s) botão(ões) selecionado(s) para 
   </data>
   <data name="SettingsPage_QuickToolsDevicePathDesc" xml:space="preserve">
     <value>A tela que exibirá as ferramentas rápidas</value>
-  </data>
-  <data name="MainWindow_TelemetryText" xml:space="preserve">
-    <value>Você autoriza o Handheld Companion reportar informações para seus próprios desenvolvedores? 
-
-Se autorizado, o HC irá enviar relatórios de erros automaticamente, incluindo dados do seu dispositivo e sistema operacional. Nenhum dado privado ou pessoal será coletado. 
-
-Esta informação permitirá a melhoria da qualidade deste sofware e priorização dos nossos esforços. Também nos ajuda a identificar configurações raras que estão causando bugs, ou afetando desempenho e estabilidadep. Esta autorização é optativa (desativada por padrão) e pode ser alterada nas configurações principais a qualquer momento.
-
-Obrigado por utilizar o Handheld Companion e nos ajudá-lo a torná-lo melhor.</value>
-  </data>
-  <data name="MainWindow_TelemetryTitle" xml:space="preserve">
-    <value>Telemetria</value>
   </data>
   <data name="ProfilesPage_ProfileArguments" xml:space="preserve">
     <value>Argumentos</value>
