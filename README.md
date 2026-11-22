@@ -142,6 +142,9 @@ Display a 3D virtual controller, showcasing the motion of the device and all but
 ![image](https://github.com/user-attachments/assets/b1a5f5c3-6648-488c-9b7d-fb7213e79347)
 
 ## Contribute
+### UI/UX guidance
+Contributors and AI assistants should read the [Handheld UI/UX guidelines](docs/handheld-ui-ux-guidelines.md) before designing, implementing, or reviewing UI changes. The guide summarizes Microsoft's handheld and accessibility recommendations, distinguishes HC implementation advice, and provides a validation checklist.
+
 ### Bugs & Features
 Found a bug and want it fixed? Open a detailed issue on the [GitHub issue tracker](../../issues)!
 Have an idea for a new feature? Let's have a chat about your request on [Discord](https://discord.gg/znHuywFz5M).
