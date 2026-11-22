@@ -89,7 +89,7 @@ namespace HandheldCompanion.Watchers
             UpdateStatus(enabled);
         }
 
-        public async void SetSettings(bool enabled, Window? owner = null)
+        public void ApplySettings(bool enabled)
         {
             RegistryUtils.SetValue(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", enabled ? 1 : 0);
             RegistryUtils.SetValue(@"SYSTEM\CurrentControlSet\Control\CI\Config", "VulnerableDriverBlocklistEnable", enabled ? 1 : 0);
@@ -98,6 +98,11 @@ namespace HandheldCompanion.Watchers
 
             // Control Flow Guard settings
             ProcessUtils.ExecutePowerShellScript($"Set-ProcessMitigation -System {(enabled ? "-Enable" : "-Disable")} CFG");
+        }
+
+        public async void SetSettings(bool enabled, Window? owner = null)
+        {
+            ApplySettings(enabled);
 
             // Skip the restart dialog when no owner window is available (e.g. welcome flow manages restart itself).
             if (owner is null)

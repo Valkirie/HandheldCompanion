@@ -4707,4 +4707,61 @@ Thank you for using HC and helping us make it better.</value>
   <data name="Hint_OneXConsoleCheckReadme" xml:space="preserve">
     <value>You should disable OneXConsole, so that the application can run smoothly and without any conflicts.</value>
   </data>
+  <data name="Welcome_StagedChoices" xml:space="preserve">
+    <value>Choices apply only when you finish. Skip discards your choices.</value>
+  </data>
+  <data name="Welcome_RestartPending" xml:space="preserve">
+    <value>These choices require a restart after applying. You can restart on Finish or restart manually later.</value>
+  </data>
+  <data name="Welcome_RestartNow" xml:space="preserve">
+    <value>Restart the device after Finish</value>
+  </data>
+  <data name="Welcome_ApplyFailed" xml:space="preserve">
+    <value>Some choices could not be applied. Some changes may already have taken effect. Review the log and retry Finish.</value>
+  </data>
+  <data name="Welcome_Finish" xml:space="preserve">
+    <value>Finish</value>
+  </data>
+  <data name="InputMode_NoController" xml:space="preserve">
+    <value>No controller selected. Connect or select a controller on the Controller page.</value>
+  </data>
+  <data name="InputMode_Desktop" xml:space="preserve">
+    <value>Desktop layout is active. Use your mapped mouse and keyboard controls, or switch back to gamepad mode.</value>
+  </data>
+  <data name="Hint_PawnIOMissing" xml:space="preserve">
+    <value>PawnIO is not installed</value>
+  </data>
+  <data name="Hint_PawnIOMissingDesc" xml:space="preserve">
+    <value>AMD low-level RyzenSMU controls require PawnIO. Install it using the HC installer or the official PawnIO website. Other HC features remain available.</value>
+  </data>
+  <data name="Hint_PawnIOHelp" xml:space="preserve">
+    <value>Installation help</value>
+  </data>
+  <data name="Hint_PawnIOHelpFailed" xml:space="preserve">
+    <value>Could not open installation help. Rerun the HC installer to install PawnIO, or visit https://pawnio.eu/.</value>
+  </data>
+  <data name="Hint_SteamRecoveryConfirm" xml:space="preserve">
+    <value>HC will stop Steam, disable its desktop controller configuration, and restart Steam. This may interrupt active Steam sessions. Save your work and close running games before continuing.</value>
+  </data>
+  <data name="Hint_SteamRecoveryProgress" xml:space="preserve">
+    <value>Updating the Steam desktop controller configuration and restarting Steam…</value>
+  </data>
+  <data name="Hint_SteamRecoveryFailed" xml:space="preserve">
+    <value>Steam recovery did not finish. Check the log, restart Steam manually if needed, and retry the original action. A saved configuration backup has the .hc.bak suffix.</value>
+  </data>
+  <data name="TextInput_KeyboardFallback" xml:space="preserve">
+    <value>The Windows keyboard did not open. Use the HC keyboard; B dismisses it.</value>
+  </data>
+  <data name="TextInput_KeyboardFailed" xml:space="preserve">
+    <value>The keyboard could not be opened. Retry selecting the field or use the keyboard tool in QuickTools.</value>
+  </data>
+  <data name="SettingsPage_LargerText" xml:space="preserve">
+    <value>Larger text</value>
+  </data>
+  <data name="SettingsPage_LargerTextDesc" xml:space="preserve">
+    <value>Increase interface text size for handheld reading. Changes apply immediately and are saved for the next launch.</value>
+  </data>
+  <data name="SettingsPage_LargerTextFailed" xml:space="preserve">
+    <value>The text-size preference could not be saved. The previous preference has been restored.</value>
+  </data>
 </root>

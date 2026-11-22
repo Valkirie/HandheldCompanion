@@ -11,6 +11,7 @@ using HandheldCompanion.Views;
 using HandheldCompanion.Views.Classes;
 using HandheldCompanion.Views.Pages;
 using HandheldCompanion.Views.Pages.Library;
+using HandheldCompanion.Views.QuickPages;
 using HandheldCompanion.Views.Windows;
 using iNKORE.UI.WPF.Modern.Controls;
 using iNKORE.UI.WPF.Modern.Controls.Primitives;
@@ -18,11 +19,14 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Navigation;
@@ -88,8 +92,9 @@ namespace HandheldCompanion.Managers
 
         private GamepadWindow gamepadWindow;
         private string windowName = string.Empty;
-
-        private ScrollViewer? scrollViewer;
+        private Control? textEntryTarget;
+        private CancellationTokenSource? textEntryCancellation;
+        private Flyout? keyboardFlyout;
 
         // NavigationViews
         // - windowNavigationView: the NavigationView hosted by the Window (e.g. MainWindow)
@@ -207,6 +212,7 @@ namespace HandheldCompanion.Managers
             this.gamepadWindow.AddHandler(FocusManager.GotFocusEvent, new RoutedEventHandler(GamepadWindow_GotFocus));
             this.gamepadWindow.ContentDialogOpened += ContentDialogOpened;
             this.gamepadWindow.ContentDialogClosed += ContentDialogClosed;
+            this.gamepadWindow.Closed += (_, _) => EndTextEntry(false);
 
             this.windowName = gamepadWindow.Tag?.ToString() ?? string.Empty;
 
@@ -318,10 +324,12 @@ namespace HandheldCompanion.Managers
                 gamepadWindow.currentFlyoutButton = null;
                 flyoutMenuItems.Clear();
                 focusedFlyoutItem = null;
+                forcedFocus = null;
+                parentFocus = null;
                 UIHelper.TryInvoke(() =>
                 {
                     if (_focused[windowName] && gamepadWindow.currentDialog is null)
-                        Focus(button);
+                        Focus(button, null, true);
                 });
             };
 
@@ -329,6 +337,8 @@ namespace HandheldCompanion.Managers
             // NOTE: We do NOT unsubscribe from this event, so it persists across multiple open/close cycles
             flyout.Opened += (s, e) =>
             {
+                if (!ReferenceEquals(flyout, keyboardFlyout))
+                    EndTextEntry(false);
                 HasFlyoutOpen = true;
                 gamepadWindow.currentFlyout = flyout;
                 gamepadWindow.currentFlyoutButton = button as DropDownButton;
@@ -358,8 +368,6 @@ namespace HandheldCompanion.Managers
         /// </summary>
         public void Loaded()
         {
-            this.scrollViewer = WPFUtils.FindVisualChild<ScrollViewer>(gamepadWindow);
-
             // Subscribe to all flyout open/close events to track currentFlyout
             // This ensures currentFlyout is updated whether the flyout is opened by gamepad, mouse, or code
             SubscribeToAllFlyoutEvents();
@@ -1310,6 +1318,7 @@ namespace HandheldCompanion.Managers
 
         private void ContentDialogClosed(ContentDialog contentDialog)
         {
+            EndTextEntry(false);
             RestoreFocusAfterModalClosed();
         }
 
@@ -1481,6 +1490,7 @@ namespace HandheldCompanion.Managers
 
         private void ContentNavigated(object sender, NavigationEventArgs e)
         {
+            EndTextEntry(false);
             lock (_rendering)
             {
                 // halt timer
@@ -1667,8 +1677,22 @@ namespace HandheldCompanion.Managers
             if (control is null || IsTransientContainerControl(control) || !HasFocus())
                 return false;
 
+            if (force)
+            {
+                forcedFocus = control;
+                parentFocus = parent;
+            }
+            else
+            {
+                forcedFocus = null;
+                parentFocus = null;
+            }
+
             if (control.IsFocused)
+            {
+                gamepadWindow.SetFocusedElement(control);
                 return true;
+            }
 
             // prevent keyboard focus from overlapping with our own tooltip logic
             ToolTipService.SetShowsToolTipOnKeyboardFocus(control, false);
@@ -1701,18 +1725,7 @@ namespace HandheldCompanion.Managers
                     return false;
             }
 
-            if (force)
-            {
-                forcedFocus = control;
-                parentFocus = parent;
-            }
-            else
-            {
-                forcedFocus = null;
-                parentFocus = null;
-            }
-
-            LogManager.LogTrace("Control {0} Focused, with DataContext: {1}, {2}", control.Name, control.DataContext.GetType(), control.DataContext.ToString());
+            LogManager.LogTrace("Control {0} Focused, with DataContext: {1}, {2}", control.Name, control.DataContext?.GetType(), control.DataContext);
 
             // set focus to control
             if (gamepadWindow.SetFocusedElement(control))
@@ -1723,6 +1736,39 @@ namespace HandheldCompanion.Managers
             FocusManager.SetFocusedElement(gamepadWindow, control);
 
             return true;
+        }
+
+        private static ScrollViewer? GetScrollRegion(Control control)
+        {
+            for (DependencyObject? ancestor = control; ancestor is not null; ancestor = VisualTreeHelper.GetParent(ancestor))
+            {
+                if (ancestor is ScrollViewer viewer && viewer.ScrollableHeight > 0)
+                    return viewer;
+            }
+
+            return null;
+        }
+
+        private static void ScrollFocusedRegion(Control control, bool up)
+        {
+            ScrollViewer? viewer = GetScrollRegion(control);
+            if (viewer is null)
+                return;
+
+            if (viewer.CanContentScroll)
+            {
+                if (up)
+                    viewer.LineUp();
+                else
+                    viewer.LineDown();
+                return;
+            }
+
+            double step = Math.Clamp(viewer.ViewportHeight / 10, 24, 96);
+            if (up)
+                viewer.ScrollToVerticalOffset(viewer.VerticalOffset - step);
+            else
+                viewer.ScrollToVerticalOffset(viewer.VerticalOffset + step);
         }
 
         private void SmoothBringIntoView(Control control, WPFUtils.Direction direction)
@@ -2213,6 +2259,136 @@ namespace HandheldCompanion.Managers
             return null;
         }
 
+        private async void BeginTextEntry(Control target)
+        {
+            if (textEntryTarget == target)
+                return;
+
+            EndTextEntry(false);
+            textEntryTarget = target;
+            textEntryCancellation = new CancellationTokenSource();
+            CancellationToken cancellation = textEntryCancellation.Token;
+            QuickKeyboardPage? fallbackKeyboard = null;
+            try
+            {
+                if (await OnScreenKeyboard.TryShowAsync(cancellation) || cancellation.IsCancellationRequested)
+                    return;
+                if (!WPFUtils.CanTarget(target) || textEntryTarget != target)
+                {
+                    EndTextEntry(false);
+                    return;
+                }
+
+                QuickKeyboardPage keyboard = new() { Width = Math.Max(320, Math.Min(540, gamepadWindow.ActualWidth - 48)) };
+                fallbackKeyboard = keyboard;
+                StackPanel content = new();
+                content.Children.Add(new TextBlock { Text = Properties.Resources.TextInput_KeyboardFallback, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
+                content.Children.Add(keyboard);
+                Flyout flyout = new() { Content = content };
+                keyboardFlyout = flyout;
+                gamepadWindow.textEntryFlyout = flyout;
+                keyboard.TextInputRequested = (text, scanCode) => ApplyKeyboardInput(target, text, scanCode);
+                TrackFlyout(flyout, target);
+                flyout.Closed += (_, _) =>
+                {
+                    keyboard.Dispose();
+                    _subscribedFlyouts.Remove(flyout);
+                    EndTextEntry(true);
+                };
+                flyout.ShowAt(target);
+            }
+            catch (Exception ex)
+            {
+                LogManager.LogError("Could not start controller text entry: {0}", ex);
+                fallbackKeyboard?.Dispose();
+                EndTextEntry(true);
+            }
+        }
+
+        private bool EndTextEntry(bool restoreFocus)
+        {
+            Control? target = textEntryTarget;
+            if (target is null)
+                return false;
+
+            textEntryTarget = null;
+            textEntryCancellation?.Cancel();
+            textEntryCancellation?.Dispose();
+            textEntryCancellation = null;
+            Flyout? flyout = keyboardFlyout;
+            keyboardFlyout = null;
+            gamepadWindow.textEntryFlyout = null;
+            if (flyout is not null)
+                _subscribedFlyouts.Remove(flyout);
+            flyout?.Hide();
+            OnScreenKeyboard.Hide();
+            forcedFocus = null;
+            parentFocus = null;
+            if (restoreFocus && WPFUtils.CanTarget(target))
+                Focus(target);
+            return true;
+        }
+
+        private void ApplyKeyboardInput(Control target, string text, int scanCode)
+        {
+            if (scanCode is 0x01 or 0x0F || (scanCode == 0x1C && target is not RichTextBox && target is not TextBox { AcceptsReturn: true }))
+            {
+                EndTextEntry(true);
+                return;
+            }
+
+            if (scanCode == 0x1C)
+                text = Environment.NewLine;
+
+            ApplyTextInput(target, text, scanCode);
+        }
+
+        private static void ApplyTextInput(Control target, string text, int scanCode)
+        {
+            if (target is TextBoxBase editor)
+            {
+                if (editor.IsReadOnly)
+                    return;
+                RoutedUICommand? command = scanCode switch
+                {
+                    0x0E => EditingCommands.Backspace,
+                    0x53 => EditingCommands.Delete,
+                    0x4B => EditingCommands.MoveLeftByCharacter,
+                    0x4D => EditingCommands.MoveRightByCharacter,
+                    _ => null
+                };
+                if (command is not null)
+                {
+                    if (command.CanExecute(null, editor))
+                        command.Execute(null, editor);
+                }
+                else if (!string.IsNullOrEmpty(text))
+                {
+                    if (editor is TextBox box)
+                    {
+                        if (box.MaxLength > 0 && box.Text.Length - box.SelectionLength + text.Length > box.MaxLength)
+                            return;
+                        int start = box.SelectionStart;
+                        box.SelectedText = text;
+                        box.CaretIndex = start + text.Length;
+                    }
+                    else if (editor is RichTextBox richTextBox)
+                    {
+                        richTextBox.Selection.Text = text;
+                        richTextBox.CaretPosition = richTextBox.Selection.End;
+                    }
+                }
+            }
+            else if (target is PasswordBox password)
+            {
+                // ponytail: password fallback appends only; use the Windows keyboard for caret/selection editing.
+                if (scanCode == 0x0E && password.Password.Length > 0)
+                    password.Password = password.Password[..StringInfo.ParseCombiningCharacters(password.Password)[^1]];
+                else if (!string.IsNullOrEmpty(text) && (password.MaxLength == 0 || password.Password.Length + text.Length <= password.MaxLength))
+                    password.Password += text;
+            }
+        }
+
         private void ExecuteSelect(Control focusedElement)
         {
             AutoSuggestBox? autoSuggestBox = GetFocusedAutoSuggestBox(focusedElement);
@@ -2222,8 +2398,8 @@ namespace HandheldCompanion.Managers
 
             if (GetEditableTextInput(focusedElement) is Control textInput)
             {
-                if (Focus(textInput) && !OnScreenKeyboard.IsOpen())
-                    OnScreenKeyboard.ToggleVisibility();
+                if (Focus(textInput))
+                    BeginTextEntry(textInput);
 
                 return;
             }
@@ -2319,8 +2495,22 @@ namespace HandheldCompanion.Managers
             }
             else if (focusedElement is ComboBox comboBox)
             {
-                comboBox.DropDownClosed += (sender, e) => Focus(comboBox, null, true);
-                comboBox.IsDropDownOpen = !comboBox.IsDropDownOpen;
+                EndTextEntry(false);
+                if (comboBox.IsDropDownOpen)
+                {
+                    comboBox.IsDropDownOpen = false;
+                    Focus(comboBox, null, true);
+                    return;
+                }
+
+                EventHandler? closedHandler = null;
+                closedHandler = (sender, e) =>
+                {
+                    comboBox.DropDownClosed -= closedHandler;
+                    Focus(comboBox, null, true);
+                };
+                comboBox.DropDownClosed += closedHandler;
+                comboBox.IsDropDownOpen = true;
 
                 Control? item = null;
                 int idx = comboBox.SelectedIndex;
@@ -2350,7 +2540,7 @@ namespace HandheldCompanion.Managers
                     if (idx == -1) idx = parentComboBox.Items.IndexOf(comboBoxItem.Content);
                     parentComboBox.SelectedIndex = idx;
                     parentComboBox.IsDropDownOpen = false;
-                    Focus(parentComboBox);
+                    Focus(parentComboBox, null, true);
                 }
             }
             else if (focusedElement is ListBoxItem listBoxItem)
@@ -2730,6 +2920,13 @@ namespace HandheldCompanion.Managers
                     }
                     else if (controllerState.ButtonState.Buttons.Contains(ButtonFlags.B2) && !ManagerFactory.layoutManager.IsButtonMappedToMouseKeyboard(ButtonFlags.B2))
                     {
+                        if (EndTextEntry(true))
+                            return;
+                        if (GetEditableTextInput(focusedElement) is not null && OnScreenKeyboard.IsOpen())
+                        {
+                            OnScreenKeyboard.Hide();
+                            return;
+                        }
                         if (autoSuggestBox is not null)
                         {
                             if (OnScreenKeyboard.IsOpen())
@@ -2931,12 +3128,12 @@ namespace HandheldCompanion.Managers
                     else if ((IsExclusiveButton(ButtonFlags.RightStickUp) && !ManagerFactory.layoutManager.IsAxisMappedToMouseKeyboard(AxisLayoutFlags.RightStick))
                           || (IsExclusiveButton(ButtonFlags.RightPadClickUp) && !ManagerFactory.layoutManager.IsAxisMappedToMouseKeyboard(AxisLayoutFlags.RightPad)))
                     {
-                        scrollViewer?.ScrollToVerticalOffset(scrollViewer.VerticalOffset - 50);
+                        ScrollFocusedRegion(focusedElement, true);
                     }
                     else if ((IsExclusiveButton(ButtonFlags.RightStickDown) && !ManagerFactory.layoutManager.IsAxisMappedToMouseKeyboard(AxisLayoutFlags.RightStick))
                           || (IsExclusiveButton(ButtonFlags.RightPadClickDown) && !ManagerFactory.layoutManager.IsAxisMappedToMouseKeyboard(AxisLayoutFlags.RightPad)))
                     {
-                        scrollViewer?.ScrollToVerticalOffset(scrollViewer.VerticalOffset + 50);
+                        ScrollFocusedRegion(focusedElement, false);
                     }
                     else if (isNewButtonState && IsExclusiveButton(ButtonFlags.Start) && !ManagerFactory.layoutManager.IsButtonMappedToMouseKeyboard(ButtonFlags.Start))
                     {

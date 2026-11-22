@@ -31,6 +31,7 @@ public partial class WelcomeWindow : GamepadWindow
     public override string HomePageKey => WelcomeKey;
     public bool Completed { get; private set; }
     public bool RestartRequired => viewModel.RestartRequired;
+    public bool RestartNow => viewModel.RestartNow;
 
     public WelcomeWindow(IDevice device)
     {
@@ -127,8 +128,18 @@ public partial class WelcomeWindow : GamepadWindow
 
     private void CompleteOnboarding(bool completed)
     {
+        try
+        {
+            viewModel.CommitError = string.Empty;
+            viewModel.Commit(completed);
+        }
+        catch (Exception ex)
+        {
+            Shared.LogManager.LogError("Failed to apply onboarding choices: {0}", ex);
+            viewModel.CommitError = Properties.Resources.Welcome_ApplyFailed;
+            return;
+        }
         Completed = completed;
-        viewModel.Commit(completed);
         DialogResult = completed;
         Close();
     }

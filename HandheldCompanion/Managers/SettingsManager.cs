@@ -1,4 +1,5 @@
 ﻿using HandheldCompanion.Devices;
+using HandheldCompanion.Helpers;
 using HandheldCompanion.Processors;
 using HandheldCompanion.Shared;
 using System;
@@ -66,6 +67,11 @@ public class SettingsManager : IManager
     {
         if (!Directory.Exists(App.SettingsPath))
             Directory.CreateDirectory(App.SettingsPath);
+        SettingValueChanged += (name, value, temporary, initializing) =>
+        {
+            if (name == "LargerText")
+                UIHelper.TryBeginInvoke(() => App.UpdateTextSize(Convert.ToBoolean(value)));
+        };
     }
 
     public override void Start()

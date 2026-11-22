@@ -79,10 +79,10 @@
                 <DataTemplate>
                     <TextBlock
                         MaxWidth="160"
-                        FontSize="12"
+                        FontSize="{DynamicResource EssentialTextFontSize}"
                         Text="{Binding}"
                         TextAlignment="Center"
-                        TextTrimming="CharacterEllipsis" />
+                        TextWrapping="Wrap" />
                 </DataTemplate>
             </Setter.Value>
         </Setter>

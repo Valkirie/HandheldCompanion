@@ -7,6 +7,7 @@
     xmlns:local="clr-namespace:HandheldCompanion"
     xmlns:math="http://hexinnovation.com/math"
     xmlns:presets="clr-namespace:HandheldCompanion.Presets"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
     xmlns:ui="http://schemas.inkore.net/lib/ui/wpf/modern">
 
     <Application.Resources>
@@ -109,11 +110,24 @@
                 </Style.Resources>
             </Style>
 
+            <sys:Double x:Key="EssentialTextFontSize">14</sys:Double>
+            <sys:Double x:Key="ControlContentThemeFontSize">14</sys:Double>
+            <sys:Double x:Key="SettingsCardDescriptionFontSize">14</sys:Double>
+
+            <Style x:Key="HandheldTextBlockStyle" BasedOn="{StaticResource BaseTextBlockStyle}" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
+            </Style>
+            <Style TargetType="TextBlock">
+                <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
+            </Style>
+            <Style x:Key="BodyTextBlockStyle" BasedOn="{StaticResource HandheldTextBlockStyle}" TargetType="TextBlock" />
+            <Style x:Key="CaptionTextBlockStyle" BasedOn="{StaticResource HandheldTextBlockStyle}" TargetType="TextBlock" />
+
             <Style
                 x:Key="CapitalAccentTextBlockStyle"
                 BasedOn="{StaticResource BaseTextBlockStyle}"
                 TargetType="TextBlock">
-                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontSize" Value="{DynamicResource EssentialTextFontSize}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorLight2Brush}" />
             </Style>

@@ -6,7 +6,9 @@
     xmlns:controls="clr-namespace:HandheldCompanion.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:ikw="http://schemas.inkore.net/lib/ui/wpf"
+    xmlns:l="clr-namespace:HandheldCompanion.Localization"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:HandheldCompanion.Properties"
     xmlns:ui="http://schemas.inkore.net/lib/ui/wpf/modern"
     xmlns:viewmodels="clr-namespace:HandheldCompanion.ViewModels"
     Title="Welcome to Handheld Companion"
@@ -33,12 +35,20 @@
 
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="64" />
+            <RowDefinition Height="Auto" MinHeight="64" />
         </Grid.RowDefinitions>
+
+        <ui:InfoBar
+            IsOpen="{Binding HasCommitError}"
+            IsClosable="False"
+            Message="{Binding CommitError}"
+            Severity="Error" />
 
         <ui:NavigationView
             x:Name="navView"
+            Grid.Row="1"
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="False"
             ItemInvoked="navView_ItemInvoked"
@@ -63,7 +73,7 @@
         </ui:NavigationView>
 
         <Border
-            Grid.Row="1"
+            Grid.Row="2"
             Background="{DynamicResource NavigationViewContentBackground}"
             BorderBrush="{DynamicResource NavigationViewContentGridBorderBrush}"
             BorderThickness="{DynamicResource NavigationViewContentGridBorderThickness}">
@@ -73,15 +83,12 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <ikw:SimpleStackPanel
+                <TextBlock
+                    Margin="0,8,16,8"
                     VerticalAlignment="Center"
-                    Orientation="Horizontal"
-                    Spacing="16">
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                        Text="Use Back and Continue to move through setup." />
-                </ikw:SimpleStackPanel>
+                    Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                    Text="{l:Static resx:Resources.Welcome_StagedChoices}"
+                    TextWrapping="Wrap" />
 
                 <ikw:SimpleStackPanel
                     Grid.Column="1"
@@ -109,15 +116,8 @@
                                         <Setter Property="Content" Value="Get started" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding IsLastPage}" Value="True">
-                                        <Setter Property="Content" Value="Start HC" />
+                                        <Setter Property="Content" Value="{l:Static resx:Resources.Welcome_Finish}" />
                                     </DataTrigger>
-                                    <MultiDataTrigger>
-                                        <MultiDataTrigger.Conditions>
-                                            <Condition Binding="{Binding IsLastPage}" Value="True" />
-                                            <Condition Binding="{Binding RestartRequired}" Value="True" />
-                                        </MultiDataTrigger.Conditions>
-                                        <Setter Property="Content" Value="Restart" />
-                                    </MultiDataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>

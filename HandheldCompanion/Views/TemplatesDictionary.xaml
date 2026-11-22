@@ -1140,7 +1140,7 @@
                     <ToggleButton
                         VerticalAlignment="Stretch"
                         Command="{Binding ConnectCommand}"
-                        FontSize="14"
+                        FontSize="{DynamicResource EssentialTextFontSize}"
                         IsChecked="{Binding IsPlugged, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
                         <ToggleButton.Style>
                             <Style BasedOn="{StaticResource {x:Type ToggleButton}}" TargetType="ToggleButton">
@@ -1158,7 +1158,7 @@
                     <ToggleButton
                         VerticalAlignment="Stretch"
                         Command="{Binding HideCommand}"
-                        FontSize="14"
+                        FontSize="{DynamicResource EssentialTextFontSize}"
                         IsChecked="{Binding IsHidden, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
                         IsEnabled="{Binding CanHide, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
                         Visibility="{Binding CanHide, Converter={StaticResource BooleanToVisibilityConverter}}">

@@ -177,7 +177,7 @@
                                     </ToggleButton>
 
                                     <TextBlock
-                                        FontSize="12"
+                                        FontSize="{DynamicResource EssentialTextFontSize}"
                                         Text="{Binding LiveName, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
                                         TextAlignment="Center"
                                         TextWrapping="Wrap" />

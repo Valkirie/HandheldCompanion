@@ -27,6 +27,25 @@ namespace HandheldCompanion.Properties {
         private static global::System.Resources.ResourceManager resourceMan;
         
         private static global::System.Globalization.CultureInfo resourceCulture;
+        public static string SettingsPage_LargerText => ResourceManager.GetString("SettingsPage_LargerText", resourceCulture);
+        public static string SettingsPage_LargerTextDesc => ResourceManager.GetString("SettingsPage_LargerTextDesc", resourceCulture);
+        public static string SettingsPage_LargerTextFailed => ResourceManager.GetString("SettingsPage_LargerTextFailed", resourceCulture);
+        public static string TextInput_KeyboardFallback => ResourceManager.GetString("TextInput_KeyboardFallback", resourceCulture);
+        public static string TextInput_KeyboardFailed => ResourceManager.GetString("TextInput_KeyboardFailed", resourceCulture);
+        public static string Hint_PawnIOMissing => ResourceManager.GetString("Hint_PawnIOMissing", resourceCulture);
+        public static string Hint_PawnIOMissingDesc => ResourceManager.GetString("Hint_PawnIOMissingDesc", resourceCulture);
+        public static string Hint_PawnIOHelp => ResourceManager.GetString("Hint_PawnIOHelp", resourceCulture);
+        public static string Hint_PawnIOHelpFailed => ResourceManager.GetString("Hint_PawnIOHelpFailed", resourceCulture);
+        public static string Hint_SteamRecoveryConfirm => ResourceManager.GetString("Hint_SteamRecoveryConfirm", resourceCulture);
+        public static string Hint_SteamRecoveryProgress => ResourceManager.GetString("Hint_SteamRecoveryProgress", resourceCulture);
+        public static string Hint_SteamRecoveryFailed => ResourceManager.GetString("Hint_SteamRecoveryFailed", resourceCulture);
+        public static string InputMode_NoController => ResourceManager.GetString("InputMode_NoController", resourceCulture);
+        public static string InputMode_Desktop => ResourceManager.GetString("InputMode_Desktop", resourceCulture);
+        public static string Welcome_StagedChoices => ResourceManager.GetString("Welcome_StagedChoices", resourceCulture);
+        public static string Welcome_RestartPending => ResourceManager.GetString("Welcome_RestartPending", resourceCulture);
+        public static string Welcome_RestartNow => ResourceManager.GetString("Welcome_RestartNow", resourceCulture);
+        public static string Welcome_ApplyFailed => ResourceManager.GetString("Welcome_ApplyFailed", resourceCulture);
+        public static string Welcome_Finish => ResourceManager.GetString("Welcome_Finish", resourceCulture);
         
         [global::System.Diagnostics.CodeAnalysis.SuppressMessageAttribute("Microsoft.Performance", "CA1811:AvoidUncalledPrivateCode")]
         internal Resources() {

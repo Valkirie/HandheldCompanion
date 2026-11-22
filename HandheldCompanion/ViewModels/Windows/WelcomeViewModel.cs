@@ -17,6 +17,9 @@ public class WelcomeViewModel : BaseViewModel
 {
     private readonly IDevice? device;
     private readonly ISpaceWatcher? oemStackWatcher;
+    private readonly Dictionary<string, object> pendingSettings = [];
+    private readonly bool initialDisableOemStack;
+    private readonly bool initialCoreIsolation;
 
     private bool startWithWindows;
     private bool startMinimized;
@@ -100,6 +103,8 @@ public class WelcomeViewModel : BaseViewModel
         mainWindowTheme = ManagerFactory.settingsManager.GetInt("MainWindowTheme");
         mainWindowBackdrop = ManagerFactory.settingsManager.GetInt("MainWindowBackdrop");
         welcomeWindowApplyNoise = ManagerFactory.settingsManager.GetBoolean("MainWindowApplyNoise");
+        initialDisableOemStack = disableOemStack;
+        initialCoreIsolation = coreIsolation;
     }
 
     // A supported device has a model name; a baseboard product such as F900_PTG is only its board identity.
@@ -191,7 +196,6 @@ public class WelcomeViewModel : BaseViewModel
         {
             if (SetProperty(ref processPriority, value))
             {
-                ApplyProcessPriority(value);
                 ApplySetting("ProcessPriority", value);
             }
         }
@@ -204,7 +208,6 @@ public class WelcomeViewModel : BaseViewModel
         {
             if (SetProperty(ref mainWindowTheme, value))
             {
-                ApplyTheme(value);
                 ApplySetting("MainWindowTheme", value);
             }
         }
@@ -217,11 +220,7 @@ public class WelcomeViewModel : BaseViewModel
         {
             if (SetProperty(ref mainWindowBackdrop, value))
             {
-                // Save the setting first — SettingsPage's SettingValueChanged handler
-                // will apply the backdrop to MainWindow/QuickTools if they are loaded.
-                // We then apply directly to WelcomeWindow itself, which SettingsPage doesn't cover.
                 ApplySetting("MainWindowBackdrop", value);
-                ApplyBackdrop(value);
             }
         }
     }
@@ -263,8 +262,7 @@ public class WelcomeViewModel : BaseViewModel
         {
             if (SetProperty(ref disableOemStack, value))
             {
-                ApplyOemSoftwareStack(value);
-                oemStackChanged = true;
+                oemStackChanged = value != initialDisableOemStack;
                 OnPropertyChanged(nameof(RestartRequired));
             }
         }
@@ -277,14 +275,26 @@ public class WelcomeViewModel : BaseViewModel
         {
             if (SetProperty(ref coreIsolation, value))
             {
-                ApplyCoreIsolation(value);
-                coreIsolationChanged = true;
+                coreIsolationChanged = value != initialCoreIsolation;
                 OnPropertyChanged(nameof(RestartRequired));
             }
         }
     }
 
     public bool RestartRequired => oemStackChanged || coreIsolationChanged;
+    public bool RestartNow { get; set; }
+
+    private string commitError = string.Empty;
+    public string CommitError
+    {
+        get => commitError;
+        set
+        {
+            if (SetProperty(ref commitError, value))
+                OnPropertyChanged(nameof(HasCommitError));
+        }
+    }
+    public bool HasCommitError => !string.IsNullOrEmpty(commitError);
 
     public bool IsFirstPage
     {
@@ -340,14 +350,38 @@ public class WelcomeViewModel : BaseViewModel
 
     public void Commit(bool completed)
     {
+        if (!completed)
+        {
+            pendingSettings.Clear();
+            return;
+        }
+
+        if (device is null)
+            return;
+
+        if (oemStackChanged)
+            ApplyOemSoftwareStack(disableOemStack);
+        if (coreIsolationChanged)
+            ApplyCoreIsolation(coreIsolation);
+
+        foreach ((string name, object value) in pendingSettings)
+        {
+            if (!ManagerFactory.settingsManager.TrySetProperty(name, value))
+                throw new InvalidOperationException($"Could not save {name}.");
+        }
+
+        if (pendingSettings.ContainsKey("ProcessPriority"))
+            ApplyProcessPriority(processPriority);
+        if (pendingSettings.ContainsKey("MainWindowTheme"))
+            ApplyTheme(mainWindowTheme);
+        if (pendingSettings.ContainsKey("MainWindowBackdrop"))
+            ApplyBackdrop(mainWindowBackdrop);
+        pendingSettings.Clear();
     }
 
     private void ApplySetting(string name, object value)
     {
-        if (device is null)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty(name, value);
+        pendingSettings[name] = value;
     }
 
     private void ApplyProcessPriority(int value)
@@ -420,20 +454,13 @@ public class WelcomeViewModel : BaseViewModel
 
     private void ApplyOemSoftwareStack(bool disable)
     {
-        try
-        {
-            if (device is null)
-                return;
+        if (device is null)
+            return;
 
-            if (disable)
-                oemStackWatcher?.Disable();
-            else
-                oemStackWatcher?.Enable();
-        }
-        catch (Exception ex)
-        {
-            HandheldCompanion.Shared.LogManager.LogError("Failed to update OEM software stack during onboarding: {0}", ex.Message);
-        }
+        if (disable)
+            oemStackWatcher?.Disable();
+        else
+            oemStackWatcher?.Enable();
     }
 
     private void ApplyCoreIsolation(bool enabled)
@@ -442,7 +469,7 @@ public class WelcomeViewModel : BaseViewModel
             return;
 
         if (enabled != (coreIsolationWatcher.VulnerableDriverBlocklistEnable || coreIsolationWatcher.HypervisorEnforcedCodeIntegrityEnabled || coreIsolationWatcher.SmartAppControlEnabled))
-            coreIsolationWatcher.SetSettings(enabled);
+            coreIsolationWatcher.ApplySettings(enabled);
     }
 
     private IEnumerable<string> GetDeviceDetails()

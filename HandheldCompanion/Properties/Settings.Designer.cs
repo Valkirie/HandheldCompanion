@@ -16,6 +16,13 @@ namespace HandheldCompanion.Properties
     internal sealed partial class Settings : ApplicationSettingsBase
     {
         private static Settings defaultInstance = ((Settings)(global::System.Configuration.ApplicationSettingsBase.Synchronized(new Settings())));
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool LargerText {
+            get { return (bool)this["LargerText"]; }
+            set { this["LargerText"] = value; }
+        }
         
         public static Settings Default {
             get {

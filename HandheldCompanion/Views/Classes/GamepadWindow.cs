@@ -1,4 +1,7 @@
 ﻿using HandheldCompanion.Helpers;
+using HandheldCompanion.Controllers;
+using HandheldCompanion.Managers;
+using HandheldCompanion.Misc;
 using HandheldCompanion.Managers;
 using HandheldCompanion.Utils;
 using HandheldCompanion.Views.Windows;
@@ -25,15 +28,26 @@ namespace HandheldCompanion.Views.Classes
     {
         public virtual string HomePageKey => string.Empty;
 
+        public static readonly DependencyProperty IsGamepadNavigationAvailableProperty = DependencyProperty.Register(
+            nameof(IsGamepadNavigationAvailable), typeof(bool), typeof(GamepadWindow), new PropertyMetadata(false));
+        public bool IsGamepadNavigationAvailable => (bool)GetValue(IsGamepadNavigationAvailableProperty);
+
+        public static readonly DependencyProperty InputModeMessageProperty = DependencyProperty.Register(
+            nameof(InputModeMessage), typeof(string), typeof(GamepadWindow), new PropertyMetadata(string.Empty));
+        public string InputModeMessage => (string)GetValue(InputModeMessageProperty);
+
         // When a ContentDialog or a DropDownButton flyout is open, restrict navigation to
         // only the controls that live inside that popup / dialog.
         public DropDownButton? currentFlyoutButton;
         public FlyoutBase? currentFlyout;
+        internal Flyout? textEntryFlyout;
 
         public List<Control> controlElements
         {
             get
             {
+                if (textEntryFlyout is not null && ReferenceEquals(currentFlyout, textEntryFlyout))
+                    return WPFUtils.GetElementsFromFlyout<Control>(textEntryFlyout);
                 if (currentDialog is not null || currentMessageBox is not null || currentFlyoutButton is not null)
                 {
                     List<Control> popupElements = WPFUtils.GetElementsFromPopup<Control>(frameworkElements);
@@ -102,11 +116,51 @@ namespace HandheldCompanion.Views.Classes
         public GamepadWindow()
         {
             Loaded += GamepadWindow_Loaded;
+            Loaded += InputFeedback_Loaded;
+            Closed += InputFeedback_Closed;
             StateChanged += Window_StateChanged;
             IsVisibleChanged += Window_VisibleChanged;
 
             _navDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
             _navDebounceTimer.Tick += NavDebounceTimer_Tick;
+        }
+
+        private void InputFeedback_Loaded(object sender, RoutedEventArgs e)
+        {
+            ControllerManager.ControllerSelected -= InputFeedback_ControllerSelected;
+            ControllerManager.ControllerSelected += InputFeedback_ControllerSelected;
+            ControllerManager.ControllerUnplugged -= InputFeedback_ControllerUnplugged;
+            ControllerManager.ControllerUnplugged += InputFeedback_ControllerUnplugged;
+            ManagerFactory.layoutManager.LayoutChanged -= InputFeedback_LayoutChanged;
+            ManagerFactory.layoutManager.LayoutChanged += InputFeedback_LayoutChanged;
+            UpdateInputFeedback();
+        }
+
+        private void InputFeedback_Closed(object? sender, EventArgs e)
+        {
+            ControllerManager.ControllerSelected -= InputFeedback_ControllerSelected;
+            ControllerManager.ControllerUnplugged -= InputFeedback_ControllerUnplugged;
+            ManagerFactory.layoutManager.LayoutChanged -= InputFeedback_LayoutChanged;
+        }
+
+        private void InputFeedback_ControllerSelected(IController controller) => UpdateInputFeedback();
+        private void InputFeedback_ControllerUnplugged(IController controller, bool isPowerCycling, bool wasTarget) => UpdateInputFeedback();
+        private void InputFeedback_LayoutChanged(Layout layout) => UpdateInputFeedback();
+
+        private void UpdateInputFeedback()
+        {
+            UIHelper.TryBeginInvoke(() =>
+            {
+                bool connected = ControllerManager.GetTarget() is not null;
+                bool desktop = ManagerFactory.layoutManager.GetCurrentMode() == LayoutModes.Desktop;
+                SetValue(IsGamepadNavigationAvailableProperty, connected && !desktop);
+                if (!connected)
+                    SetValue(InputModeMessageProperty, Properties.Resources.InputMode_NoController);
+                else if (desktop)
+                    SetValue(InputModeMessageProperty, Properties.Resources.InputMode_Desktop);
+                else
+                    SetValue(InputModeMessageProperty, string.Empty);
+            });
         }
 
         private void NavDebounceTimer_Tick(object? sender, EventArgs e)

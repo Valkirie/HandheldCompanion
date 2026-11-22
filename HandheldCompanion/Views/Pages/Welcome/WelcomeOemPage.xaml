@@ -79,7 +79,7 @@
                     Title="Device restart required"
                     IsClosable="False"
                     IsOpen="{Binding RestartRequired}"
-                    Message="Your changes require a restart to take effect. The device will restart when you close this setup."
+                    Message="{l:Static resx:Resources.Welcome_RestartPending}"
                     Severity="Informational" />
             </ikw:SimpleStackPanel>
 

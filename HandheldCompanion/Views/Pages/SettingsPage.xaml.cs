@@ -79,6 +79,7 @@ public partial class SettingsPage : Page
 
         // raise events
         SettingsManager_SettingValueChanged("MainWindowTheme", ManagerFactory.settingsManager.GetString("MainWindowTheme"), false, true);
+        SettingsManager_SettingValueChanged("LargerText", ManagerFactory.settingsManager.GetBoolean("LargerText"), false, true);
         SettingsManager_SettingValueChanged("MainWindowBackdrop", ManagerFactory.settingsManager.GetString("MainWindowBackdrop"), false, true);
         SettingsManager_SettingValueChanged("MainWindowApplyNoise", ManagerFactory.settingsManager.GetString("MainWindowApplyNoise"), false, true);
         SettingsManager_SettingValueChanged("QuicktoolsBackdrop", ManagerFactory.settingsManager.GetString("QuicktoolsBackdrop"), false, true);
@@ -211,6 +212,9 @@ public partial class SettingsPage : Page
         {
             switch (name)
             {
+                case "LargerText":
+                    Toggle_LargerText.IsOn = Convert.ToBoolean(value);
+                    break;
                 case "MainWindowTheme":
                     cB_Theme.SelectedIndex = Convert.ToInt32(value);
                     break;
@@ -541,6 +545,18 @@ public partial class SettingsPage : Page
             return;
 
         ManagerFactory.settingsManager.SetProperty("QuickToolsAutoHide", Toggle_QuicktoolsAutoHide.IsOn);
+    }
+
+    private void Toggle_LargerText_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded)
+            return;
+
+        if (!ManagerFactory.settingsManager.TrySetProperty("LargerText", Toggle_LargerText.IsOn))
+        {
+            Toggle_LargerText.IsOn = ManagerFactory.settingsManager.GetBoolean("LargerText");
+            ManagerFactory.notificationManager.Add(new Notifications.Notification(Properties.Resources.SettingsPage_LargerText, Properties.Resources.SettingsPage_LargerTextFailed));
+        }
     }
 
     private void Toggle_UISounds_Toggled(object sender, RoutedEventArgs e)

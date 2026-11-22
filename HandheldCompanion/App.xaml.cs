@@ -243,7 +243,7 @@ public partial class App : Application
 
                 ShutdownMode = previousShutdownMode;
 
-                if (welcomeWindow.Completed && welcomeWindow.RestartRequired)
+                if (welcomeWindow.Completed && welcomeWindow.RestartRequired && welcomeWindow.RestartNow)
                 {
                     // Update LastVersion to prevent showing WelcomeWindow again on next start
                     ManagerFactory.settingsManager.SetProperty("LastVersion", CurrentVersion.ToString());
@@ -400,8 +400,23 @@ public partial class App : Application
         TimerManager.Start();
         MotionManager.Start();
         ManagerFactory.settingsManager.Start();
+        UpdateTextSize(ManagerFactory.settingsManager.GetBoolean("LargerText"));
 
         return device;
+    }
+
+    internal static void UpdateTextSize(bool largerText)
+    {
+        if (Current is null)
+            return;
+
+        double size = 14;
+        if (largerText)
+            size = 18;
+
+        Current.Resources["EssentialTextFontSize"] = size;
+        Current.Resources["ControlContentThemeFontSize"] = size;
+        Current.Resources["SettingsCardDescriptionFontSize"] = size;
     }
 
     /// <summary>

@@ -69,7 +69,7 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
-            <RowDefinition Height="64" />
+            <RowDefinition Height="Auto" MinHeight="64" />
         </Grid.RowDefinitions>
         <ContentControl
             x:Name="LibraryArtwork"
@@ -321,7 +321,8 @@
             </ui:NavigationView.MenuItemContainerStyle>
 
             <ui:NavigationView.MenuItems>
-                <ui:NavigationViewItem VerticalAlignment="Top" IsEnabled="False">
+                <ui:NavigationViewItem VerticalAlignment="Top" IsEnabled="False"
+                    Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon
                             Name="GamepadUILB"
@@ -442,7 +443,8 @@
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
 
-                <ui:NavigationViewItem VerticalAlignment="Top" IsEnabled="False">
+                <ui:NavigationViewItem VerticalAlignment="Top" IsEnabled="False"
+                    Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon
                             Name="GamepadUIRB"
@@ -472,7 +474,15 @@
             BorderThickness="{DynamicResource NavigationViewContentGridBorderThickness}">
 
             <Grid>
+                <TextBlock
+                    Margin="24,8"
+                    VerticalAlignment="Center"
+                    TextWrapping="Wrap"
+                    Text="{Binding InputModeMessage, RelativeSource={RelativeSource AncestorType=Window}}"
+                    Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                <DockPanel Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <StackPanel
+                    DockPanel.Dock="Left"
                     Margin="0,0,24,0"
                     HorizontalAlignment="Left"
                     VerticalAlignment="Center"
@@ -504,15 +514,14 @@
                                 Name="GamepadUINavigationDesc"
                                 VerticalAlignment="Center"
                                 Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                Style="{StaticResource BaseTextBlockStyle}"
+                                Style="{StaticResource BodyTextBlockStyle}"
                                 Text="Menu" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
 
-                <StackPanel
+                <WrapPanel
                     Margin="24,0,12,0"
-                    HorizontalAlignment="Right"
                     VerticalAlignment="Center"
                     Orientation="Horizontal">
                     <!--  Options  -->
@@ -541,7 +550,7 @@
                             <TextBlock
                                 VerticalAlignment="Center"
                                 Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                Style="{StaticResource BaseTextBlockStyle}"
+                                Style="{StaticResource BodyTextBlockStyle}"
                                 Text="Options" />
                         </StackPanel>
                     </Button>
@@ -574,7 +583,7 @@
                                 Name="GamepadUISelectDesc"
                                 VerticalAlignment="Center"
                                 Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                Style="{StaticResource BaseTextBlockStyle}"
+                                Style="{StaticResource BodyTextBlockStyle}"
                                 Text="{l:Static resx:Resources.MainWindow_Select}" />
                         </StackPanel>
                     </Button>
@@ -607,7 +616,7 @@
                                 Name="GamepadUIBackDesc"
                                 VerticalAlignment="Center"
                                 Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                Style="{StaticResource BaseTextBlockStyle}"
+                                Style="{StaticResource BodyTextBlockStyle}"
                                 Text="{l:Static resx:Resources.MainWindow_Back}" />
                         </StackPanel>
                     </Button>
@@ -639,7 +648,7 @@
                                 Name="GamepadUIToggleDesc"
                                 VerticalAlignment="Center"
                                 Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                Style="{StaticResource BaseTextBlockStyle}" />
+                                Style="{StaticResource BodyTextBlockStyle}" />
                         </StackPanel>
                     </Button>
 
@@ -670,10 +679,11 @@
                                 Name="GamepadUIMoreDesc"
                                 VerticalAlignment="Center"
                                 Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                Style="{StaticResource BaseTextBlockStyle}" />
+                                Style="{StaticResource BodyTextBlockStyle}" />
                         </StackPanel>
                     </Button>
-                </StackPanel>
+                </WrapPanel>
+                </DockPanel>
             </Grid>
         </Border>
 

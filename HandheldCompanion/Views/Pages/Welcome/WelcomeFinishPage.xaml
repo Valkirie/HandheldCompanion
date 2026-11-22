@@ -4,7 +4,9 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:ikw="http://schemas.inkore.net/lib/ui/wpf"
+    xmlns:l="clr-namespace:HandheldCompanion.Localization"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:HandheldCompanion.Properties"
     xmlns:ui="http://schemas.inkore.net/lib/ui/wpf/modern"
     xmlns:viewmodels="clr-namespace:HandheldCompanion.ViewModels.Windows"
     Title="Done"
@@ -37,7 +39,7 @@
             <Setter Property="Text" Value="HC will save these choices and continue startup. You can revisit all options later from the Settings page." />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding RestartRequired}" Value="True">
-                    <Setter Property="Text" Value="HC will save these choices and restart your device. You can revisit all options later from the Settings page." />
+                    <Setter Property="Text" Value="{l:Static resx:Resources.Welcome_RestartPending}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -61,5 +63,10 @@
                 TextAlignment="Center"
                 TextWrapping="Wrap" />
         </ikw:SimpleStackPanel>
+        <ui:SettingsCard
+            Header="{l:Static resx:Resources.Welcome_RestartNow}"
+            Visibility="{Binding RestartRequired, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <ui:ToggleSwitch IsOn="{Binding RestartNow, Mode=TwoWay}" />
+        </ui:SettingsCard>
     </ikw:SimpleStackPanel>
 </Page>

@@ -212,6 +212,10 @@ public class Steam : IPlatform
 
     public bool SetUseSteamControllerConfigValue(int newValue)
     {
+        if (newValue < 0 || newValue > 2)
+            return false;
+
+        string temporaryPath = SettingsPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             // get settings content
@@ -219,15 +223,21 @@ public class Steam : IPlatform
 
             // Pattern to match the UseSteamControllerConfig value for app ID 413080
             string pattern = @"""apps""\s*\{.*?""413080""\s*\{.*?""UseSteamControllerConfig""\s*""(\d+)""";
+            if (!Regex.IsMatch(content, pattern, RegexOptions.Singleline))
+                return false;
 
             // Replace the matched value with the new value
             string updatedContent = Regex.Replace(content, pattern, m =>
             {
-                return m.Value.Replace(m.Groups[1].Value, newValue.ToString());
+                int offset = m.Groups[1].Index - m.Index;
+                return m.Value[..offset] + newValue + m.Value[(offset + m.Groups[1].Length)..];
             }, RegexOptions.Singleline);
 
-            // Write the updated content back to the file
-            File.WriteAllText(SettingsPath, updatedContent);
+            if (updatedContent == content)
+                return true;
+
+            File.WriteAllText(temporaryPath, updatedContent);
+            File.Replace(temporaryPath, SettingsPath, SettingsPath + ".hc.bak");
 
             return true;
         }
@@ -235,6 +245,18 @@ public class Steam : IPlatform
         {
             LogManager.LogError("Error updating file {0}: {1}", SettingsPath, ex.Message);
             return false;
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
+            }
+            catch (Exception ex)
+            {
+                LogManager.LogError("Could not remove Steam configuration temporary file {0}: {1}", temporaryPath, ex.Message);
+            }
         }
     }
 

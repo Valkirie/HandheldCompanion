@@ -69,6 +69,7 @@ namespace HandheldCompanion.Views.QuickPages
 
         // Event-driven keyboard layout detection (no polling)
         private IntPtr _lastHkl;
+        public Action<string, int>? TextInputRequested { get; set; }
 
         // Physical scan-codes for default letter layout (dynamic per HKL)
         private static readonly object[] _row0Sc = { (0x01, KEYEVENTF_SCANCODE), (0x0F, KEYEVENTF_SCANCODE), (0x3B, KEYEVENTF_SCANCODE), (0x3C, KEYEVENTF_SCANCODE), (0x3D, KEYEVENTF_SCANCODE), (0x3E, KEYEVENTF_SCANCODE), (0x4B, KEYEVENTF_SCANCODE_EXT), (0x4D, KEYEVENTF_SCANCODE_EXT), (0x53, KEYEVENTF_SCANCODE_EXT) };                           // ESC, TAB, F1, F2, F3, F4, LEFT, RIGHT, DEL
@@ -299,6 +300,21 @@ namespace HandheldCompanion.Views.QuickPages
 
         private void Button_Click(object sender, RoutedEventArgs e)
         {
+            if (TextInputRequested is not null && sender is Button key)
+            {
+                // ponytail: fallback emits displayed characters, not IME composition; use the Windows keyboard for IME input.
+                if (key.Tag is ValueTuple<char, uint> character)
+                    TextInputRequested(character.Item1.ToString(), -1);
+                else if (key.Tag is ValueTuple<int, uint> scan)
+                {
+                    string text = scan.Item1 is 0x01 or 0x0F or 0x1C or 0x0E or 0x4B or 0x4D or 0x53 or >= 0x3B and <= 0x3E
+                        ? string.Empty : key.Content as string ?? string.Empty;
+                    TextInputRequested(text, scan.Item1);
+                }
+                if (!_shiftToggleLocked)
+                    _shiftToggled = false;
+                return;
+            }
             List<INPUT> seq = new List<INPUT>();
 
             if (sender is Button b)

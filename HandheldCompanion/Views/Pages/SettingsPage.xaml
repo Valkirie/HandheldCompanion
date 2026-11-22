@@ -258,6 +258,12 @@
                     </ComboBox>
                 </ui:SettingsCard>
 
+                <ui:SettingsCard
+                    Description="{l:Static resx:Resources.SettingsPage_LargerTextDesc}"
+                    Header="{l:Static resx:Resources.SettingsPage_LargerText}">
+                    <ui:ToggleSwitch Name="Toggle_LargerText" Toggled="Toggle_LargerText_Toggled" />
+                </ui:SettingsCard>
+
                 <!--  Library artwork size  -->
                 <ui:SettingsCard Description="Scale library artwork to the available window height" Header="Big art mode">
                     <ui:SettingsCard.HeaderIcon>

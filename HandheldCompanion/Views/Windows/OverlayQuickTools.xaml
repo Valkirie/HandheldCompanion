@@ -130,7 +130,8 @@
             </ui:NavigationView.Resources>
 
             <ui:NavigationView.MenuItems>
-                <ui:NavigationViewItem IsEnabled="False">
+                <ui:NavigationViewItem IsEnabled="False"
+                    Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon
                             Name="QTLB"
@@ -144,7 +145,7 @@
                 <ui:NavigationViewItem
                     Name="navHome"
                     Content="{l:Static resx:Resources.QuickHomePage_Title}"
-                    FontSize="12"
+                    FontSize="{DynamicResource EssentialTextFontSize}"
                     Style="{StaticResource NavigationViewItemStyle1}"
                     Tag="QuickHomePage">
                     <ui:NavigationViewItem.Icon>
@@ -155,7 +156,7 @@
                 <ui:NavigationViewItem
                     Name="navDevice"
                     Content="{l:Static resx:Resources.QuickDevicePage_Title}"
-                    FontSize="12"
+                    FontSize="{DynamicResource EssentialTextFontSize}"
                     Style="{StaticResource NavigationViewItemStyle1}"
                     Tag="QuickDevicePage">
                     <ui:NavigationViewItem.Icon>
@@ -166,7 +167,7 @@
                 <ui:NavigationViewItem
                     Name="navProfiles"
                     Content="{l:Static resx:Resources.QuickProfilesPage_Title}"
-                    FontSize="12"
+                    FontSize="{DynamicResource EssentialTextFontSize}"
                     Style="{StaticResource NavigationViewItemStyle1}"
                     Tag="QuickProfilesPage">
                     <ui:NavigationViewItem.Icon>
@@ -177,7 +178,7 @@
                 <ui:NavigationViewItem
                     Name="navOverlay"
                     Content="{l:Static resx:Resources.QuickOverlayPage_Title}"
-                    FontSize="12"
+                    FontSize="{DynamicResource EssentialTextFontSize}"
                     Style="{StaticResource NavigationViewItemStyle1}"
                     Tag="QuickOverlayPage">
                     <ui:NavigationViewItem.Icon>
@@ -188,7 +189,7 @@
                 <ui:NavigationViewItem
                     Name="navApplications"
                     Content="{l:Static resx:Resources.QuickApplicationsPage_Title}"
-                    FontSize="12"
+                    FontSize="{DynamicResource EssentialTextFontSize}"
                     Style="{StaticResource NavigationViewItemStyle1}"
                     Tag="QuickApplicationsPage">
                     <ui:NavigationViewItem.Icon>
@@ -196,7 +197,8 @@
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
 
-                <ui:NavigationViewItem IsEnabled="False">
+                <ui:NavigationViewItem IsEnabled="False"
+                    Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon
                             Name="QTRB"
@@ -308,7 +310,7 @@
 
                         <ui:AppBarButton Click="QuickGoBack_Click">
                             <ui:AppBarButton.Icon>
-                                <ui:FontIcon FontSize="10" Icon="{x:Static ui:SegoeFluentIcons.Back}" />
+                                <ui:FontIcon FontSize="18" Icon="{x:Static ui:SegoeFluentIcons.Back}" />
                             </ui:AppBarButton.Icon>
                         </ui:AppBarButton>
                     </ui:CommandBar.PrimaryCommands>
@@ -374,7 +376,14 @@
                     x:Name="scrollViewer"
                     Margin="12,48,12,12"
                     PanningMode="VerticalFirst">
-                    <ui:Frame Name="ContentFrame" />
+                    <StackPanel>
+                        <TextBlock
+                            Margin="0,0,0,12"
+                            TextWrapping="Wrap"
+                            Text="{Binding InputModeMessage, RelativeSource={RelativeSource AncestorType=Window}}"
+                            Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                        <ui:Frame Name="ContentFrame" />
+                    </StackPanel>
                 </ui:ScrollViewerEx>
 
                 <Separator
