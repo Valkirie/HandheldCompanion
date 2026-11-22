@@ -1454,6 +1454,15 @@ public partial class MainWindow : GamepadWindow
 
             // stop managers
             await VirtualManager.Stop().ConfigureAwait(false);
+
+            // put back the display modes and clean up profile graphics off the UI thread:
+            // a mode change broadcasts WM_DISPLAYCHANGE and display handlers may marshal to the UI thread
+            // started after VirtualManager (its stop waits while a mode change runs) and awaited before exit
+            long displayRestoreStart = Environment.TickCount64;
+            Task displayRestore = Task.WhenAll(
+                Task.Run(() => ManagerFactory.multimediaManager.Stop()),
+                Task.Run(() => ManagerFactory.gpuManager.Stop()));
+
             MotionManager.Stop();
             SensorsManager.Stop();
             ControllerManager.Stop();
@@ -1466,6 +1475,16 @@ public partial class MainWindow : GamepadWindow
             TaskManager.Stop();
             PerformanceManager.Stop();
             UpdateManager.Stop();
+
+            try
+            {
+                long remaining = Math.Max(0, 3000 - (Environment.TickCount64 - displayRestoreStart));
+                await displayRestore.WaitAsync(TimeSpan.FromMilliseconds(remaining)).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                LogManager.LogWarning("Failed to restore profile settings before shutdown: {0}", ex.Message);
+            }
 
             // mark shutdown as completed
             shutdownCompleted = true;

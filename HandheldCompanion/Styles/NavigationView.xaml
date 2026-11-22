@@ -1793,7 +1793,10 @@
         </Style.Triggers>
     </Style>
 
-    <Style x:Key="AdaptiveNavigationViewItemStyle" TargetType="local:NavigationViewItem" BasedOn="{StaticResource {x:Type local:NavigationViewItem}}">
+    <Style
+        x:Key="AdaptiveNavigationViewItemStyle"
+        BasedOn="{StaticResource {x:Type local:NavigationViewItem}}"
+        TargetType="local:NavigationViewItem">
         <Style.Triggers>
             <Trigger Property="controls:AdaptiveNavigationView.IsIconOnly" Value="True">
                 <Setter Property="MinWidth" Value="40" />
@@ -1802,9 +1805,9 @@
         </Style.Triggers>
     </Style>
 
-    <Style TargetType="controls:AdaptiveNavigationView" BasedOn="{StaticResource {x:Type local:NavigationView}}">
+    <Style BasedOn="{StaticResource {x:Type local:NavigationView}}" TargetType="controls:AdaptiveNavigationView">
         <Style.Resources>
-            <Style TargetType="local:NavigationViewItem" BasedOn="{StaticResource AdaptiveNavigationViewItemStyle}" />
+            <Style BasedOn="{StaticResource AdaptiveNavigationViewItemStyle}" TargetType="local:NavigationViewItem" />
         </Style.Resources>
     </Style>
 

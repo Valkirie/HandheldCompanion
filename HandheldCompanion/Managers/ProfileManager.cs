@@ -45,6 +45,7 @@ public class ProfileManager : IManager
     private readonly object profileTransitionLock = new();
     private readonly object profileFileLock = new();
     private long profileVersion;
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Profile, Profile> graphicsMigratedProfiles = new();
     private Profile? currentProfile;
 
     public FileSystemWatcher profileWatcher { get; set; }
@@ -142,6 +143,8 @@ public class ProfileManager : IManager
                 Layout = defaultLayout,
                 LayoutTitle = LayoutTemplate.DefaultLayout.Name,
             };
+
+            NormalizeDefaultGraphics(defaultProfile);
 
             UpdateOrCreateProfile(defaultProfile, UpdateSource.Creation);
         }
@@ -823,6 +826,37 @@ public class ProfileManager : IManager
         }
     }
 
+    public int RemoveMonitorReferences(Guid monitorId)
+    {
+        int count = 0;
+        foreach (Profile profile in GetProfiles(true))
+        {
+            bool changed = false;
+            lock (profile.SyncRoot)
+            {
+                foreach (PerformanceOverrides overrides in profile.PerformanceOverrides.Values)
+                {
+                    if (overrides?.DisplayModes is not null && overrides.DisplayModes.Remove(monitorId))
+                        changed = true;
+                }
+
+                if (profile.LastMonitorId == monitorId)
+                {
+                    profile.LastMonitorId = Guid.Empty;
+                    changed = true;
+                }
+            }
+
+            if (!changed)
+                continue;
+
+            SerializeProfile(profile);
+            Updated?.Invoke(profile, UpdateSource.Background, IsCurrentProfile(profile));
+            count++;
+        }
+        return count;
+    }
+
     private Profile? ReadProfile(string fileName)
     {
         Profile? profile;
@@ -879,6 +913,12 @@ public class ProfileManager : IManager
 
             // store fileName
             profile.FileName = Path.GetRelativePath(ManagerPath, fileName);
+
+            JObject legacy = JObject.Parse(json ?? File.ReadAllText(fileName), new JsonLoadSettings { LineInfoHandling = LineInfoHandling.Ignore });
+            bool graphicsMigrated = MigrateGraphicsSlots(profile, legacy);
+            graphicsMigrated |= NormalizeDefaultGraphics(profile);
+            if (graphicsMigrated)
+                graphicsMigratedProfiles.AddOrUpdate(profile, profile);
         }
         catch (Exception ex)
         {
@@ -1009,13 +1049,111 @@ public class ProfileManager : IManager
 
         UpdateOrCreateProfile(profile, updateSource);
 
-        if (imported && updateSource == UpdateSource.Serializer &&
-            !profile.FileName.Equals(profile.GetFileName(), StringComparison.OrdinalIgnoreCase))
+        bool graphicsMigrated = graphicsMigratedProfiles.Remove(profile);
+        if (updateSource == UpdateSource.Serializer &&
+            (graphicsMigrated || (imported && !profile.FileName.Equals(profile.GetFileName(), StringComparison.OrdinalIgnoreCase))))
             SerializeProfile(profile);
 
         // default specific
         if (profile.Default)
             ApplyProfile(profile, updateSource);
+    }
+
+    private static readonly string[] LegacyGraphicsKeys =
+    [
+        "GPUScaling", "ScalingMode",
+        "RSREnabled", "RSRSharpness",
+        "IntegerScalingEnabled", "IntegerScalingDivider", "IntegerScalingType",
+        "RISEnabled", "RISSharpness",
+        "AFMFEnabled", "AFMFAlgorithm", "AFMFSearchMode", "AFMFPerformanceMode", "AFMFFastMotionResponse",
+    ];
+
+    private static bool MigrateGraphicsSlots(Profile profile, JObject jObject)
+    {
+        if (!LegacyGraphicsKeys.Any(jObject.ContainsKey))
+            return false;
+
+        bool GetBool(string key, bool fallback) =>
+            jObject.TryGetValue(key, out JToken? token) && token.Type == JTokenType.Boolean ? token.Value<bool>() : fallback;
+        int GetInt(string key, int fallback) =>
+            jObject.TryGetValue(key, out JToken? token) && token.Type == JTokenType.Integer ? token.Value<int>() : fallback;
+
+        profile.PerformanceOverrides ??= new();
+        foreach (int slot in new[] { (int)PowerLineStatus.Offline, (int)PowerLineStatus.Online })
+        {
+            if (!profile.PerformanceOverrides.TryGetValue(slot, out PerformanceOverrides? overrides) || overrides is null)
+                profile.PerformanceOverrides[slot] = overrides = new();
+
+            // Legacy off values are explicit too; inheriting would change existing games.
+            overrides.Graphics = new()
+            {
+                Scaling = new()
+                {
+                    Mode = GraphicsOverrideMode.Override,
+                    Enabled = GetBool("GPUScaling", false),
+                    ScalingMode = GetInt("ScalingMode", 0),
+                },
+                RSR = new()
+                {
+                    Mode = GraphicsOverrideMode.Override,
+                    Enabled = GetBool("RSREnabled", false),
+                    Sharpness = GetInt("RSRSharpness", 20),
+                },
+                IntegerScaling = new()
+                {
+                    Mode = GraphicsOverrideMode.Override,
+                    Enabled = GetBool("IntegerScalingEnabled", false),
+                    Divider = GetInt("IntegerScalingDivider", 1),
+                    Type = (byte)GetInt("IntegerScalingType", 0),
+                },
+                RIS = new()
+                {
+                    Mode = GraphicsOverrideMode.Override,
+                    Enabled = GetBool("RISEnabled", false),
+                    Sharpness = GetInt("RISSharpness", 80),
+                },
+                AFMF = new()
+                {
+                    Mode = GraphicsOverrideMode.Override,
+                    Enabled = GetBool("AFMFEnabled", false),
+                    Algorithm = GetInt("AFMFAlgorithm", 0),
+                    SearchMode = GetInt("AFMFSearchMode", 0),
+                    PerformanceMode = GetInt("AFMFPerformanceMode", 0),
+                    FastMotionResponse = GetInt("AFMFFastMotionResponse", 0),
+                },
+            };
+        }
+
+        LogManager.LogInformation("Moved graphics settings of profile {0} to both power states", profile.Name);
+        return true;
+    }
+
+    private static bool NormalizeDefaultGraphics(Profile profile)
+    {
+        if (!profile.Default)
+            return false;
+
+        bool changed = false;
+        profile.PerformanceOverrides ??= new();
+        foreach (int slot in new[] { (int)PowerLineStatus.Offline, (int)PowerLineStatus.Online })
+        {
+            if (!profile.PerformanceOverrides.TryGetValue(slot, out PerformanceOverrides? overrides) || overrides is null)
+            {
+                profile.PerformanceOverrides[slot] = overrides = new();
+                changed = true;
+            }
+
+            GraphicsOverrides graphics = overrides.Graphics ??= new();
+            foreach (GraphicsGroupOverride group in new GraphicsGroupOverride[] { graphics.Scaling, graphics.RSR, graphics.IntegerScaling, graphics.RIS, graphics.AFMF })
+            {
+                if (group.IsOverride)
+                    continue;
+
+                group.Mode = GraphicsOverrideMode.Override;
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     private static Version GetProfileVersion(string fileName)
@@ -1096,6 +1234,20 @@ public class ProfileManager : IManager
             LogManager.LogInformation("Deleted {0}: {1}", (profile.IsSubProfile ? "subprofile" : "profile"), profilePath);
         }
 
+    }
+
+    public void SetLastMonitor(Profile profile, Guid monitorId)
+    {
+        lock (profile.SyncRoot)
+        {
+            if (profile.Default || monitorId == Guid.Empty || profile.LastMonitorId == monitorId)
+                return;
+
+            profile.LastMonitorId = monitorId;
+        }
+
+        SerializeProfile(profile);
+        LastMonitorChanged?.Invoke(profile);
     }
 
     public void SerializeProfile(Profile profile)
@@ -1286,15 +1438,27 @@ public class ProfileManager : IManager
             }
 
             // get default power profiles
-            if (profile.PowerProfiles[(int)PowerLineStatus.Offline] == Guid.Empty)
+            if (profile.Default)
             {
-                PowerProfile? betterPeformanceProfile = IDevice.GetCurrent().DevicePowerProfiles.FirstOrDefault(p => p.Guid == IDevice.BetterPerformanceGuid);
-                profile.PowerProfiles[(int)PowerLineStatus.Offline] = betterPeformanceProfile?.Guid ?? Guid.Empty;
+                if (profile.PowerProfiles[(int)PowerLineStatus.Offline] == Guid.Empty)
+                {
+                    PowerProfile? betterPeformanceProfile = IDevice.GetCurrent().DevicePowerProfiles.FirstOrDefault(p => p.Guid == IDevice.BetterPerformanceGuid);
+                    profile.PowerProfiles[(int)PowerLineStatus.Offline] = betterPeformanceProfile?.Guid ?? Guid.Empty;
+                }
+                if (profile.PowerProfiles[(int)PowerLineStatus.Online] == Guid.Empty)
+                {
+                    PowerProfile? bestPeformanceProfile = IDevice.GetCurrent().DevicePowerProfiles.FirstOrDefault(p => p.Guid == IDevice.BestPerformanceGuid);
+                    profile.PowerProfiles[(int)PowerLineStatus.Online] = bestPeformanceProfile?.Guid ?? Guid.Empty;
+                }
             }
-            if (profile.PowerProfiles[(int)PowerLineStatus.Online] == Guid.Empty)
+            else
             {
-                PowerProfile? bestPeformanceProfile = IDevice.GetCurrent().DevicePowerProfiles.FirstOrDefault(p => p.Guid == IDevice.BestPerformanceGuid);
-                profile.PowerProfiles[(int)PowerLineStatus.Online] = bestPeformanceProfile?.Guid ?? Guid.Empty;
+                Profile defaultProfile = GetDefault();
+                foreach (int slot in new[] { (int)PowerLineStatus.Offline, (int)PowerLineStatus.Online })
+                {
+                    if (profile.PowerProfiles[slot] == Guid.Empty && defaultProfile.PowerProfiles.TryGetValue(slot, out Guid powerProfile))
+                        profile.PowerProfiles[slot] = powerProfile;
+                }
             }
         }
 
@@ -1428,6 +1592,9 @@ public class ProfileManager : IManager
 
     public event AppliedEventHandler? Applied;
     public delegate void AppliedEventHandler(Profile profile, UpdateSource source);
+
+    public event LastMonitorChangedEventHandler? LastMonitorChanged;
+    public delegate void LastMonitorChangedEventHandler(Profile profile);
 
     public event DiscardedEventHandler? Discarded;
     public delegate void DiscardedEventHandler(Profile profile, bool swapped, Profile nextProfile);

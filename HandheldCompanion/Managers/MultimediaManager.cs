@@ -1,7 +1,10 @@
-﻿using HandheldCompanion.Managers.Desktop;
+﻿using HandheldCompanion.Helpers;
+using HandheldCompanion.Managers.Desktop;
+using HandheldCompanion.Misc;
 using HandheldCompanion.Shared;
 using Microsoft.Win32;
 using NAudio.CoreAudioApi;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -12,6 +15,7 @@ using System.Management;
 using System.Media;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using WindowsDisplayAPI;
 using WindowsDisplayAPI.DisplayConfig;
@@ -33,6 +37,23 @@ public class MultimediaManager : IManager
     public ConcurrentDictionary<string, DesktopScreen> AllScreens = [];
     public DesktopScreen? PrimaryDesktop;
     private readonly object _displayLock = new();
+
+    // Known monitors, kept even when not connected
+    private readonly List<KnownMonitor> _knownMonitors = [];
+    private readonly object _knownMonitorsLock = new();
+    private bool _knownMonitorsLoadFailed;
+    private static string KnownMonitorsPath => Path.Combine(App.SettingsPath, "monitors.json");
+
+    // System display modes: the mode each monitor had before HC applied a profile override,
+    // also saved to settings so the next start can put it back after a crash
+    private const string LastSystemDisplayModesSettingsName = "LastSystemDisplayModes";
+    private readonly ConcurrentDictionary<Guid, SystemDisplayMode> _systemDisplayModes = new();
+    private readonly object _profileDisplayLock = new();
+    private bool _systemDisplayModesLoadFailed;
+
+    // Last display mode HC enforced on each monitor: an apply that resolves the same one leaves the monitor alone,
+    // so a mode picked since then (outside HC or from the quick settings) stays until the profile, power state or mode changes
+    private readonly ConcurrentDictionary<Guid, EnforcedDisplayMode> _enforcedDisplayModes = new();
 
     // Audio management
     private readonly MMDeviceEnumerator _deviceEnumerator;
@@ -79,13 +100,51 @@ public class MultimediaManager : IManager
         ScreenConnected += MultimediaManager_ScreenConnected;
         ScreenDisconnected += MultimediaManager_ScreenDisconnected;
 
+        // Load known monitors before the first display query
+        LoadKnownMonitors();
+
         // Subscribe to display settings changes
         SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanged;
 
         // Initial display query
         SystemEvents_DisplaySettingsChanged(null, new EventArgs());
 
+        // System display modes left by a session that didn't stop, checked against the connected monitors
+        LoadSystemDisplayModes();
+
+        // Profile display modes follow the applied overrides (profile activation, power state and default profile changes)
+        switch (ManagerFactory.powerProfileManager.Status)
+        {
+            default:
+            case ManagerStatus.Initializing:
+                ManagerFactory.powerProfileManager.Initialized += PowerProfileManager_Initialized;
+                break;
+            case ManagerStatus.Initialized:
+                QueryPowerProfile();
+                break;
+        }
+
+        // Remember the monitor the game window is on, it drives the framerate presets of the profile
+        ManagerFactory.processManager.ForegroundChanged += ProcessManager_ForegroundChanged;
+        ManagerFactory.profileManager.Applied += ProfileManager_Applied;
+
         base.Start();
+    }
+
+    private void PowerProfileManager_Initialized()
+    {
+        QueryPowerProfile();
+    }
+
+    private void QueryPowerProfile()
+    {
+        ManagerFactory.powerProfileManager.OverridesApplied += PowerProfileManager_OverridesApplied;
+        QueueProfileDisplayModes();
+    }
+
+    private void PowerProfileManager_OverridesApplied(Profile gameProfile, int powerLineStatus, UpdateSource source)
+    {
+        QueueProfileDisplayModes();
     }
 
     public override void Stop()
@@ -108,6 +167,13 @@ public class MultimediaManager : IManager
 
         // Unsubscribe from events
         SystemEvents.DisplaySettingsChanged -= SystemEvents_DisplaySettingsChanged;
+        ManagerFactory.powerProfileManager.Initialized -= PowerProfileManager_Initialized;
+        ManagerFactory.powerProfileManager.OverridesApplied -= PowerProfileManager_OverridesApplied;
+        ManagerFactory.processManager.ForegroundChanged -= ProcessManager_ForegroundChanged;
+        ManagerFactory.profileManager.Applied -= ProfileManager_Applied;
+
+        // Put back the system display modes
+        RestoreProfileDisplayModes();
 
         base.Stop();
     }
@@ -415,7 +481,16 @@ public class MultimediaManager : IManager
                 if (string.IsNullOrEmpty(screen.DeviceName))
                     continue;
 
-                DesktopScreen desktopScreen = new(screen);
+                DesktopScreen desktopScreen;
+                try
+                {
+                    desktopScreen = new(screen);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    LogManager.LogWarning("Failed to query display {0}: {1}", screen.DeviceName, ex.Message);
+                    continue;
+                }
 
                 // Pull all available resolutions and frequencies
                 if (desktopScreen.screen is null)
@@ -445,65 +520,54 @@ public class MultimediaManager : IManager
                 }
 
                 // Get current resolution info
-                ScreenResolution currentResolution = new(screen.Bounds.Width, screen.Bounds.Height, screen.BitsPerPixel);
+                ScreenResolution currentResolution = new(desktopScreen.devMode.dmPelsWidth, desktopScreen.devMode.dmPelsHeight, screen.BitsPerPixel);
 
                 // Initialize native resolution
-                desktopScreen.nativeResolution = new(screen.Bounds.Width, screen.Bounds.Height, screen.BitsPerPixel);
+                desktopScreen.nativeResolution = new(currentResolution.Width, currentResolution.Height, screen.BitsPerPixel);
 
                 int nativeWidth = desktopScreen.nativeResolution.Width;
                 int nativeHeight = desktopScreen.nativeResolution.Height;
 
-                // Get native resolution from EDID
-                Regex regex = new Regex(@"^\\\\\?\\DISPLAY#[^#]+#(?<instance>[^#]+)(?=[#\{])", RegexOptions.IgnoreCase);
-                Match match = regex.Match(desktopScreen.DevicePath);
-                if (match.Success && match.Groups.ContainsKey("instance"))
+                // Windows handles extended EDID timings, including widths beyond the base DTD's 12-bit limit.
+                try
                 {
-                    string instanceKeyName = match.Groups["instance"].Value;
-                    GetNativeResolutions(instanceKeyName, ref nativeWidth, ref nativeHeight);
-
-                    desktopScreen.nativeResolution.Width = nativeWidth;
-                    desktopScreen.nativeResolution.Height = nativeHeight;
+                    var target = PathInfo.GetActivePaths().SelectMany(p => p.TargetsInfo)
+                        .FirstOrDefault(t => string.Equals(t.DisplayTarget.DevicePath, desktopScreen.DevicePath, StringComparison.OrdinalIgnoreCase));
+                    if (target is not null)
+                    {
+                        var preferred = target.DisplayTarget.PreferredResolution;
+                        if (preferred.Width > 0 && preferred.Height > 0)
+                        {
+                            nativeWidth = preferred.Width;
+                            nativeHeight = preferred.Height;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    LogManager.LogWarning("Failed to get preferred resolution for {0}: {1}; using current pixels", desktopScreen.FriendlyName, ex.Message);
                 }
 
-                // Handle portrait-native displays (swap width/height for landscape mode)
-                if (desktopScreen.nativeResolution.Orientation == ScreenOrientation.Portrait &&
-                    currentResolution.Orientation == ScreenOrientation.Landscape)
+                // Match the current display rotation without changing the native pixel count.
+                if ((nativeWidth > nativeHeight) != (currentResolution.Width > currentResolution.Height))
                 {
                     (nativeWidth, nativeHeight) = (nativeHeight, nativeWidth);
                 }
+                desktopScreen.nativeResolution.Width = nativeWidth;
+                desktopScreen.nativeResolution.Height = nativeHeight;
 
                 // Sort resolutions by size (largest first)
                 desktopScreen.screenResolutions = currentResolution.Orientation == ScreenOrientation.Landscape
                     ? desktopScreen.screenResolutions.OrderByDescending(r => r.Width).ThenByDescending(r => r.Height).ToList()
                     : desktopScreen.screenResolutions.OrderByDescending(r => r.Height).ThenByDescending(r => r.Width).ToList();
 
-                // Clamp native resolution to maximum available
-                ScreenResolution? maxRes = desktopScreen.screenResolutions.FirstOrDefault();
-                if (maxRes is not null)
-                {
-                    nativeWidth = desktopScreen.nativeResolution.Width = Math.Min(maxRes.Width, nativeWidth);
-                    nativeHeight = desktopScreen.nativeResolution.Height = Math.Min(maxRes.Height, nativeHeight);
-                }
-
-                // Calculate integer scaling dividers
-                int divider = 1;
-                while (true)
-                {
-                    int scaledHeight = nativeHeight / divider;
-                    int scaledWidth = nativeWidth;
-
-                    ScreenResolution? dividedRes = desktopScreen.screenResolutions
-                        .FirstOrDefault(res => res.Height == scaledHeight && res.Width <= scaledWidth);
-
-                    if (dividedRes is null)
-                        break;
-
-                    desktopScreen.screenDividers.Add(new(divider, dividedRes));
-                    divider++;
-                }
+                desktopScreen.screenDividers = DisplayModeHelper.GetIntegerScalingDividers(desktopScreen.screenResolutions, nativeWidth, nativeHeight);
 
                 desktopScreens.Add(desktopScreen.DevicePath, desktopScreen);
             }
+
+            // Match connected screens to known monitors
+            AssignKnownMonitors(desktopScreens.Values.ToList());
 
             // Update primary screen
             DesktopScreen? newPrimary = desktopScreens.Values.FirstOrDefault(a => a.IsPrimary);
@@ -522,18 +586,28 @@ public class MultimediaManager : IManager
             }
 
             // Raise events for newly connected screens
+            bool screenConnected = false;
             foreach (DesktopScreen desktop in desktopScreens.Values.Where(a => !AllScreens.ContainsKey(a.DevicePath)))
             {
+                screenConnected = true;
                 LogManager.LogInformation("Screen {0} connected", desktop.ToString());
                 ScreenConnected?.Invoke(desktop);
             }
 
             // Raise events for disconnected screens
+            bool screenDisconnected = false;
             foreach (DesktopScreen desktop in AllScreens.Values.Where(a => !desktopScreens.ContainsKey(a.DevicePath)))
             {
+                screenDisconnected = true;
                 LogManager.LogInformation("Screen {0} disconnected", desktop.ToString());
                 ScreenDisconnected?.Invoke(desktop);
             }
+
+            // Windows puts every monitor back in its saved mode when one is connected or disconnected,
+            // so the profile display modes are enforced again on all of them
+            bool topologyChanged = screenConnected || screenDisconnected;
+            if (topologyChanged)
+                _enforcedDisplayModes.Clear();
 
             // Update AllScreens collection
             foreach (var screen in AllScreens.Values)
@@ -548,89 +622,839 @@ public class MultimediaManager : IManager
             if (screenResolution is not null && PrimaryDesktop is not null)
                 DisplaySettingsChanged?.Invoke(PrimaryDesktop, screenResolution);
 
+            // A mode changed outside HC (e.g. Windows Settings) becomes the system display mode,
+            // the saved mode Windows sets on a connect or disconnect doesn't
+            if (IsReady && !topologyChanged)
+                AdoptChangedSystemDisplayModes();
+
+            // Connected and remaining monitors get the current profile display mode
+            if (topologyChanged && IsReady)
+                QueueProfileDisplayModes();
+
+            // The game window may sit on another monitor after a topology change
+            if (IsReady)
+                QueueGameMonitorUpdate();
+
             RemoveStatus(ManagerStatus.Busy);
         }
     }
 
-    /// <summary>
-    /// Finds all EDID entries in the registry that match the provided lookupKeyName,
-    /// and returns (via ref parameters) the maximum horizontal (width) and vertical (height)
-    /// native resolutions found.
-    /// </summary>
-    /// <param name="lookupKeyName">
-    /// The instance key name to match (for example, "5&11494a2a&0&UID265").
-    /// </param>
-    /// <param name="maxWidth">Returns the maximum width found (in pixels).</param>
-    /// <param name="maxHeight">Returns the maximum height found (in pixels).</param>
-    public static void GetNativeResolutions(string lookupKeyName, ref int maxWidth, ref int maxHeight)
+    #endregion
+
+    #region Known Monitors
+
+    private void LoadKnownMonitors()
     {
-        // Initialize the max values.
-        maxWidth = 0;
-        maxHeight = 0;
-
-        // Open the DISPLAY key in the registry.
-        using (RegistryKey? displayKey = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\DISPLAY"))
+        lock (_knownMonitorsLock)
         {
-            if (displayKey == null)
-                return;
-
-            // Each subkey here represents a monitor model.
-            foreach (string monitorKeyName in displayKey.GetSubKeyNames())
+            try
             {
-                using (RegistryKey? monitorKey = displayKey.OpenSubKey(monitorKeyName))
+                List<KnownMonitor> monitors;
+                try
                 {
-                    if (monitorKey == null)
-                        continue;
+                    monitors = JsonConvert.DeserializeObject<List<KnownMonitor>>(File.ReadAllText(KnownMonitorsPath))
+                        ?? throw new JsonSerializationException("Monitor catalog must be a list.");
+                }
+                catch (FileNotFoundException)
+                {
+                    monitors = [];
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    monitors = [];
+                }
 
-                    // Under each monitor model there are one or more instances.
-                    foreach (string instanceKeyName in monitorKey.GetSubKeyNames())
-                    {
-                        // Only process keys that match our lookupKeyName.
-                        if (!string.Equals(instanceKeyName, lookupKeyName, StringComparison.OrdinalIgnoreCase))
-                            continue;
+                _knownMonitors.Clear();
+                _knownMonitors.AddRange(monitors.Where(m => m is not null && m.Id != Guid.Empty));
+                _knownMonitorsLoadFailed = false;
 
-                        // Build the path to "Device Parameters".
-                        string deviceParamsPath = instanceKeyName + @"\Device Parameters";
-                        using (RegistryKey? deviceKey = monitorKey.OpenSubKey(deviceParamsPath))
-                        {
-                            if (deviceKey == null)
-                                continue;
+                LogManager.LogInformation("Loaded {0} known monitor(s)", _knownMonitors.Count);
+            }
+            catch (Exception ex)
+            {
+                _knownMonitorsLoadFailed = true;
+                LogManager.LogError("Failed to load known monitors: {0}", ex.Message);
+            }
+        }
+    }
 
-                            // Retrieve the EDID data.
-                            byte[]? edidData = deviceKey.GetValue("EDID") as byte[];
-                            if (edidData == null || edidData.Length < 128)
-                                continue;
+    private bool SaveKnownMonitors()
+    {
+        lock (_knownMonitorsLock)
+        {
+            if (_knownMonitorsLoadFailed)
+                return false;
 
-                            // Detailed Timing Descriptors (DTDs) start at offset 54.
-                            const int dtdStart = 54;
-                            // If the first DTD is empty, skip this entry.
-                            if (edidData[dtdStart] == 0 && edidData[dtdStart + 1] == 0)
-                                continue;
-
-                            // According to the EDID spec:
-                            //   Byte 56: Horizontal active pixels (lower 8 bits)
-                            //   Byte 58: Upper 4 bits for horizontal active (bits 7–4)
-                            //   Byte 59: Vertical active pixels (lower 8 bits)
-                            //   Byte 61: Upper 4 bits for vertical active (bits 7–4)
-                            int hActiveLow = edidData[dtdStart + 2];
-                            int hActiveHigh = (edidData[dtdStart + 4] >> 4) & 0x0F;
-                            int hActive = (hActiveHigh << 8) | hActiveLow;
-
-                            int vActiveLow = edidData[dtdStart + 5];
-                            int vActiveHigh = (edidData[dtdStart + 7] >> 4) & 0x0F;
-                            int vActive = (vActiveHigh << 8) | vActiveLow;
-
-                            // Update maximum width and height if necessary.
-                            if (hActive > maxWidth)
-                                maxWidth = hActive;
-                            if (vActive > maxHeight)
-                                maxHeight = vActive;
-                        }
-                    }
+            string temporaryPath = Path.Combine(App.SettingsPath, Path.GetRandomFileName());
+            try
+            {
+                string json = JsonConvert.SerializeObject(_knownMonitors, Formatting.Indented);
+                File.WriteAllText(temporaryPath, json);
+                File.Move(temporaryPath, KnownMonitorsPath, true);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LogManager.LogError("Failed to save known monitors: {0}", ex.Message);
+                return false;
+            }
+            finally
+            {
+                try
+                {
+                    if (File.Exists(temporaryPath))
+                        File.Delete(temporaryPath);
+                }
+                catch (Exception ex)
+                {
+                    LogManager.LogWarning("Failed to remove temporary monitor file: {0}", ex.Message);
                 }
             }
         }
     }
+
+    private void AssignKnownMonitors(IReadOnlyList<DesktopScreen> screens)
+    {
+        lock (_knownMonitorsLock)
+        {
+            try
+            {
+                MonitorIdentity.Assign(screens, _knownMonitors);
+            }
+            catch (Exception ex)
+            {
+                LogManager.LogError("Failed to match known monitors: {0}", ex.Message);
+            }
+
+            SaveKnownMonitors();
+        }
+
+        KnownMonitorsChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Removes a monitor that isn't connected from the known monitors. Connected monitors can't be forgotten.
+    /// Profile references are removed separately, see ProfileManager.RemoveMonitorReferences.
+    /// </summary>
+    public bool ForgetKnownMonitor(Guid monitorId)
+    {
+        bool removed = false;
+        lock (_profileDisplayLock)
+        lock (_displayLock)
+        lock (_knownMonitorsLock)
+        {
+            if (AllScreens.Values.Any(s => s.KnownMonitorId == monitorId))
+            {
+                LogManager.LogWarning("Monitor {0} is connected and can't be forgotten", monitorId);
+                return false;
+            }
+
+            List<KnownMonitor> removedEntries = _knownMonitors.Where(m => m.Id == monitorId).ToList();
+            if (removedEntries.Count > 0)
+            {
+                _systemDisplayModes.TryRemove(monitorId, out SystemDisplayMode? recovery);
+                if (recovery is not null && !SaveSystemDisplayModes())
+                {
+                    _systemDisplayModes[monitorId] = recovery;
+                    return false;
+                }
+
+                _knownMonitors.RemoveAll(m => m.Id == monitorId);
+                if (SaveKnownMonitors())
+                {
+                    _enforcedDisplayModes.TryRemove(monitorId, out _);
+                    removed = true;
+                }
+                else
+                {
+                    _knownMonitors.AddRange(removedEntries);
+                    if (recovery is not null)
+                    {
+                        _systemDisplayModes[monitorId] = recovery;
+                        if (!SaveSystemDisplayModes())
+                            LogManager.LogError("Failed to restore recovery journal after forgetting monitor {0} failed", monitorId);
+                    }
+                }
+            }
+        }
+
+        if (removed)
+        {
+            LogManager.LogInformation("Monitor {0} removed from known monitors", monitorId);
+            KnownMonitorsChanged?.Invoke();
+        }
+
+        return removed;
+    }
+
+    public List<KnownMonitor> GetKnownMonitors()
+    {
+        lock (_knownMonitorsLock)
+            return _knownMonitors.ToList();
+    }
+
+    public KnownMonitor? GetKnownMonitor(Guid id)
+    {
+        lock (_knownMonitorsLock)
+            return _knownMonitors.FirstOrDefault(m => m.Id == id);
+    }
+
+    /// <summary>
+    /// Connected screens with a known monitor id, primary first.
+    /// Doesn't take the display lock: UI callers must not wait on a display change that is invoking the UI thread.
+    /// </summary>
+    public List<DesktopScreen> GetConnectedMonitors()
+    {
+        return AllScreens.Values
+            .Where(s => s.KnownMonitorId != Guid.Empty && s.screen is not null)
+            .OrderByDescending(s => s.IsPrimary)
+            .ThenByDescending(s => s.IsInternal)
+            .ThenBy(s => s.screen?.DeviceName)
+            .ToList();
+    }
+
+    #endregion
+
+    #region Profile Display Modes
+
+    // the system mode, last confirmed HC mode, and any mode whose change was interrupted
+    private sealed record SystemDisplayMode(int Width, int Height, int Frequency, bool FrequencyOnly)
+    {
+        public int AppliedWidth { get; init; }
+        public int AppliedHeight { get; init; }
+        public int AppliedFrequency { get; init; }
+
+        public int PendingWidth { get; init; }
+        public int PendingHeight { get; init; }
+        public int PendingFrequency { get; init; }
+
+        // entries saved before the applied mode was recorded have none
+        [JsonIgnore]
+        public bool HasAppliedMode => AppliedFrequency != 0;
+
+        [JsonIgnore]
+        public bool HasPendingMode => PendingFrequency != 0;
+    }
+
+    private sealed record DisplayTarget(Guid Id, string DeviceName, string Name, bool IsPrimary, List<ScreenResolution> Resolutions, List<ScreenDivider> Dividers);
+
+    private sealed record EnforcedDisplayMode(Guid ProfileId, int PowerLineStatus, ResolvedDisplayMode Mode);
+
+    private static EnforcedDisplayMode ResolveEnforcedDisplayMode(DisplayTarget target, Profile? profile, int powerLineStatus)
+    {
+        ResolvedDisplayMode mode = ManagerFactory.powerProfileManager.ResolveDisplayMode(profile, powerLineStatus, target.Id);
+
+        // integer scaling drives the primary display resolution through its divider, the resolution override doesn't apply
+        if (target.IsPrimary)
+        {
+            ResolvedGraphicsGroup<IntegerScalingOverride> integerScaling = ManagerFactory.powerProfileManager.ResolveGraphics(profile, powerLineStatus).IntegerScaling;
+            if (integerScaling.IsEnabled)
+            {
+                // an unknown divider leaves the resolution alone
+                ScreenDivider? divider = target.Dividers.FirstOrDefault(d => d.divider == integerScaling.Values!.Divider);
+                DisplayModeSource source = integerScaling.Source == GraphicsSource.GameProfile ? DisplayModeSource.GameProfile : DisplayModeSource.DefaultProfile;
+                mode = divider is null
+                    ? mode with { Width = 0, Height = 0, ResolutionSource = DisplayModeSource.None }
+                    : mode with { Width = divider.resolution.Width, Height = divider.resolution.Height, ResolutionSource = source };
+            }
+        }
+
+        return new(profile?.Guid ?? Guid.Empty, powerLineStatus, mode);
+    }
+
+    /// <summary>
+    /// Applies the profile display modes off the caller thread: changing a mode broadcasts WM_DISPLAYCHANGE,
+    /// which must not run while the power profile manager holds its lock.
+    /// </summary>
+    public void QueueProfileDisplayModes()
+    {
+        Task.Run(ApplyProfileDisplayModes);
+    }
+
+    private List<DisplayTarget> GetDisplayTargets()
+    {
+        lock (_displayLock)
+        {
+            return AllScreens.Values
+                .Where(s => s.KnownMonitorId != Guid.Empty && !string.IsNullOrEmpty(s.screen?.DeviceName))
+                .Select(s => new DisplayTarget(s.KnownMonitorId, s.screen!.DeviceName, s.FriendlyName, s.IsPrimary, s.screenResolutions.ToList(), s.screenDividers.ToList()))
+                .ToList();
+        }
+    }
+
+    /// <summary>
+    /// Applies the resolved display mode of the current game profile to every connected monitor.
+    /// Monitors without an override get back their system display mode.
+    /// </summary>
+    private void ApplyProfileDisplayModes()
+    {
+        lock (_profileDisplayLock)
+        {
+            // don't change anything once the restore on stop has started
+            if (Status.HasFlag(ManagerStatus.Halting) || Status.HasFlag(ManagerStatus.Halted))
+                return;
+
+            if (!ManagerFactory.powerProfileManager.GetCurrentGameProfile(out Profile? profile, out int powerLineStatus))
+                return;
+
+            foreach (DisplayTarget target in GetDisplayTargets())
+            {
+                try
+                {
+                    EnforcedDisplayMode enforced = ResolveEnforcedDisplayMode(target, profile, powerLineStatus);
+                    if (_enforcedDisplayModes.TryGetValue(target.Id, out EnforcedDisplayMode? lastEnforced) && lastEnforced == enforced)
+                        continue;
+
+                    _enforcedDisplayModes.TryRemove(target.Id, out _);
+
+                    ResolvedDisplayMode mode = enforced.Mode;
+                    bool hasResolution = mode.HasResolution;
+                    bool hasRefreshRate = mode.HasRefreshRate;
+
+                    _systemDisplayModes.TryGetValue(target.Id, out SystemDisplayMode? systemMode);
+
+                    if (!hasResolution && !hasRefreshRate)
+                    {
+                        if (systemMode is not null)
+                        {
+                            LogManager.LogInformation("Restoring system display mode of {0}", target.Name);
+                            if (!SetDisplayMode(target, systemMode.Width, systemMode.Height, systemMode.Frequency, systemMode.FrequencyOnly))
+                                continue;
+                            RemoveSystemDisplayMode(target.Id);
+                        }
+                        _enforcedDisplayModes[target.Id] = enforced;
+                        continue;
+                    }
+
+                    if (!TryGetDisplay(target.DeviceName, out DisplayDevice current))
+                        continue;
+                    if (systemMode is null)
+                    {
+                        systemMode = new(current.dmPelsWidth, current.dmPelsHeight, current.dmDisplayFrequency, !hasResolution);
+                        SetSystemDisplayMode(target.Id, systemMode);
+                    }
+                    else if (systemMode.FrequencyOnly && hasResolution)
+                    {
+                        // the resolution was left alone so far, remember it before changing it
+                        systemMode = systemMode with { Width = current.dmPelsWidth, Height = current.dmPelsHeight, FrequencyOnly = false };
+                        SetSystemDisplayMode(target.Id, systemMode);
+                    }
+
+                    bool frequencyOnly = !hasResolution && systemMode.FrequencyOnly;
+                    int width = hasResolution ? mode.Width : systemMode.Width;
+                    int height = hasResolution ? mode.Height : systemMode.Height;
+                    if (frequencyOnly)
+                    {
+                        width = current.dmPelsWidth;
+                        height = current.dmPelsHeight;
+                    }
+                    int frequency = hasRefreshRate ? mode.RefreshRate : systemMode.Frequency;
+
+                    if (SetDisplayMode(target, width, height, frequency, frequencyOnly))
+                        _enforcedDisplayModes[target.Id] = enforced;
+                    else if (_systemDisplayModes.TryGetValue(target.Id, out SystemDisplayMode? recorded)
+                        && !recorded.HasAppliedMode && !recorded.HasPendingMode)
+                        RemoveSystemDisplayMode(target.Id);
+                }
+                catch (Exception ex)
+                {
+                    // the next apply tries again
+                    _enforcedDisplayModes.TryRemove(target.Id, out _);
+                    if (_systemDisplayModes.TryGetValue(target.Id, out SystemDisplayMode? recorded)
+                        && !recorded.HasAppliedMode && !recorded.HasPendingMode)
+                        RemoveSystemDisplayMode(target.Id);
+                    LogManager.LogError("Failed to apply profile display mode on {0}: {1}", target.Name, ex.Message);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// System display mode of a monitor (the mode it had before HC changed it for a profile), the given current mode when HC didn't change it.
+    /// Doesn't take the profile display lock, so the UI can ask while a mode change is running.
+    /// </summary>
+    public (int Width, int Height, int Frequency) GetSystemDisplayMode(Guid monitorId, int currentWidth, int currentHeight, int currentFrequency)
+    {
+        if (!_systemDisplayModes.TryGetValue(monitorId, out SystemDisplayMode? systemMode))
+            return (currentWidth, currentHeight, currentFrequency);
+
+        // only the refresh rate was changed, the resolution is still the original one
+        return systemMode.FrequencyOnly
+            ? (currentWidth, currentHeight, systemMode.Frequency)
+            : (systemMode.Width, systemMode.Height, systemMode.Frequency);
+    }
+
+    /// <summary>
+    /// Puts back the system display mode of every monitor HC changed for a profile.
+    /// </summary>
+    private void RestoreProfileDisplayModes()
+    {
+        lock (_profileDisplayLock)
+        {
+            foreach (DisplayTarget target in GetDisplayTargets())
+            {
+                if (!_systemDisplayModes.TryGetValue(target.Id, out SystemDisplayMode? systemMode))
+                    continue;
+
+                try
+                {
+                    LogManager.LogInformation("Restoring system display mode of {0}", target.Name);
+                    if (SetDisplayMode(target, systemMode.Width, systemMode.Height, systemMode.Frequency, systemMode.FrequencyOnly))
+                        RemoveSystemDisplayMode(target.Id);
+                }
+                catch (Exception ex)
+                {
+                    LogManager.LogError("Failed to restore system display mode on {0}: {1}", target.Name, ex.Message);
+                }
+            }
+
+            _enforcedDisplayModes.Clear();
+            SaveSystemDisplayModes();
+        }
+    }
+
+    // saved before the mode changes, so a crash right after still leaves the system display mode on record
+    private bool SetSystemDisplayMode(Guid monitorId, SystemDisplayMode systemMode)
+    {
+        _systemDisplayModes[monitorId] = systemMode;
+        return SaveSystemDisplayModes();
+    }
+
+    // saved before Windows changes, without overwriting the last confirmed mode
+    private bool RecordPendingMode(Guid monitorId, int width, int height, int frequency)
+    {
+        if (_systemDisplayModes.TryGetValue(monitorId, out SystemDisplayMode? systemMode))
+            return SetSystemDisplayMode(monitorId, systemMode with { PendingWidth = width, PendingHeight = height, PendingFrequency = frequency });
+        return true;
+    }
+
+    private void ClearPendingMode(Guid monitorId)
+    {
+        if (_systemDisplayModes.TryGetValue(monitorId, out SystemDisplayMode? systemMode) && systemMode.HasPendingMode)
+            SetSystemDisplayMode(monitorId, systemMode with { PendingWidth = 0, PendingHeight = 0, PendingFrequency = 0 });
+    }
+
+    private bool CommitAppliedMode(Guid monitorId, int width, int height, int frequency)
+    {
+        if (_systemDisplayModes.TryGetValue(monitorId, out SystemDisplayMode? systemMode))
+            return SetSystemDisplayMode(monitorId, systemMode with
+            {
+                AppliedWidth = width,
+                AppliedHeight = height,
+                AppliedFrequency = frequency,
+                PendingWidth = 0,
+                PendingHeight = 0,
+                PendingFrequency = 0,
+            });
+        return true;
+    }
+
+    private static bool IsAppliedMode(SystemDisplayMode systemMode, DisplayDevice current)
+    {
+        return IsSameMode(current, systemMode.AppliedWidth, systemMode.AppliedHeight, systemMode.AppliedFrequency, systemMode.FrequencyOnly);
+    }
+
+    private static bool IsPendingMode(SystemDisplayMode systemMode, DisplayDevice current)
+    {
+        return IsSameMode(current, systemMode.PendingWidth, systemMode.PendingHeight, systemMode.PendingFrequency, systemMode.FrequencyOnly);
+    }
+
+    private static SystemDisplayMode? GetRecoverableSystemDisplayMode(SystemDisplayMode systemMode, DisplayDevice current)
+    {
+        if (current.dmPelsWidth <= 0 || current.dmPelsHeight <= 0 || current.dmDisplayFrequency <= 0)
+            return systemMode;
+
+        if (systemMode.HasPendingMode && IsPendingMode(systemMode, current))
+            return systemMode with
+            {
+                AppliedWidth = current.dmPelsWidth,
+                AppliedHeight = current.dmPelsHeight,
+                AppliedFrequency = current.dmDisplayFrequency,
+                PendingWidth = 0,
+                PendingHeight = 0,
+                PendingFrequency = 0,
+            };
+
+        if (systemMode.HasAppliedMode && IsAppliedMode(systemMode, current))
+            return systemMode with { PendingWidth = 0, PendingHeight = 0, PendingFrequency = 0 };
+
+        if (systemMode.HasAppliedMode || systemMode.HasPendingMode)
+            return null;
+
+        return systemMode;
+    }
+
+    // a frequency-only change leaves the resolution to others (e.g. integer scaling), only the refresh rate is compared
+    private static bool IsSameMode(DisplayDevice current, int width, int height, int frequency, bool frequencyOnly)
+    {
+        if (frequencyOnly)
+            return current.dmDisplayFrequency == frequency;
+
+        return current.dmPelsWidth == width && current.dmPelsHeight == height && current.dmDisplayFrequency == frequency;
+    }
+
+    /// <summary>
+    /// A mode changed outside HC (e.g. Windows Settings) becomes the system display mode of that monitor,
+    /// so ending the override or stopping HC keeps it. Only the system display mode is updated: profiles aren't written
+    /// and the current override isn't applied again until the next profile apply.
+    /// Skipped while HC is changing a mode: HC records the applied mode before it releases the lock,
+    /// so a notification that arrives later for its own change matches.
+    /// </summary>
+    private void AdoptChangedSystemDisplayModes()
+    {
+        if (_systemDisplayModes.IsEmpty || !System.Threading.Monitor.TryEnter(_profileDisplayLock))
+            return;
+
+        try
+        {
+            foreach (DisplayTarget target in GetDisplayTargets())
+            {
+                // an unconfirmed baseline waits for the first apply pass
+                if (!_systemDisplayModes.TryGetValue(target.Id, out SystemDisplayMode? systemMode)
+                    || (!systemMode.HasAppliedMode && !systemMode.HasPendingMode))
+                    continue;
+
+                if (!TryGetDisplay(target.DeviceName, out DisplayDevice current))
+                    continue;
+                if (systemMode.HasPendingMode && IsPendingMode(systemMode, current))
+                {
+                    CommitAppliedMode(target.Id, current.dmPelsWidth, current.dmPelsHeight, current.dmDisplayFrequency);
+                    continue;
+                }
+                if (systemMode.HasAppliedMode && IsAppliedMode(systemMode, current))
+                {
+                    ClearPendingMode(target.Id);
+                    continue;
+                }
+
+                LogManager.LogInformation("Display mode of {0} changed outside HC ({1}x{2}@{3}Hz, HC applied {4}x{5}@{6}Hz), adopted as its system display mode",
+                    target.Name, current.dmPelsWidth, current.dmPelsHeight, current.dmDisplayFrequency, systemMode.AppliedWidth, systemMode.AppliedHeight, systemMode.AppliedFrequency);
+
+                // the current mode is both the system display mode and the last applied one, so the next change outside HC is seen too
+                SetSystemDisplayMode(target.Id, systemMode with
+                {
+                    Width = current.dmPelsWidth,
+                    Height = current.dmPelsHeight,
+                    Frequency = current.dmDisplayFrequency,
+                    AppliedWidth = current.dmPelsWidth,
+                    AppliedHeight = current.dmPelsHeight,
+                    AppliedFrequency = current.dmDisplayFrequency,
+                    PendingWidth = 0,
+                    PendingHeight = 0,
+                    PendingFrequency = 0,
+                });
+            }
+        }
+        finally
+        {
+            System.Threading.Monitor.Exit(_profileDisplayLock);
+        }
+    }
+
+    private void RemoveSystemDisplayMode(Guid monitorId)
+    {
+        if (_systemDisplayModes.TryRemove(monitorId, out _))
+            SaveSystemDisplayModes();
+    }
+
+    private bool SaveSystemDisplayModes()
+    {
+        if (_systemDisplayModesLoadFailed)
+            return false;
+
+        string json = _systemDisplayModes.IsEmpty ? string.Empty : JsonConvert.SerializeObject(_systemDisplayModes);
+        return ManagerFactory.settingsManager.TrySetProperty(LastSystemDisplayModesSettingsName, json, force: true, notify: false);
+    }
+
+    /// <summary>
+    /// Takes back the system display modes saved by a session that didn't stop:
+    /// - monitor in a confirmed or pending HC mode, or no mode recorded: kept for the first apply pass
+    /// - pending mode currently showing: promoted to confirmed; otherwise a stale pending mode is cleared
+    /// - monitor already in its system display mode: cleared
+    /// - any other mode: changed while HC wasn't running, the current mode is the system display mode, so the entry is cleared
+    ///   and the monitor is left alone
+    /// </summary>
+    private void LoadSystemDisplayModes()
+    {
+        LoadSystemDisplayModes(ManagerFactory.settingsManager.GetString(LastSystemDisplayModesSettingsName));
+    }
+
+    private void LoadSystemDisplayModes(string json)
+    {
+        if (string.IsNullOrEmpty(json))
+        {
+            _systemDisplayModesLoadFailed = false;
+            return;
+        }
+
+        try
+        {
+            Dictionary<Guid, SystemDisplayMode> systemModes = DeserializeSystemDisplayModes(json);
+            Dictionary<Guid, SystemDisplayMode> retained = [];
+            List<DisplayTarget> targets = GetDisplayTargets();
+
+            foreach (KeyValuePair<Guid, SystemDisplayMode> pair in systemModes)
+            {
+                SystemDisplayMode systemMode = pair.Value;
+                DisplayTarget? target = targets.FirstOrDefault(t => t.Id == pair.Key);
+                if (target is null || !TryGetDisplay(target.DeviceName, out DisplayDevice current))
+                {
+                    retained[pair.Key] = systemMode;
+                    continue;
+                }
+
+                SystemDisplayMode? recovered = GetRecoverableSystemDisplayMode(systemMode, current);
+                if (recovered is null)
+                {
+                    if (IsSameMode(current, systemMode.Width, systemMode.Height, systemMode.Frequency, systemMode.FrequencyOnly))
+                        LogManager.LogInformation("Cleared last system display mode of {0}, the monitor is already in it", target.Name);
+                    else
+                        LogManager.LogInformation("Display mode of {0} changed while HC wasn't running ({1}x{2}@{3}Hz, HC applied {4}x{5}@{6}Hz), adopted as its system display mode",
+                            target.Name, current.dmPelsWidth, current.dmPelsHeight, current.dmDisplayFrequency, systemMode.AppliedWidth, systemMode.AppliedHeight, systemMode.AppliedFrequency);
+                    continue;
+                }
+
+                retained[pair.Key] = recovered;
+                LogManager.LogInformation("Kept last system display mode of {0} ({1}x{2}@{3}Hz), HC stopped before putting it back",
+                    target.Name, systemMode.Width, systemMode.Height, systemMode.Frequency);
+            }
+
+            _systemDisplayModes.Clear();
+            foreach (KeyValuePair<Guid, SystemDisplayMode> pair in retained)
+                _systemDisplayModes[pair.Key] = pair.Value;
+            _systemDisplayModesLoadFailed = false;
+            SaveSystemDisplayModes();
+        }
+        catch (Exception ex)
+        {
+            _systemDisplayModesLoadFailed = true;
+            LogManager.LogError("Failed to load last system display modes: {0}", ex.Message);
+        }
+    }
+
+    private static Dictionary<Guid, SystemDisplayMode> DeserializeSystemDisplayModes(string json)
+    {
+        Dictionary<Guid, SystemDisplayMode> modes = JsonConvert.DeserializeObject<Dictionary<Guid, SystemDisplayMode>>(json)
+            ?? throw new JsonSerializationException("Display recovery journal must be an object.");
+        if (modes.Any(pair => pair.Key == Guid.Empty || pair.Value is null
+            || pair.Value.Width <= 0 || pair.Value.Height <= 0 || pair.Value.Frequency <= 0))
+            throw new JsonSerializationException("Display recovery journal contains an invalid mode.");
+        return modes;
+    }
+
+    /// <summary>
+    /// Changes the mode of one display (dynamic, not saved to the registry).
+    /// The resolution must be listed for the display; the refresh rate snaps to the closest available one.
+    /// </summary>
+    private bool SetDisplayMode(DisplayTarget target, int width, int height, int frequency, bool frequencyOnly)
+    {
+        ScreenResolution? resolution = DisplayModeHelper.FindResolution(target.Resolutions, width, height, r => r.Width, r => r.Height);
+
+        if (resolution is null || resolution.Frequencies.Count == 0)
+        {
+            LogManager.LogWarning("Display mode {0}x{1} is not available on {2}", width, height, target.Name);
+            return false;
+        }
+
+        frequency = DisplayModeHelper.SnapRefreshRate(resolution.Frequencies.Keys, frequency);
+
+        // keep the current orientation
+        DisplayDevice current = GetDisplay(target.DeviceName);
+        width = resolution.Width;
+        height = resolution.Height;
+        if ((current.dmPelsWidth > current.dmPelsHeight) != (width > height))
+            (width, height) = (height, width);
+
+        if (current.dmPelsWidth == width && current.dmPelsHeight == height && current.dmDisplayFrequency == frequency)
+            return CommitAppliedMode(target.Id, current.dmPelsWidth, current.dmPelsHeight, current.dmDisplayFrequency);
+
+        // saved before the change, so a crash during it still finds the monitor in the recorded mode
+        if (!RecordPendingMode(target.Id, width, height, frequency))
+        {
+            LogManager.LogError("Cannot save display recovery mode for {0}; leaving its display unchanged", target.Name);
+            ClearPendingMode(target.Id);
+            return false;
+        }
+
+        bool applied = false;
+        try
+        {
+            DisplayDevice dm = new DisplayDevice
+            {
+                dmSize = (short)Marshal.SizeOf(typeof(DisplayDevice)),
+                dmDeviceName = target.DeviceName,
+                dmPelsWidth = width,
+                dmPelsHeight = height,
+                dmDisplayFrequency = frequency,
+                dmFields = frequencyOnly
+                    ? DisplayDevice.DM_DISPLAYFREQUENCY
+                    : DisplayDevice.DM_PELSWIDTH | DisplayDevice.DM_PELSHEIGHT | DisplayDevice.DM_DISPLAYFREQUENCY
+            };
+
+            int testResult = ChangeDisplaySettingsEx(target.DeviceName, ref dm, IntPtr.Zero, CDS_TEST, IntPtr.Zero);
+            if (testResult != DISP_CHANGE_SUCCESSFUL)
+            {
+                LogManager.LogWarning("Display mode {0}x{1}@{2}Hz rejected on {3}: {4}", width, height, frequency, target.Name, testResult);
+                return false;
+            }
+
+            int applyResult = ChangeDisplaySettingsEx(target.DeviceName, ref dm, IntPtr.Zero, 0, IntPtr.Zero);
+            if (applyResult != DISP_CHANGE_SUCCESSFUL)
+            {
+                LogManager.LogWarning("Failed to set display mode {0}x{1}@{2}Hz on {3}: {4}", width, height, frequency, target.Name, applyResult);
+                return false;
+            }
+
+            applied = true;
+            DisplayDevice committed = GetDisplay(target.DeviceName);
+            if (!CommitAppliedMode(target.Id, committed.dmPelsWidth, committed.dmPelsHeight, committed.dmDisplayFrequency))
+                LogManager.LogWarning("Display mode changed on {0}; pending recovery mode remains saved", target.Name);
+            LogManager.LogInformation("Display mode of {0} set to {1}x{2}@{3}Hz", target.Name, width, height, frequency);
+            return true;
+        }
+        finally
+        {
+            if (!applied)
+                ClearPendingMode(target.Id);
+        }
+    }
+
+    /// <summary>
+    /// Changes the mode of one connected known monitor (dynamic, not saved to the registry or to a profile).
+    /// Takes the display lock: don't call it from the UI thread.
+    /// </summary>
+    public bool SetMonitorDisplayMode(Guid monitorId, int width, int height, int frequency)
+    {
+        if (!IsReady || monitorId == Guid.Empty)
+            return false;
+
+        lock (_profileDisplayLock)
+        {
+            if (!IsReady)
+                return false;
+
+            DisplayTarget? target = GetDisplayTargets().FirstOrDefault(t => t.Id == monitorId);
+            if (target is null)
+                return false;
+
+            try
+            {
+                EnforcedDisplayMode? context = ManagerFactory.powerProfileManager.GetCurrentGameProfile(out Profile? profile, out int powerLineStatus)
+                    ? ResolveEnforcedDisplayMode(target, profile, powerLineStatus)
+                    : null;
+
+                bool result = SetDisplayMode(target, width, height, frequency, false);
+
+                // a successful temporary change invalidates the previous enforcement entry
+                if (result)
+                    _enforcedDisplayModes.TryRemove(target.Id, out _);
+
+                // only suppress reapplication if the override context stayed unchanged during the native switch
+                if (result && context is not null
+                    && ManagerFactory.powerProfileManager.GetCurrentGameProfile(out Profile? currentProfile, out int currentPowerLineStatus)
+                    && ResolveEnforcedDisplayMode(target, currentProfile, currentPowerLineStatus) == context)
+                    _enforcedDisplayModes[target.Id] = context;
+
+                return result;
+            }
+            catch (Exception ex)
+            {
+                LogManager.LogError("Failed to set display mode on {0}: {1}", target.Name, ex.Message);
+                return false;
+            }
+        }
+    }
+
+    #endregion
+
+    #region Game Window Monitor
+
+    private void ProcessManager_ForegroundChanged(ProcessEx? processEx, ProcessEx? backgroundEx, ProcessEx.ProcessFilter filter)
+    {
+        if (filter == ProcessEx.ProcessFilter.HandheldCompanion)
+            return;
+
+        QueueGameMonitorUpdate();
+    }
+
+    private void ProfileManager_Applied(Profile profile, UpdateSource source)
+    {
+        QueueGameMonitorUpdate();
+    }
+
+    private void QueueGameMonitorUpdate()
+    {
+        Task.Run(UpdateGameMonitor);
+    }
+
+    /// <summary>
+    /// Stores, on the current game profile, the known monitor its foreground window is on.
+    /// The window is the foreground window when it belongs to the game process, otherwise the process main window.
+    /// </summary>
+    private void UpdateGameMonitor()
+    {
+        try
+        {
+            if (!ManagerFactory.profileManager.IsReady)
+                return;
+
+            Profile profile = ManagerFactory.profileManager.GetCurrent();
+            if (profile is null || profile.Default)
+                return;
+
+            ProcessEx? processEx = ProcessManager.GetCurrent();
+            if (processEx is null || processEx.ProcessId == 0 || !IsProfileProcess(profile, processEx))
+                return;
+
+            IntPtr hWnd = GetForegroundWindow();
+            if (hWnd == IntPtr.Zero || GetWindowThreadProcessId(hWnd, out uint processId) == 0 || processId != processEx.ProcessId)
+                hWnd = processEx.Process?.MainWindowHandle ?? IntPtr.Zero;
+
+            // a minimized window has no meaningful monitor
+            if (hWnd == IntPtr.Zero || IsIconic(hWnd))
+                return;
+
+            // Screen.FromHandle is MonitorFromWindow (nearest monitor)
+            string deviceName = Screen.FromHandle(hWnd).DeviceName;
+            DesktopScreen? desktopScreen = AllScreens.Values.FirstOrDefault(s => string.Equals(s.screen?.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase));
+            if (desktopScreen is null || desktopScreen.KnownMonitorId == Guid.Empty)
+                return;
+
+            ManagerFactory.profileManager.SetLastMonitor(profile, desktopScreen.KnownMonitorId);
+        }
+        catch (Exception ex)
+        {
+            LogManager.LogError("Failed to detect the game window monitor: {0}", ex.Message);
+        }
+    }
+
+    private static bool IsProfileProcess(Profile profile, ProcessEx processEx)
+    {
+        if (string.IsNullOrEmpty(processEx.Path))
+            return false;
+
+        if (string.Equals(profile.Path, processEx.Path, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        // sub profiles share the executable of their parent
+        if (profile.IsSubProfile)
+        {
+            Profile parent = ManagerFactory.profileManager.GetParent(profile);
+            return string.Equals(parent?.Path, processEx.Path, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return false;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsIconic(IntPtr hWnd);
 
     #endregion
 
@@ -698,12 +1522,19 @@ public class MultimediaManager : IManager
 
     public static DisplayDevice GetDisplay(string deviceName)
     {
-        DisplayDevice dm = new DisplayDevice
+        if (!TryGetDisplay(deviceName, out DisplayDevice dm))
+            throw new InvalidOperationException($"Cannot query current mode of {deviceName}.");
+        return dm;
+    }
+
+    public static bool TryGetDisplay(string deviceName, out DisplayDevice dm)
+    {
+        dm = new DisplayDevice
         {
             dmSize = (short)Marshal.SizeOf(typeof(DisplayDevice))
         };
-        EnumDisplaySettings(deviceName, -1, ref dm);
-        return dm;
+        return !string.IsNullOrWhiteSpace(deviceName) && EnumDisplaySettings(deviceName, -1, ref dm)
+            && dm.dmPelsWidth > 0 && dm.dmPelsHeight > 0 && dm.dmDisplayFrequency > 0;
     }
 
     public List<DisplayDevice> GetResolutions(string deviceName)
@@ -939,6 +1770,9 @@ public class MultimediaManager : IManager
     private static extern int ChangeDisplaySettings([In] ref DisplayDevice lpDevMode, int dwFlags);
 
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    private static extern int ChangeDisplaySettingsEx(string lpszDeviceName, [In] ref DisplayDevice lpDevMode, IntPtr hwnd, int dwFlags, IntPtr lParam);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
     private static extern bool EnumDisplaySettings(string lpszDeviceName, int iModeNum, ref DisplayDevice lpDevMode);
 
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
@@ -952,6 +1786,9 @@ public class MultimediaManager : IManager
 
     public event PrimaryScreenChangedEventHandler? PrimaryScreenChanged;
     public delegate void PrimaryScreenChangedEventHandler(DesktopScreen screen);
+
+    public event KnownMonitorsChangedEventHandler? KnownMonitorsChanged;
+    public delegate void KnownMonitorsChangedEventHandler();
 
     public event ScreenConnectedEventHandler? ScreenConnected;
     public delegate void ScreenConnectedEventHandler(DesktopScreen screen);

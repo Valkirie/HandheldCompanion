@@ -1444,7 +1444,7 @@ namespace HandheldCompanion.Properties
                 this["ConfigurableTDPMethod"] = value;
             }
         }
-
+        
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("")]
@@ -1862,6 +1862,18 @@ namespace HandheldCompanion.Properties
             }
             set {
                 this["LegionControllerMode"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string LastSystemDisplayModes {
+            get {
+                return ((string)(this["LastSystemDisplayModes"]));
+            }
+            set {
+                this["LastSystemDisplayModes"] = value;
             }
         }
     }

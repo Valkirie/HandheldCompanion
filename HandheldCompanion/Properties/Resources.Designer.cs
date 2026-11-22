@@ -1610,6 +1610,159 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Connected.
+        /// </summary>
+        public static string DevicePage_KnownMonitorConnected {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitorConnected", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Connected now.
+        /// </summary>
+        public static string DevicePage_KnownMonitorConnectedNow {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitorConnectedNow", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Forget.
+        /// </summary>
+        public static string DevicePage_KnownMonitorForget {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitorForget", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Forget {0}? Its resolution and refresh rate overrides are removed from every profile. HC treats it as a new monitor the next time it is connected..
+        /// </summary>
+        public static string DevicePage_KnownMonitorForgetContent {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitorForgetContent", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Forget monitor.
+        /// </summary>
+        public static string DevicePage_KnownMonitorForgetTitle {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitorForgetTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Remove this monitor and its overrides from all profiles.
+        /// </summary>
+        public static string DevicePage_KnownMonitorForgetToolTip {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitorForgetToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Last seen {0:g}.
+        /// </summary>
+        public static string DevicePage_KnownMonitorLastSeen {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitorLastSeen", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Last seen: unknown.
+        /// </summary>
+        public static string DevicePage_KnownMonitorLastSeenUnknown {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitorLastSeenUnknown", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No profile overrides.
+        /// </summary>
+        public static string DevicePage_KnownMonitorNoOverrides {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitorNoOverrides", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to 1 profile with overrides.
+        /// </summary>
+        public static string DevicePage_KnownMonitorOneOverride {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitorOneOverride", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} profiles with overrides.
+        /// </summary>
+        public static string DevicePage_KnownMonitorOverrides {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitorOverrides", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Known monitors.
+        /// </summary>
+        public static string DevicePage_KnownMonitors {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitors", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} connected.
+        /// </summary>
+        public static string DevicePage_KnownMonitorsConnected {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitorsConnected", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} connected, {1} not connected.
+        /// </summary>
+        public static string DevicePage_KnownMonitorsConnectedAndNotConnected {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitorsConnectedAndNotConnected", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Not connected.
+        /// </summary>
+        public static string DevicePage_KnownMonitorsNotConnected {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitorsNotConnected", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Unknown display.
+        /// </summary>
+        public static string DevicePage_KnownMonitorUnknownDisplay {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitorUnknownDisplay", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Unknown model.
+        /// </summary>
+        public static string DevicePage_KnownMonitorUnknownModel {
+            get {
+                return ResourceManager.GetString("DevicePage_KnownMonitorUnknownModel", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Sticks.
         /// </summary>
         public static string DevicePage_LEDFirstSet {
@@ -1867,6 +2020,96 @@ namespace HandheldCompanion.Properties {
         public static string Dialog_Yes {
             get {
                 return ResourceManager.GetString("Dialog_Yes", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Display {0}.
+        /// </summary>
+        public static string DisplayMonitor_Fallback {
+            get {
+                return ResourceManager.GetString("DisplayMonitor_Fallback", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Internal.
+        /// </summary>
+        public static string DisplayMonitor_Internal {
+            get {
+                return ResourceManager.GetString("DisplayMonitor_Internal", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Built-in display.
+        /// </summary>
+        public static string DisplayMonitor_InternalToolTip {
+            get {
+                return ResourceManager.GetString("DisplayMonitor_InternalToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Display {0}: {1}.
+        /// </summary>
+        public static string DisplayMonitor_Label {
+            get {
+                return ResourceManager.GetString("DisplayMonitor_Label", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Last used.
+        /// </summary>
+        public static string DisplayMonitor_LastUsed {
+            get {
+                return ResourceManager.GetString("DisplayMonitor_LastUsed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to FPS presets source: the game window was last on this display.
+        /// </summary>
+        public static string DisplayMonitor_LastUsedToolTip {
+            get {
+                return ResourceManager.GetString("DisplayMonitor_LastUsedToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Main.
+        /// </summary>
+        public static string DisplayMonitor_Main {
+            get {
+                return ResourceManager.GetString("DisplayMonitor_Main", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Current main display.
+        /// </summary>
+        public static string DisplayMonitor_MainToolTip {
+            get {
+                return ResourceManager.GetString("DisplayMonitor_MainToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Running here.
+        /// </summary>
+        public static string DisplayMonitor_RunningHere {
+            get {
+                return ResourceManager.GetString("DisplayMonitor_RunningHere", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to FPS presets source: the game window is on this display.
+        /// </summary>
+        public static string DisplayMonitor_RunningHereToolTip {
+            get {
+                return ResourceManager.GetString("DisplayMonitor_RunningHereToolTip", resourceCulture);
             }
         }
         
@@ -4886,6 +5129,24 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Predator Sense is running.
+        /// </summary>
+        public static string Hint_AcerPredatorSenseCheck {
+            get {
+                return ResourceManager.GetString("Hint_AcerPredatorSenseCheck", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Predator Sense services and apps are running on your device. They compete for fans, lighting and power limits and may interfere with the application.
+        /// </summary>
+        public static string Hint_AcerPredatorSenseCheckDesc {
+            get {
+                return ResourceManager.GetString("Hint_AcerPredatorSenseCheckDesc", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Integer scaling is not available.
         /// </summary>
         public static string Hint_AMD_IntegerScalingCheck {
@@ -5047,24 +5308,6 @@ namespace HandheldCompanion.Properties {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Predator Sense is running.
-        /// </summary>
-        public static string Hint_AcerPredatorSenseCheck {
-            get {
-                return ResourceManager.GetString("Hint_AcerPredatorSenseCheck", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Predator Sense services and apps are running on your device. They compete for fans, lighting and power limits and may interfere with the application.
-        /// </summary>
-        public static string Hint_AcerPredatorSenseCheckDesc {
-            get {
-                return ResourceManager.GetString("Hint_AcerPredatorSenseCheckDesc", resourceCulture);
-            }
-        }
-
         /// <summary>
         ///   Looks up a localized string similar to MSI Center is running on your device. This may interfere with the application.
         /// </summary>
@@ -9031,6 +9274,42 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Default profile ({0}).
+        /// </summary>
+        public static string OverrideMode_UseDefaultProfile {
+            get {
+                return ResourceManager.GetString("OverrideMode_UseDefaultProfile", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Power profile ({0}).
+        /// </summary>
+        public static string OverrideMode_UsePowerProfile {
+            get {
+                return ResourceManager.GetString("OverrideMode_UsePowerProfile", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to System settings ({0}).
+        /// </summary>
+        public static string OverrideMode_UseSystemSettings {
+            get {
+                return ResourceManager.GetString("OverrideMode_UseSystemSettings", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to System ({0}).
+        /// </summary>
+        public static string OverrideMode_UseSystemSettingsShort {
+            get {
+                return ResourceManager.GetString("OverrideMode_UseSystemSettingsShort", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Aggressive.
         /// </summary>
         public static string PerformancePage_CPUBoost_Aggressive {
@@ -9742,6 +10021,24 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to On battery.
+        /// </summary>
+        public static string PowerState_OnBattery {
+            get {
+                return ResourceManager.GetString("PowerState_OnBattery", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Plugged in.
+        /// </summary>
+        public static string PowerState_PluggedIn {
+            get {
+                return ResourceManager.GetString("PowerState_PluggedIn", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Resume.
         /// </summary>
         public static string ProcessEx_processResume {
@@ -10300,6 +10597,15 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Set by integer scaling.
+        /// </summary>
+        public static string ProfilesPage_DisplayResolutionLocked {
+            get {
+                return ResourceManager.GetString("ProfilesPage_DisplayResolutionLocked", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Controller type.
         /// </summary>
         public static string ProfilesPage_EmulatedController {
@@ -10426,6 +10732,15 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to No limit.
+        /// </summary>
+        public static string ProfilesPage_FramerateNoLimit {
+            get {
+                return ResourceManager.GetString("ProfilesPage_FramerateNoLimit", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Global settings.
         /// </summary>
         public static string ProfilesPage_GlobalSettings {
@@ -10485,6 +10800,42 @@ namespace HandheldCompanion.Properties {
         public static string ProfilesPage_GPUScalingDesc {
             get {
                 return ResourceManager.GetString("ProfilesPage_GPUScalingDesc", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Needs GPU scaling on this power state.
+        /// </summary>
+        public static string ProfilesPage_GraphicsNeedsGPUScaling {
+            get {
+                return ResourceManager.GetString("ProfilesPage_GraphicsNeedsGPUScaling", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Off.
+        /// </summary>
+        public static string ProfilesPage_GraphicsOff {
+            get {
+                return ResourceManager.GetString("ProfilesPage_GraphicsOff", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to On.
+        /// </summary>
+        public static string ProfilesPage_GraphicsOn {
+            get {
+                return ResourceManager.GetString("ProfilesPage_GraphicsOn", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to On, {0}%.
+        /// </summary>
+        public static string ProfilesPage_GraphicsOnPercent {
+            get {
+                return ResourceManager.GetString("ProfilesPage_GraphicsOnPercent", resourceCulture);
             }
         }
         
@@ -10696,14 +11047,14 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Search SteamGridDB and IGDB for this game's artwork.
+        ///   Looks up a localized string similar to Search SteamGridDB and IGDB for this game&apos;s artwork.
         /// </summary>
         public static string ProfilesPage_LibraryDownloadDesc {
             get {
                 return ResourceManager.GetString("ProfilesPage_LibraryDownloadDesc", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Image.
         /// </summary>
@@ -10795,6 +11146,15 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Performance settings.
+        /// </summary>
+        public static string ProfilesPage_PerformanceSettings {
+            get {
+                return ResourceManager.GetString("ProfilesPage_PerformanceSettings", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Display the profile in Quick start section from the Quicktools Applications page.
         /// </summary>
         public static string ProfilesPage_Pinned {
@@ -10836,6 +11196,15 @@ namespace HandheldCompanion.Properties {
         public static string ProfilesPage_PowerPresetDesc {
             get {
                 return ResourceManager.GetString("ProfilesPage_PowerPresetDesc", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Power: {0}.
+        /// </summary>
+        public static string ProfilesPage_PowerProfileSummary {
+            get {
+                return ResourceManager.GetString("ProfilesPage_PowerProfileSummary", resourceCulture);
             }
         }
         
@@ -11526,6 +11895,15 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0} (not available).
+        /// </summary>
+        public static string ProfilesPage_ValueNotAvailable {
+            get {
+                return ResourceManager.GetString("ProfilesPage_ValueNotAvailable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Controller passthrough.
         /// </summary>
         public static string ProfilesPage_Whitelist {
@@ -11733,7 +12111,16 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Display resolution.
+        ///   Looks up a localized string similar to Display.
+        /// </summary>
+        public static string QuickDevicePage_DisplayMonitor {
+            get {
+                return ResourceManager.GetString("QuickDevicePage_DisplayMonitor", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Resolution.
         /// </summary>
         public static string QuickDevicePage_DisplayResolution {
             get {
@@ -11747,6 +12134,15 @@ namespace HandheldCompanion.Properties {
         public static string QuickDevicePage_DisplayResolutionDesc {
             get {
                 return ResourceManager.GetString("QuickDevicePage_DisplayResolutionDesc", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Saved to {0} · {1}.
+        /// </summary>
+        public static string QuickDevicePage_DisplaySaveNote {
+            get {
+                return ResourceManager.GetString("QuickDevicePage_DisplaySaveNote", resourceCulture);
             }
         }
         
