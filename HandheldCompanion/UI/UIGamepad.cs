@@ -1313,6 +1313,7 @@ namespace HandheldCompanion.Managers
 
         private void ContentDialogOpened(ContentDialog contentDialog)
         {
+            EndTextEntry(false);
             FocusTopLeftModalControl();
         }
 
