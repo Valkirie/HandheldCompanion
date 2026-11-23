@@ -204,7 +204,7 @@
                     <ui:SettingsCard.HeaderIcon>
                         <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xF2B7;" />
                     </ui:SettingsCard.HeaderIcon>
-                    <ComboBox Name="cB_Language" SelectionChanged="cB_Language_SelectionChanged">
+                    <ComboBox Name="cB_Language" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}">
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding Converter={StaticResource CultureToDisplayNameConverter}}" />
@@ -450,7 +450,7 @@
                     <ui:SettingsCard.HeaderIcon>
                         <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xE78B;" />
                     </ui:SettingsCard.HeaderIcon>
-                    <ComboBox Name="cB_QuickToolsDevicePath" SelectionChanged="cB_QuickToolsDevicePath_SelectionChanged" />
+                    <ComboBox Name="cB_QuickToolsDevicePath" ItemsSource="{Binding QuickToolsScreens}" SelectedItem="{Binding SelectedQuickToolsScreen, Mode=TwoWay}" />
                 </ui:SettingsCard>
 
                 <!--  Quicktools backdrop  -->

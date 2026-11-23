@@ -1044,20 +1044,61 @@ namespace HandheldCompanion.ViewModels
             }
         }
 
-        public bool SuspendOnSleep
+        private readonly OverrideChoiceList _suspendOnSleepChoices = new();
+        public IReadOnlyList<OverrideChoice> SuspendOnSleepChoices => _suspendOnSleepChoices.Items;
+
+        private string SuspendOnSleepChoiceKey => SelectedProfile?.SuspendOnSleep switch
         {
-            get => SelectedProfile?.SuspendOnSleep ?? false;
+            SuspendOnSleepMode.On => "on",
+            SuspendOnSleepMode.Off => "off",
+            _ => OverrideChoice.InheritKey
+        };
+
+        public OverrideChoice? SelectedSuspendOnSleepChoice
+        {
+            get => _suspendOnSleepChoices.Find(SuspendOnSleepChoiceKey);
             set
             {
-                if (SelectedProfile != null && SelectedProfile.SuspendOnSleep != value)
+                if (SelectedProfile is null || value is null || value.Key == SuspendOnSleepChoiceKey)
+                    return;
+                switch (value.Key)
                 {
-                    SelectedProfile.SuspendOnSleep = value;
-                    OnPropertyChanged(nameof(SuspendOnSleep));
-
-                    if (!isLoadingProfile)
-                        UpdateProfile();
+                    case OverrideChoice.InheritKey:
+                        SelectedProfile.SuspendOnSleep = SuspendOnSleepMode.Inherit;
+                        break;
+                    case "on":
+                        SelectedProfile.SuspendOnSleep = SuspendOnSleepMode.On;
+                        break;
+                    case "off":
+                        SelectedProfile.SuspendOnSleep = SuspendOnSleepMode.Off;
+                        break;
+                    default:
+                        return;
                 }
+                RefreshSuspendOnSleepChoices();
+                if (!isLoadingProfile)
+                    UpdateProfile();
             }
+        }
+
+        private void RefreshSuspendOnSleepChoices()
+        {
+            UIHelper.TryBeginInvoke(() =>
+            {
+                string state = ManagerFactory.settingsManager.GetBoolean("SuspendOnSleep")
+                    ? Properties.Resources.ProfilesPage_On
+                    : Properties.Resources.ProfilesPage_Off;
+                string inherit = string.Format(Properties.Resources.OverrideMode_UseDeviceSettings, state);
+                (string Key, string Label, bool IsEnabled)[] values =
+                [
+                    ("on", Properties.Resources.ProfilesPage_On, true),
+                    ("off", Properties.Resources.ProfilesPage_Off, true)
+                ];
+                if (_suspendOnSleepChoices.Update(inherit, values, SuspendOnSleepChoiceKey))
+                    _suspendOnSleepChoices.Publish(OnPropertyChanged, nameof(SuspendOnSleepChoices), nameof(SelectedSuspendOnSleepChoice));
+                else
+                    OnPropertyChanged(nameof(SelectedSuspendOnSleepChoice));
+            });
         }
 
         public bool FullScreenOptimization
@@ -3681,6 +3722,7 @@ namespace HandheldCompanion.ViewModels
             ManagerFactory.settingsManager.SettingValueChanged += SettingsManager_SettingValueChanged;
             OnPropertyChanged(nameof(GPUManagementEnabled));
             OnPropertyChanged(nameof(PerformanceManagerEnabled));
+            RefreshSuspendOnSleepChoices();
         }
 
         private void SettingsManager_SettingValueChanged(string name, object? value, bool temporary, bool initializing)
@@ -3689,6 +3731,8 @@ namespace HandheldCompanion.ViewModels
                 OnPropertyChanged(nameof(GPUManagementEnabled));
             if (name == "PerformanceManagerEnabled")
                 OnPropertyChanged(nameof(PerformanceManagerEnabled));
+            if (name == "SuspendOnSleep")
+                RefreshSuspendOnSleepChoices();
         }
 
         private void QueryPlatforms()
@@ -4467,7 +4511,7 @@ namespace HandheldCompanion.ViewModels
             OnPropertyChanged(nameof(MotionInvertHorizontal));
             OnPropertyChanged(nameof(MotionInvertVertical));
             OnPropertyChanged(nameof(SuspendOnQT));
-            OnPropertyChanged(nameof(SuspendOnSleep));
+            RefreshSuspendOnSleepChoices();
             OnPropertyChanged(nameof(FullScreenOptimization));
             OnPropertyChanged(nameof(HighDPIAware));
             OnPropertyChanged(nameof(IsLiked));

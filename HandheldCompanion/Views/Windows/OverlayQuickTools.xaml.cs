@@ -308,71 +308,7 @@ public partial class OverlayQuickTools : GamepadWindow
 
     private void UpdateControllerBattery()
     {
-        IController? controller = ControllerManager.GetTarget();
-        var batteries = controller?.GetBatteries() ?? Array.Empty<ControllerBattery>();
-        if (batteries.Count != 0)
-        {
-            var entries = batteries.Select(battery =>
-            {
-                string levelText = "—";
-                string glyph = "\uE897";
-                string status;
-                if (battery.IsConnected == false)
-                {
-                    glyph = "\uE711";
-                    status = Properties.Resources.Enum_HIDstatus_Disconnected;
-                }
-                else
-                {
-                    if (battery.Percent is >= 0 and <= 100)
-                    {
-                        levelText = $"{battery.Percent}%";
-                        string key = $"Battery{(battery.IsCharging == true ? "Charging" : string.Empty)}{battery.Percent / 10}";
-                        SystemManager.PowerStatusIcon.TryGetValue(key, out glyph);
-                    }
-                    else if (battery.Level.HasValue)
-                    {
-                        levelText = battery.Level.Value.ToString();
-                        string iconLevel = battery.Level.Value switch
-                        {
-                            ControllerBatteryLevel.Empty => "0",
-                            ControllerBatteryLevel.Low => "2",
-                            ControllerBatteryLevel.Medium => "5",
-                            ControllerBatteryLevel.Full => "10",
-                            _ => "Unknown"
-                        };
-                        string key = $"Battery{(battery.IsCharging == true ? "Charging" : string.Empty)}{iconLevel}";
-                        SystemManager.PowerStatusIcon.TryGetValue(key, out glyph);
-                    }
-                    else if (battery.IsCharging == true)
-                    {
-                        glyph = "\uE945";
-                    }
-
-                    if (battery.IsCharging == true)
-                        status = "Charging";
-                    else if (battery.IsCharging == false)
-                        status = "Not charging";
-                    else
-                        status = "Charging status unknown";
-
-                    if (battery.IsDocked == true)
-                        status += ", docked";
-                    else if (battery.IsDocked == false && battery.IsConnected == true)
-                        status += ", wireless";
-                }
-
-                string text = $"{battery.Label} {levelText}".Trim();
-                return new { Text = text, Glyph = glyph, Description = $"{controller} {text}: {status}" };
-            }).ToArray();
-            ControllerBatteryEntries.ItemsSource = entries;
-            ControllerBatteryIndicator.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            ControllerBatteryIndicator.Visibility = Visibility.Collapsed;
-            ControllerBatteryEntries.ItemsSource = null;
-        }
+        (DataContext as OverlayQuickToolsViewModel)?.RefreshControllerBatteries();
     }
 
     private void MultimediaManager_DisplaySettingsChanged(DesktopScreen desktopScreen, ScreenResolution resolution)

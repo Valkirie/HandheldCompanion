@@ -1,4 +1,5 @@
 ﻿using HandheldCompanion.Devices;
+using HandheldCompanion.Helpers;
 using HandheldCompanion.GraphicsProcessingUnit;
 using HandheldCompanion.Managers;
 using HandheldCompanion.Managers.Overlay;
@@ -17,6 +18,15 @@ namespace HandheldCompanion.ViewModels
     {
         public readonly bool IsQuickTools;
         public bool IsMainPage => !IsQuickTools;
+        public int OverlayModelIndex
+        {
+            get => ManagerFactory.settingsManager.GetInt("OverlayModel");
+            set
+            {
+                if (value >= 0 && value != OverlayModelIndex)
+                    ManagerFactory.settingsManager.SetProperty("OverlayModel", value);
+            }
+        }
 
         // Platform Manager
         public bool IsRunningRTSS => ManagerFactory.platformManager.IsReady && PlatformManager.RTSS.IsInstalled;
@@ -30,7 +40,7 @@ namespace HandheldCompanion.ViewModels
             get => _onScreenDisplayLevel;
             set
             {
-                if (value != OnScreenDisplayLevel)
+                if (value >= 0 && value != OnScreenDisplayLevel)
                 {
                     _onScreenDisplayLevel = value;
                     OnPropertyChanged(nameof(OnScreenDisplayLevel));
@@ -104,7 +114,7 @@ namespace HandheldCompanion.ViewModels
             get => _onScreenDisplayCustomOrientation;
             set
             {
-                if (value != OnScreenDisplayCustomOrientation)
+                if (value >= 0 && value != OnScreenDisplayCustomOrientation)
                 {
                     _onScreenDisplayCustomOrientation = value;
                     OnPropertyChanged(nameof(OnScreenDisplayCustomOrientation));
@@ -120,7 +130,7 @@ namespace HandheldCompanion.ViewModels
             get => _onScreenDisplayTimeLevel;
             set
             {
-                if (value != OnScreenDisplayTimeLevel)
+                if (value >= 0 && value != OnScreenDisplayTimeLevel)
                 {
                     _onScreenDisplayTimeLevel = value;
                     OnPropertyChanged(nameof(OnScreenDisplayTimeLevel));
@@ -136,7 +146,7 @@ namespace HandheldCompanion.ViewModels
             get => _onScreenDisplayFPSLevel;
             set
             {
-                if (value != OnScreenDisplayFPSLevel)
+                if (value >= 0 && value != OnScreenDisplayFPSLevel)
                 {
                     _onScreenDisplayFPSLevel = value;
                     OnPropertyChanged(nameof(OnScreenDisplayFPSLevel));
@@ -152,7 +162,7 @@ namespace HandheldCompanion.ViewModels
             get => _onScreenDisplayCPULevel;
             set
             {
-                if (value != OnScreenDisplayCPULevel)
+                if (value >= 0 && value != OnScreenDisplayCPULevel)
                 {
                     _onScreenDisplayCPULevel = value;
                     OnPropertyChanged(nameof(OnScreenDisplayCPULevel));
@@ -168,7 +178,7 @@ namespace HandheldCompanion.ViewModels
             get => _onScreenDisplayGPULevel;
             set
             {
-                if (value != OnScreenDisplayGPULevel)
+                if (value >= 0 && value != OnScreenDisplayGPULevel)
                 {
                     _onScreenDisplayGPULevel = value;
                     OnPropertyChanged(nameof(OnScreenDisplayGPULevel));
@@ -184,7 +194,7 @@ namespace HandheldCompanion.ViewModels
             get => _onScreenDisplayRAMLevel;
             set
             {
-                if (value != OnScreenDisplayRAMLevel)
+                if (value >= 0 && value != OnScreenDisplayRAMLevel)
                 {
                     _onScreenDisplayRAMLevel = value;
                     OnPropertyChanged(nameof(OnScreenDisplayRAMLevel));
@@ -200,7 +210,7 @@ namespace HandheldCompanion.ViewModels
             get => _onScreenDisplayVRAMLevel;
             set
             {
-                if (value != OnScreenDisplayVRAMLevel)
+                if (value >= 0 && value != OnScreenDisplayVRAMLevel)
                 {
                     _onScreenDisplayVRAMLevel = value;
                     OnPropertyChanged(nameof(OnScreenDisplayVRAMLevel));
@@ -216,7 +226,7 @@ namespace HandheldCompanion.ViewModels
             get => _onScreenDisplayBATTLevel;
             set
             {
-                if (value != OnScreenDisplayBATTLevel)
+                if (value >= 0 && value != OnScreenDisplayBATTLevel)
                 {
                     _onScreenDisplayBATTLevel = value;
                     OnPropertyChanged(nameof(OnScreenDisplayBATTLevel));
@@ -595,6 +605,7 @@ namespace HandheldCompanion.ViewModels
 
         private void QuerySettings()
         {
+            UIHelper.TryBeginInvoke(() => OnPropertyChanged(nameof(OverlayModelIndex)));
             // manage events
             ManagerFactory.settingsManager.SettingValueChanged += SettingsManager_SettingValueChanged;
 
@@ -826,6 +837,8 @@ namespace HandheldCompanion.ViewModels
 
         private void SettingsManager_SettingValueChanged(string name, object? value, bool temporary, bool initializing)
         {
+            if (name == "OverlayModel")
+                UIHelper.TryBeginInvoke(() => OnPropertyChanged(nameof(OverlayModelIndex)));
             if (name == Settings.OnScreenDisplayRefreshRate)
             {
                 updateInterval = Convert.ToInt32(value);
@@ -863,15 +876,17 @@ namespace HandheldCompanion.ViewModels
             else if (name == Settings.OnScreenDisplayBATTLevel)
                 _onScreenDisplayBATTLevel = Convert.ToInt32(value);
 
-            OnPropertyChanged(name); // setting names matches property name
+            UIHelper.TryBeginInvoke(() => OnPropertyChanged(name)); // setting names matches property name
         }
 
         private void RTSS_Updated(PlatformStatus status)
         {
-            if (status == PlatformStatus.Stalled)
-                OnScreenDisplayLevel = 0;
-
-            OnPropertyChanged(nameof(IsRunningRTSS));
+            UIHelper.TryBeginInvoke(() =>
+            {
+                if (status == PlatformStatus.Stalled)
+                    OnScreenDisplayLevel = 0;
+                OnPropertyChanged(nameof(IsRunningRTSS));
+            });
         }
     }
 }

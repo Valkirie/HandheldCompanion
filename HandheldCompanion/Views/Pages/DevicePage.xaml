@@ -293,6 +293,16 @@
                         </ui:SettingsExpander.Items>
                     </ui:SettingsExpander>
 
+                </ikw:SimpleStackPanel>
+            </ikw:SimpleStackPanel>
+
+            <!--  Sleep and hibernate  -->
+            <ikw:SimpleStackPanel Name="SleepOptionsStack" Spacing="8">
+                <TextBlock
+                    Style="{StaticResource BaseTextBlockStyle}"
+                    Text="Sleep and hibernate" />
+
+                <ikw:SimpleStackPanel Spacing="3">
                     <!--  Enhanced Sleep  -->
                     <ui:SettingsCard
                         x:Name="EnhancedSleepCard"
@@ -301,7 +311,61 @@
                         <ui:SettingsCard.HeaderIcon>
                             <ui:FontIcon Glyph="&#xE708;" />
                         </ui:SettingsCard.HeaderIcon>
-                        <ui:ToggleSwitch x:Name="Toggle_EnhancedSleep" Toggled="Toggle_EnhancedSleep_Toggled" />
+                        <ui:ToggleSwitch x:Name="Toggle_EnhancedSleep" IsOn="{Binding EnhancedSleep, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </ui:SettingsCard>
+
+                    <ui:SettingsExpander
+                        Description="{l:Static resx:Resources.DevicePage_SleepHibernateDesc}"
+                        Header="{l:Static resx:Resources.DevicePage_SleepHibernate}">
+                        <ui:SettingsExpander.HeaderIcon>
+                            <ui:FontIcon Glyph="&#xE708;" />
+                        </ui:SettingsExpander.HeaderIcon>
+                        <ui:ToggleSwitch
+                            x:Name="Toggle_SleepHibernate"
+                            AutomationProperties.Name="{l:Static resx:Resources.DevicePage_SleepHibernate}"
+                            IsOn="{Binding SleepHibernate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <ui:SettingsExpander.Items>
+                            <ui:SettingsCard
+                                Description="{l:Static resx:Resources.DevicePage_SleepHibernateBatteryDesc}"
+                                Header="{l:Static resx:Resources.DevicePage_SleepHibernateBattery}"
+                                IsEnabled="{Binding SleepHibernate}">
+                                <ui:NumberBox
+                                    x:Name="NumberBox_SleepHibernateBattery"
+                                    MinWidth="96"
+                                    AutomationProperties.Name="{l:Static resx:Resources.DevicePage_SleepHibernateBattery}"
+                                    LargeChange="1"
+                                    Maximum="50"
+                                    Minimum="1"
+                                    SmallChange="1"
+                                    SpinButtonPlacementMode="Inline"
+                                    Value="{Binding SleepHibernateBatteryPercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </ui:SettingsCard>
+                            <ui:SettingsCard
+                                Description="{l:Static resx:Resources.DevicePage_SleepHibernateTimeDesc}"
+                                Header="{l:Static resx:Resources.DevicePage_SleepHibernateTime}"
+                                IsEnabled="{Binding SleepHibernate}">
+                                <ComboBox
+                                    x:Name="Combo_SleepHibernateTime"
+                                    MinWidth="160"
+                                    AutomationProperties.Name="{l:Static resx:Resources.DevicePage_SleepHibernateTime}"
+                                    DisplayMemberPath="Value"
+                                    ItemsSource="{Binding SleepHibernateTimeChoices}"
+                                    SelectedValue="{Binding SleepHibernateAtMinutes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    SelectedValuePath="Key" />
+                            </ui:SettingsCard>
+                        </ui:SettingsExpander.Items>
+                    </ui:SettingsExpander>
+
+                    <ui:SettingsCard
+                        Description="{l:Static resx:Resources.DevicePage_SuspendOnSleepDesc}"
+                        Header="{l:Static resx:Resources.ProfilesPage_SuspendOnSleep}">
+                        <ui:SettingsCard.HeaderIcon>
+                            <ui:FontIcon Glyph="&#xE708;" />
+                        </ui:SettingsCard.HeaderIcon>
+                        <ui:ToggleSwitch
+                            x:Name="Toggle_SuspendOnSleep"
+                            AutomationProperties.Name="{l:Static resx:Resources.ProfilesPage_SuspendOnSleep}"
+                            IsOn="{Binding SuspendOnSleep, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     </ui:SettingsCard>
 
                 </ikw:SimpleStackPanel>
@@ -419,7 +483,7 @@
                     <ui:SettingsCard.HeaderIcon>
                         <ui:FontIcon Glyph="&#xE7F4;" />
                     </ui:SettingsCard.HeaderIcon>
-                    <ComboBox Name="cB_DockedDisplayBehavior" SelectionChanged="cB_DockedDisplayBehavior_SelectionChanged">
+                    <ComboBox Name="cB_DockedDisplayBehavior" SelectedIndex="{Binding DockedDisplayBehaviorIndex, Mode=TwoWay}">
                         <ComboBoxItem Content="{l:Static resx:Resources.DevicePage_DockedDisplayBehavior_DoNothing}" />
                         <ComboBoxItem Content="{l:Static resx:Resources.DevicePage_DockedDisplayBehavior_SwitchToExternal}" />
                         <ComboBoxItem Content="{l:Static resx:Resources.DevicePage_DockedDisplayBehavior_SwitchToExternalWhenCharging}" />
@@ -560,7 +624,7 @@
                             <ComboBox
                                 Name="CB_BatteryBypassCharging"
                                 ItemsSource="{Binding DeviceBatteryBypassPresets}"
-                                SelectionChanged="CB_BatteryBypassCharging_OnSelectionChanged">
+                                SelectedIndex="{Binding BatteryBypassChargingModeIndex, Mode=TwoWay}">
                                 <ComboBox.ItemTemplate>
                                     <ItemContainerTemplate>
                                         <WrapPanel>
@@ -656,7 +720,8 @@
                         <ComboBox
                             Name="LEDSettingsLevel"
                             Width="220"
-                            SelectionChanged="LEDSettingsLevel_SelectionChanged">
+                            SelectedValuePath="Tag"
+                            SelectedValue="{Binding LightingLevelValue, Mode=TwoWay}">
 
                             <ComboBoxItem
                                 Name="LEDSolidColor"
@@ -751,8 +816,7 @@
                                         Margin="12,0,0,0"
                                         HorizontalAlignment="Stretch"
                                         VerticalAlignment="Center"
-                                        SelectedIndex="0"
-                                        SelectionChanged="LEDDirection_SelectionChanged" />
+                                        SelectedIndex="{Binding LedDirectionIndex, Mode=TwoWay}" />
                                 </DockPanel>
                             </ui:SettingsCard>
 
@@ -804,7 +868,7 @@
                                     HorizontalAlignment="Stretch"
                                     VerticalAlignment="Center"
                                     ItemsSource="{Binding DeviceLEDPresets}"
-                                    SelectionChanged="LEDOEMPreset_SelectionChanged">
+                                    SelectedIndex="{Binding LedPresetIndex, Mode=TwoWay}">
                                     <ComboBox.ItemTemplate>
                                         <ItemContainerTemplate>
                                             <WrapPanel>
@@ -849,8 +913,7 @@
                                 Visibility="{Binding IsSecondLEDSetVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <ComboBox
                                     Name="SecondColorSource"
-                                    SelectedIndex="{Binding SecondColorSourceIndex, Mode=OneWay}"
-                                    SelectionChanged="SecondColorSource_SelectionChanged">
+                                    SelectedIndex="{Binding SecondColorSourceIndex, Mode=TwoWay}">
                                     <ComboBoxItem Content="{l:Static resx:Resources.DevicePage_SecondColorSource_Custom}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.DevicePage_SecondColorSource_Main}" Visibility="{Binding IsMainColorSourceVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.DevicePage_SecondColorSource_Accent}" />
@@ -921,7 +984,7 @@
                         <ComboBox
                             Name="cB_SensorSelection"
                             Margin="6,0,0,0"
-                            SelectionChanged="cB_SensorSelection_SelectionChanged">
+                            SelectedIndex="{Binding SensorSelectionIndex, Mode=TwoWay}">
                             <ComboBoxItem
                                 Name="SensorNone"
                                 Content="{l:Static resx:Resources.SettingsPage_SensorNone}"
@@ -943,7 +1006,7 @@
 
                         <ui:SettingsExpander.Items>
                             <ui:SettingsCard Header="Calibration mode">
-                                <ComboBox Name="cB_SensorCalibrationMode" SelectionChanged="cB_SensorCalibrationMode_SelectionChanged">
+                                <ComboBox Name="cB_SensorCalibrationMode" SelectedIndex="{Binding SensorCalibrationModeIndex, Mode=TwoWay}">
                                     <ComboBoxItem Content="Manual" />
                                     <ComboBoxItem Content="Automatic" />
                                 </ComboBox>

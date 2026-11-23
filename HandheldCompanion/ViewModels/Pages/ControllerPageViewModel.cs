@@ -19,6 +19,52 @@ namespace HandheldCompanion.ViewModels
 {
     public class ControllerPageViewModel : BaseViewModel
     {
+        public string HidModeValue
+        {
+            get => ManagerFactory.settingsManager.GetInt("HIDmode").ToString();
+            set
+            {
+                if (int.TryParse(value, out int mode) && Enum.IsDefined(typeof(HIDmode), mode)
+                    && ManagerFactory.profileManager.GetCurrent().HID == HIDmode.NotSelected
+                    && mode != ManagerFactory.settingsManager.GetInt("HIDmode"))
+                    ManagerFactory.settingsManager.SetProperty("HIDmode", mode);
+            }
+        }
+
+        public int HidStatusIndex
+        {
+            get => ManagerFactory.settingsManager.GetInt("HIDstatus");
+            set { if (value >= 0 && value != HidStatusIndex) ManagerFactory.settingsManager.SetProperty("HIDstatus", value); }
+        }
+
+        public int MasterIntervalIndex
+        {
+            get => ManagerFactory.settingsManager.GetInt("MasterInterval");
+            set { if (value >= 0 && value != MasterIntervalIndex) ManagerFactory.settingsManager.SetProperty("MasterInterval", value); }
+        }
+
+        public int ControllerPlugBehaviorIndex
+        {
+            get => ManagerFactory.settingsManager.GetInt("ControllerPlugBehavior");
+            set { if (value >= 0 && value != ControllerPlugBehaviorIndex) ManagerFactory.settingsManager.SetProperty("ControllerPlugBehavior", value); }
+        }
+
+        public int SteamControllerModeIndex
+        {
+            get => ManagerFactory.settingsManager.GetInt("SteamControllerMode");
+            set { if (value >= 0 && value != SteamControllerModeIndex) ManagerFactory.settingsManager.SetProperty("SteamControllerMode", value); }
+        }
+
+        public int SelectedSlotManagementModeIndex
+        {
+            get => ControllerSlotManagementModeIndex;
+            set
+            {
+                if (value >= 0 && value <= 1 && value != ManagerFactory.settingsManager.GetInt("ControllerSlotManagementMode"))
+                    ManagerFactory.settingsManager.SetProperty("ControllerSlotManagementMode", value);
+            }
+        }
+
         public bool LayoutManagerReady => ManagerFactory.layoutManager.IsReady;
 
         private bool _CanRumble;
@@ -309,6 +355,7 @@ namespace HandheldCompanion.ViewModels
                 {
                     _slotManagementModeIndex = value;
                     OnPropertyChanged(nameof(ControllerSlotManagementModeIndex));
+                    OnPropertyChanged(nameof(SelectedSlotManagementModeIndex));
                     UpdateSlotFixVisibility();
                 }
             }
@@ -615,6 +662,12 @@ namespace HandheldCompanion.ViewModels
             SettingsManager_SettingValueChanged("HIDstatus", ManagerFactory.settingsManager.GetString("HIDstatus"), false, true);
             SettingsManager_SettingValueChanged("SteamControllerMode", ManagerFactory.settingsManager.GetString("SteamControllerMode"), false, true);
             SettingsManager_SettingValueChanged("ControllerSlotManagementMode", ManagerFactory.settingsManager.GetString("ControllerSlotManagementMode"), false, true);
+            UIHelper.TryBeginInvoke(() =>
+            {
+                OnPropertyChanged(nameof(HidModeValue));
+                OnPropertyChanged(nameof(MasterIntervalIndex));
+                OnPropertyChanged(nameof(ControllerPlugBehaviorIndex));
+            });
             UpdateMasterIntervalOverrideInfo();
         }
 
@@ -874,6 +927,20 @@ namespace HandheldCompanion.ViewModels
 
         private void SettingsManager_SettingValueChanged(string name, object? value, bool temporary, bool initializing)
         {
+            UIHelper.TryBeginInvoke(() =>
+            {
+                switch (name)
+                {
+                    case "HIDmode": OnPropertyChanged(nameof(HidModeValue)); break;
+                    case "HIDstatus": OnPropertyChanged(nameof(HidStatusIndex)); break;
+                    case "MasterInterval": OnPropertyChanged(nameof(MasterIntervalIndex)); break;
+                    case "ControllerPlugBehavior": OnPropertyChanged(nameof(ControllerPlugBehaviorIndex)); break;
+                    case "SteamControllerMode": OnPropertyChanged(nameof(SteamControllerModeIndex)); break;
+                    case "ConnectOnPlug":
+                        ManagerFactory.settingsManager.SetProperty("ControllerPlugBehavior", Convert.ToBoolean(value) ? 0 : 2);
+                        break;
+                }
+            });
             switch (name)
             {
                 case "HIDstatus":

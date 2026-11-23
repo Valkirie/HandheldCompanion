@@ -1,6 +1,5 @@
 using HandheldCompanion.Helpers;
 using HandheldCompanion.Managers;
-using HandheldCompanion.Platforms;
 using HandheldCompanion.ViewModels;
 using iNKORE.UI.WPF.Controls;
 using System;
@@ -38,17 +37,6 @@ public partial class OverlayPage : Page
                 break;
         }
 
-        // raise events
-        switch (ManagerFactory.platformManager.Status)
-        {
-            default:
-            case ManagerStatus.Initializing:
-                ManagerFactory.platformManager.Initialized += PlatformManager_Initialized;
-                break;
-            case ManagerStatus.Initialized:
-                QueryPlatforms();
-                break;
-        }
     }
 
     private void SettingsManager_Initialized()
@@ -62,7 +50,6 @@ public partial class OverlayPage : Page
         ManagerFactory.settingsManager.SettingValueChanged += SettingsManager_SettingValueChanged;
 
         // raise events
-        SettingsManager_SettingValueChanged("OverlayModel", ManagerFactory.settingsManager.GetString("OverlayModel"), false, true);
         SettingsManager_SettingValueChanged("OverlayControllerAlignment", ManagerFactory.settingsManager.GetString("OverlayControllerAlignment"), false, true);
         SettingsManager_SettingValueChanged("OverlayControllerSize", ManagerFactory.settingsManager.GetString("OverlayControllerSize"), false, true);
         SettingsManager_SettingValueChanged("OverlayRenderAntialiasing", ManagerFactory.settingsManager.GetString("OverlayRenderAntialiasing"), false, true);
@@ -76,27 +63,6 @@ public partial class OverlayPage : Page
         SettingsManager_SettingValueChanged("OverlayControllerAlwaysOnTop", ManagerFactory.settingsManager.GetString("OverlayControllerAlwaysOnTop"), false, true);
         SettingsManager_SettingValueChanged("OverlayControllerMotion", ManagerFactory.settingsManager.GetString("OverlayControllerMotion"), false, true);
         SettingsManager_SettingValueChanged("OnScreenDisplayRefreshRate", ManagerFactory.settingsManager.GetString("OnScreenDisplayRefreshRate"), false, true);
-        SettingsManager_SettingValueChanged("OnScreenDisplayLevel", ManagerFactory.settingsManager.GetString("OnScreenDisplayLevel"), false, true);
-        SettingsManager_SettingValueChanged("OnScreenDisplayTimeLevel", ManagerFactory.settingsManager.GetString("OnScreenDisplayTimeLevel"), false, true);
-        SettingsManager_SettingValueChanged("OnScreenDisplayFPSLevel", ManagerFactory.settingsManager.GetString("OnScreenDisplayFPSLevel"), false, true);
-        SettingsManager_SettingValueChanged("OnScreenDisplayCPULevel", ManagerFactory.settingsManager.GetString("OnScreenDisplayCPULevel"), false, true);
-        SettingsManager_SettingValueChanged("OnScreenDisplayGPULevel", ManagerFactory.settingsManager.GetString("OnScreenDisplayGPULevel"), false, true);
-        SettingsManager_SettingValueChanged("OnScreenDisplayRAMLevel", ManagerFactory.settingsManager.GetString("OnScreenDisplayRAMLevel"), false, true);
-        SettingsManager_SettingValueChanged("OnScreenDisplayVRAMLevel", ManagerFactory.settingsManager.GetString("OnScreenDisplayVRAMLevel"), false, true);
-        SettingsManager_SettingValueChanged("OnScreenDisplayBATTLevel", ManagerFactory.settingsManager.GetString("OnScreenDisplayBATTLevel"), false, true);
-    }
-
-    private void QueryPlatforms()
-    {
-        // manage events
-        PlatformManager.RTSS.Updated += RTSS_Updated;
-
-        RTSS_Updated(PlatformManager.RTSS.Status);
-    }
-
-    private void PlatformManager_Initialized()
-    {
-        QueryPlatforms();
     }
 
     public OverlayPage(string Tag) : this()
@@ -104,20 +70,6 @@ public partial class OverlayPage : Page
         this.Tag = Tag;
         this.Loaded += OverlayPage_Loaded;
         this.Unloaded += OverlayPage_Unloaded;
-    }
-
-    private void RTSS_Updated(PlatformStatus status)
-    {
-        // UI thread
-        UIHelper.TryBeginInvoke(() =>
-        {
-            switch (status)
-            {
-                case PlatformStatus.Stalled:
-                    OnScreenDisplayLevel.SelectedIndex = 0;
-                    break;
-            }
-        });
     }
 
     private void OverlayPage_Loaded(object sender, RoutedEventArgs e) => ViewModel.OnPageLoaded();
@@ -134,9 +86,6 @@ public partial class OverlayPage : Page
         {
             switch (name)
             {
-                case "OverlayModel":
-                    OverlayModel.SelectedIndex = Convert.ToInt32(value);
-                    break;
                 case "OverlayControllerAlignment":
                     UpdateUI_ControllerPosition(Convert.ToInt32(value));
                     break;
@@ -176,31 +125,6 @@ public partial class OverlayPage : Page
                 case "OnScreenDisplayRefreshRate":
                     SliderOnScreenUpdateRate.Value = Convert.ToDouble(value);
                     break;
-                case "OnScreenDisplayLevel":
-                    var index = Convert.ToInt32(value);
-                    OnScreenDisplayLevel.SelectedIndex = index;
-                    break;
-                case "OnScreenDisplayTimeLevel":
-                    ComboBoxOnScreenDisplayTimeLevel.SelectedIndex = Convert.ToInt32(value);
-                    break;
-                case "OnScreenDisplayFPSLevel":
-                    ComboBoxOnScreenDisplayFPSLevel.SelectedIndex = Convert.ToInt32(value);
-                    break;
-                case "OnScreenDisplayCPULevel":
-                    ComboBoxOnScreenDisplayCPULevel.SelectedIndex = Convert.ToInt32(value);
-                    break;
-                case "OnScreenDisplayGPULevel":
-                    ComboBoxOnScreenDisplayGPULevel.SelectedIndex = Convert.ToInt32(value);
-                    break;
-                case "OnScreenDisplayRAMLevel":
-                    ComboBoxOnScreenDisplayRAMLevel.SelectedIndex = Convert.ToInt32(value);
-                    break;
-                case "OnScreenDisplayVRAMLevel":
-                    ComboBoxOnScreenDisplayVRAMLevel.SelectedIndex = Convert.ToInt32(value);
-                    break;
-                case "OnScreenDisplayBATTLevel":
-                    ComboBoxOnScreenDisplayBATTLevel.SelectedIndex = Convert.ToInt32(value);
-                    break;
             }
         });
     }
@@ -208,10 +132,11 @@ public partial class OverlayPage : Page
     public void Dispose()
     {
         ViewModel.OnPageUnloaded();
+        ViewModel.Dispose();
 
         // manage events
         ManagerFactory.settingsManager.SettingValueChanged -= SettingsManager_SettingValueChanged;
-        PlatformManager.RTSS.Updated -= RTSS_Updated;
+        ManagerFactory.settingsManager.Initialized -= SettingsManager_Initialized;
     }
 
     private void UpdateUI_TrackpadsPosition(int trackpadsAlignment)
@@ -247,14 +172,6 @@ public partial class OverlayPage : Page
             return;
 
         ManagerFactory.settingsManager.SetProperty("OverlayTrackpadsSize", SliderTrackpadsSize.Value);
-    }
-
-    private void OverlayModel_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty("OverlayModel", OverlayModel.SelectedIndex);
     }
 
     private void ControllerAlignment_Click(object sender, RoutedEventArgs e)
@@ -359,68 +276,4 @@ public partial class OverlayPage : Page
         ManagerFactory.settingsManager.SetProperty("OnScreenDisplayRefreshRate", SliderOnScreenUpdateRate.Value);
     }
 
-    private void OnScreenDisplayLevel_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty("OnScreenDisplayLevel", ((ComboBox)sender).SelectedIndex);
-    }
-
-    private void ComboBoxOnScreenDisplayTimeLevel_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty("OnScreenDisplayTimeLevel", ((ComboBox)sender).SelectedIndex);
-    }
-
-
-    private void ComboBoxOnScreenDisplayFPSLevel_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty("OnScreenDisplayFPSLevel", ((ComboBox)sender).SelectedIndex);
-    }
-
-    private void ComboBoxOnScreenDisplayCPULevel_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty("OnScreenDisplayCPULevel", ((ComboBox)sender).SelectedIndex);
-    }
-
-    private void ComboBoxOnScreenDisplayRAMLevel_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty("OnScreenDisplayRAMLevel", ((ComboBox)sender).SelectedIndex);
-    }
-
-    private void ComboBoxOnScreenDisplayGPULevel_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty("OnScreenDisplayGPULevel", ((ComboBox)sender).SelectedIndex);
-    }
-
-    private void ComboBoxOnScreenDisplayVRAMLevel_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty("OnScreenDisplayVRAMLevel", ((ComboBox)sender).SelectedIndex);
-    }
-
-    private void ComboBoxOnScreenDisplayBATTLevel_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty("OnScreenDisplayBATTLevel", ((ComboBox)sender).SelectedIndex);
-    }
 }

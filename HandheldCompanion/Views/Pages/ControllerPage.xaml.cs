@@ -59,12 +59,7 @@ public partial class ControllerPage : Page
         SettingsManager_SettingValueChanged("VibrationStrength", ManagerFactory.settingsManager.GetString("VibrationStrength"), false, false);
         SettingsManager_SettingValueChanged("JoystickHIDAPISteam", ManagerFactory.settingsManager.GetBoolean("JoystickHIDAPISteam"), false, false);
         SettingsManager_SettingValueChanged("NetworkControllersEnabled", ManagerFactory.settingsManager.GetBoolean("NetworkControllersEnabled"), false, false);
-        SettingsManager_SettingValueChanged("SteamControllerMode", ManagerFactory.settingsManager.GetString("SteamControllerMode"), false, false);
         SettingsManager_SettingValueChanged("SteamControllerRumbleInterval", ManagerFactory.settingsManager.GetString("SteamControllerRumbleInterval"), false, false);
-        SettingsManager_SettingValueChanged("HIDmode", ManagerFactory.settingsManager.GetString("HIDmode"), false, false);
-        SettingsManager_SettingValueChanged("HIDstatus", ManagerFactory.settingsManager.GetString("HIDstatus"), false, false);
-        SettingsManager_SettingValueChanged("ControllerPlugBehavior", ManagerFactory.settingsManager.GetString("ControllerPlugBehavior"), false, false);
-        SettingsManager_SettingValueChanged("MasterInterval", ManagerFactory.settingsManager.GetString("MasterInterval"), false, false);
     }
 
     public ControllerPage(string Tag) : this()
@@ -100,38 +95,8 @@ public partial class ControllerPage : Page
                 case "NetworkControllersEnabled":
                     Toggle_NetworkControllers.IsOn = Convert.ToBoolean(value);
                     break;
-                case "SteamControllerMode":
-                    cB_SCModeController.SelectedIndex = Convert.ToInt32(value);
-                    break;
                 case "SteamControllerRumbleInterval":
                     SliderInterval.Value = Convert.ToDouble(value);
-                    break;
-                case "HIDmode":
-                    {
-                        foreach (object? item in cB_HidMode.Items)
-                        {
-                            if (item is ComboBoxItem comboBoxItem && comboBoxItem.Tag is string hidRaw && Convert.ToInt32(hidRaw) == Convert.ToInt32(value))
-                            {
-                                cB_HidMode.SelectedItem = item;
-                                break;
-                            }
-                        }
-                    }
-                    break;
-                case "HIDstatus":
-                    cB_ServiceSwitch.SelectedIndex = Convert.ToInt32(value);
-                    break;
-                case "ConnectOnPlug":
-                    // legacy setting: migrate to ControllerPlugBehavior
-                    bool connectOnPlug = Convert.ToBoolean(value);
-                    ManagerFactory.settingsManager.SetProperty("ControllerPlugBehavior", connectOnPlug ? 0 : 2);
-                    break;
-                case "ControllerPlugBehavior":
-                    cB_ControllerPlugBehavior.SelectedIndex = Convert.ToInt32(value);
-                    break;
-                case "MasterInterval":
-                    if (FindName("cB_MasterInterval") is ComboBox masterIntervalComboBox)
-                        masterIntervalComboBox.SelectedIndex = Convert.ToInt32(value);
                     break;
             }
         });
@@ -162,59 +127,6 @@ public partial class ControllerPage : Page
         textBlock.Inlines.Add(new Run { Text = description });
 
         return textBlock;
-    }
-
-    private void cB_HidMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        if (cB_HidMode.SelectedIndex == -1)
-            return;
-
-        // only change HIDmode setting is set to default controller
-        Profile currentProfile = ManagerFactory.profileManager.GetCurrent();
-        if (currentProfile.HID != HIDmode.NotSelected)
-            return;
-
-        if (cB_HidMode.SelectedItem is ComboBoxItem comboBoxItem && comboBoxItem.Tag is string hidRaw)
-        {
-            int hidValue = Convert.ToInt32(hidRaw);
-            ManagerFactory.settingsManager.SetProperty("HIDmode", hidValue);
-        }
-    }
-
-    private void cB_ServiceSwitch_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        if (cB_ServiceSwitch.SelectedIndex == -1)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty("HIDstatus", cB_ServiceSwitch.SelectedIndex);
-    }
-
-    private void cB_MasterInterval_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        if (sender is not ComboBox masterIntervalComboBox || masterIntervalComboBox.SelectedIndex == -1)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty("MasterInterval", masterIntervalComboBox.SelectedIndex);
-    }
-
-    private void cB_ControllerSlotManagementMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        if (cB_ControllerSlotManagementMode.SelectedIndex == -1)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty("ControllerSlotManagementMode", cB_ControllerSlotManagementMode.SelectedIndex);
     }
 
     private void b_SlotFixNow_Click(object sender, RoutedEventArgs e)
@@ -283,14 +195,6 @@ public partial class ControllerPage : Page
         MainWindow.NavView_Navigate(MainWindow.layoutPage);
     }
 
-    private void cB_SCModeController_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty("SteamControllerMode", cB_SCModeController.SelectedIndex);
-    }
-
     private void Toggle_SteamControllerSupport_Toggled(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded)
@@ -305,14 +209,6 @@ public partial class ControllerPage : Page
             return;
 
         ManagerFactory.settingsManager.SetProperty("NetworkControllersEnabled", Toggle_NetworkControllers.IsOn);
-    }
-
-    private void cB_ControllerPlugBehavior_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty("ControllerPlugBehavior", cB_ControllerPlugBehavior.SelectedIndex);
     }
 
     private void Toggle_UncloakOnDisconnect_Toggled(object sender, RoutedEventArgs e)

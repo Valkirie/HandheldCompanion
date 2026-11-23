@@ -278,14 +278,15 @@ public partial class LayoutPage : Page
                 LayoutUpdated?.Invoke(currentTemplate.Layout);
 
                 // clear layout selection
-                cB_Layouts.SelectedValue = null;
+                if (DataContext is LayoutPageViewModel viewModel)
+                    viewModel.SelectedTemplate = null;
             }
         });
     }
 
     private async void ButtonApplyLayout_Click(object sender, RoutedEventArgs e)
     {
-        if (cB_Layouts.SelectedItem is LayoutTemplateViewModel layoutTemplateViewModel)
+        if (DataContext is LayoutPageViewModel { SelectedTemplate: { } layoutTemplateViewModel })
         {
             Task<ContentDialogResult> dialogTask = new Dialog(MainWindow.GetCurrent())
             {
@@ -392,11 +393,6 @@ public partial class LayoutPage : Page
                 }
                 break;
         }
-    }
-
-    private void cB_Layouts_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        ButtonApplyLayout.IsEnabled = cB_Layouts.SelectedIndex != -1;
     }
 
     private void CheckBoxDeviceLayouts_Checked(object sender, RoutedEventArgs e)

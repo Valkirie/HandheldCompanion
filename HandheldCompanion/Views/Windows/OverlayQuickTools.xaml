@@ -73,12 +73,12 @@
                     Margin="12,0,0,0"
                     VerticalAlignment="Center"
                     Orientation="Horizontal"
-                    Visibility="Collapsed">
+                    Visibility="{Binding ControllerBatteryVisibility}">
                     <ui:FontIcon
                         VerticalAlignment="Center"
                         FontSize="20"
                         Icon="{x:Static ui:SegoeFluentIcons.Game}" />
-                    <ItemsControl Name="ControllerBatteryEntries" VerticalAlignment="Center">
+                    <ItemsControl Name="ControllerBatteryEntries" VerticalAlignment="Center" ItemsSource="{Binding ControllerBatteries}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel Orientation="Horizontal" />

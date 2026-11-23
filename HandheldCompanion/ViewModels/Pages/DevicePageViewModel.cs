@@ -14,6 +14,7 @@ using HandheldCompanion.Watchers;
 using iNKORE.UI.WPF.Modern.Controls;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
@@ -72,6 +73,82 @@ namespace HandheldCompanion.ViewModels
                     return 1;
                 return 0;
             }
+            set
+            {
+                if (value < 0 || value > 2 || value == SecondColorSourceIndex)
+                    return;
+                bool wasAccent = ManagerFactory.settingsManager.GetBoolean("LEDSecondUseAccentColor");
+                if (value == 2)
+                {
+                    if (!wasAccent)
+                        ManagerFactory.settingsManager.SetProperty("LEDSecondColorSaved", ManagerFactory.settingsManager.GetString("LEDSecondColor"));
+                    ManagerFactory.settingsManager.SetProperty("LEDSecondUseAccentColor", true);
+                    ManagerFactory.settingsManager.SetProperty("LEDSecondColor", App.uiSettings.GetColorValue(global::Windows.UI.ViewManagement.UIColorType.Accent).ToString());
+                }
+                else if (wasAccent)
+                {
+                    ManagerFactory.settingsManager.SetProperty("LEDSecondUseAccentColor", false);
+                    string saved = ManagerFactory.settingsManager.GetString("LEDSecondColorSaved");
+                    if (!string.IsNullOrEmpty(saved))
+                        ManagerFactory.settingsManager.SetProperty("LEDSecondColor", saved);
+                }
+                ManagerFactory.settingsManager.SetProperty("LEDUseSecondColor", value != 1);
+            }
+        }
+
+        public string LightingLevelValue
+        {
+            get => ManagerFactory.settingsManager.GetInt("LEDSettingsLevel").ToString();
+            set
+            {
+                if (int.TryParse(value, out int level) && Enum.IsDefined(typeof(LEDLevel), level)
+                    && level != ManagerFactory.settingsManager.GetInt("LEDSettingsLevel"))
+                    ManagerFactory.settingsManager.SetProperty("LEDSettingsLevel", level);
+            }
+        }
+
+        public int LedDirectionIndex
+        {
+            get => ManagerFactory.settingsManager.GetInt("LEDDirection");
+            set { if (value >= 0 && value != LedDirectionIndex) ManagerFactory.settingsManager.SetProperty("LEDDirection", value); }
+        }
+
+        public int LedPresetIndex
+        {
+            get => ManagerFactory.settingsManager.GetInt("LEDPresetIndex");
+            set { if (value >= 0 && value < DeviceLEDPresets.Count && value != LedPresetIndex) ManagerFactory.settingsManager.SetProperty("LEDPresetIndex", value); }
+        }
+
+        public int BatteryBypassChargingModeIndex
+        {
+            get => ManagerFactory.settingsManager.GetInt("BatteryBypassChargingMode");
+            set { if (value >= 0 && value < DeviceBatteryBypassPresets.Count && value != BatteryBypassChargingModeIndex) ManagerFactory.settingsManager.SetProperty("BatteryBypassChargingMode", value); }
+        }
+
+        public int SensorSelectionIndex
+        {
+            get => ManagerFactory.settingsManager.GetInt("SensorSelection");
+            set { if (value >= 0 && value != SensorSelectionIndex) ManagerFactory.settingsManager.SetProperty("SensorSelection", value); }
+        }
+
+        public int SensorCalibrationModeIndex
+        {
+            get => ManagerFactory.settingsManager.GetInt("SensorCalibrationMode") == (int)(CalibrationMode.Stillness | CalibrationMode.SensorFusion) ? 1 : 0;
+            set
+            {
+                if (value < 0 || value > 1 || value == SensorCalibrationModeIndex)
+                    return;
+                CalibrationMode mode = CalibrationMode.Manual;
+                if (value == 1)
+                    mode = CalibrationMode.Stillness | CalibrationMode.SensorFusion;
+                ManagerFactory.settingsManager.SetProperty("SensorCalibrationMode", (int)mode);
+            }
+        }
+
+        public int DockedDisplayBehaviorIndex
+        {
+            get => ManagerFactory.settingsManager.GetInt("DockedDisplayBehavior");
+            set { if (value >= 0 && value != DockedDisplayBehaviorIndex) ManagerFactory.settingsManager.SetProperty("DockedDisplayBehavior", value); }
         }
 
         public bool IsLegionGoVisible => _isLegionGoVisible;
@@ -967,6 +1044,120 @@ namespace HandheldCompanion.ViewModels
         }
         #endregion
 
+        public bool EnhancedSleep
+        {
+            get => ManagerFactory.settingsManager.GetBoolean("EnhancedSleep");
+            set
+            {
+                if (value != EnhancedSleep)
+                {
+                    ManagerFactory.settingsManager.SetProperty("EnhancedSleep", value);
+                    OnPropertyChanged(nameof(EnhancedSleep));
+                }
+            }
+        }
+
+        public bool SuspendOnSleep
+        {
+            get => ManagerFactory.settingsManager.GetBoolean("SuspendOnSleep");
+            set
+            {
+                if (value != SuspendOnSleep)
+                {
+                    ManagerFactory.settingsManager.SetProperty("SuspendOnSleep", value);
+                    OnPropertyChanged(nameof(SuspendOnSleep));
+                }
+            }
+        }
+
+        public bool SleepHibernate
+        {
+            get => ManagerFactory.settingsManager.GetBoolean("SleepHibernate");
+            set
+            {
+                if (value != SleepHibernate)
+                {
+                    ManagerFactory.settingsManager.SetProperty("SleepHibernate", value);
+                    OnPropertyChanged(nameof(SleepHibernate));
+                }
+            }
+        }
+
+        public double SleepHibernateBatteryPercent
+        {
+            get => Math.Clamp(ManagerFactory.settingsManager.GetInt("SleepHibernateBatteryPercent"), 1, 50);
+            set
+            {
+                if (!double.IsFinite(value))
+                    return;
+                int percent = (int)Math.Clamp(Math.Round(value), 1, 50);
+                if (percent != ManagerFactory.settingsManager.GetInt("SleepHibernateBatteryPercent"))
+                    ManagerFactory.settingsManager.SetProperty("SleepHibernateBatteryPercent", percent);
+                OnPropertyChanged(nameof(SleepHibernateBatteryPercent));
+            }
+        }
+
+        private bool _refreshingSleepTimeChoices;
+        public IReadOnlyList<KeyValuePair<int, string>> SleepHibernateTimeChoices { get; private set; }
+            = CreateSleepHibernateTimeChoices(SleepPowerPolicy.NeverMinutes);
+
+        public int? SleepHibernateAtMinutes
+        {
+            get
+            {
+                int minutes = ManagerFactory.settingsManager.GetInt("SleepHibernateAtMinutes");
+                if (minutes >= 0 && minutes < 24 * 60)
+                    return minutes;
+                return SleepPowerPolicy.NeverMinutes;
+            }
+            set
+            {
+                // A combo can briefly clear its selection while its choices change; that is not a user choice.
+                if (_refreshingSleepTimeChoices || value is not int minutes || minutes < SleepPowerPolicy.NeverMinutes || minutes >= 24 * 60)
+                    return;
+                if (minutes != ManagerFactory.settingsManager.GetInt("SleepHibernateAtMinutes"))
+                {
+                    ManagerFactory.settingsManager.SetProperty("SleepHibernateAtMinutes", minutes);
+                    OnPropertyChanged(nameof(SleepHibernateAtMinutes));
+                }
+            }
+        }
+
+        internal static IReadOnlyList<KeyValuePair<int, string>> CreateSleepHibernateTimeChoices(int selectedMinutes)
+        {
+            List<KeyValuePair<int, string>> choices =
+            [
+                new(SleepPowerPolicy.NeverMinutes, Properties.Resources.DevicePage_SleepHibernateTimeNever)
+            ];
+            for (int hour = 0; hour < 24; hour++)
+                choices.Add(new(hour * 60, $"{hour:00}:00"));
+            if (selectedMinutes >= 0 && selectedMinutes < 24 * 60 && selectedMinutes % 60 != 0)
+                choices.Add(new(selectedMinutes, $"{selectedMinutes / 60:00}:{selectedMinutes % 60:00}"));
+            return choices;
+        }
+
+        private void RefreshSleepHibernateTimeChoices()
+        {
+            UIHelper.TryBeginInvoke(() =>
+            {
+                _refreshingSleepTimeChoices = true;
+                try
+                {
+                    int minutes = SleepHibernateAtMinutes ?? SleepPowerPolicy.NeverMinutes;
+                    if (!SleepHibernateTimeChoices.Any(choice => choice.Key == minutes))
+                    {
+                        SleepHibernateTimeChoices = CreateSleepHibernateTimeChoices(minutes);
+                        OnPropertyChanged(nameof(SleepHibernateTimeChoices));
+                    }
+                    OnPropertyChanged(nameof(SleepHibernateAtMinutes));
+                }
+                finally
+                {
+                    _refreshingSleepTimeChoices = false;
+                }
+            });
+        }
+
         // Known monitors section
         public KnownMonitorsViewModel KnownMonitors { get; } = new();
 
@@ -1109,6 +1300,20 @@ namespace HandheldCompanion.ViewModels
             SettingsManager_SettingValueChanged("LegionControllerMode", ManagerFactory.settingsManager.GetInt("LegionControllerMode"), false, true);
             SettingsManager_SettingValueChanged("ZotacGamingZoneVRAM", ManagerFactory.settingsManager.GetInt("ZotacGamingZoneVRAM"), false, true);
             SettingsManager_SettingValueChanged("BlockMsiClawWinGHotkey", ManagerFactory.settingsManager.GetBoolean("BlockMsiClawWinGHotkey"), false, true);
+            SettingsManager_SettingValueChanged("EnhancedSleep", ManagerFactory.settingsManager.GetBoolean("EnhancedSleep"), false, true);
+            SettingsManager_SettingValueChanged("SuspendOnSleep", ManagerFactory.settingsManager.GetBoolean("SuspendOnSleep"), false, true);
+            SettingsManager_SettingValueChanged("SleepHibernate", ManagerFactory.settingsManager.GetBoolean("SleepHibernate"), false, true);
+            SettingsManager_SettingValueChanged("SleepHibernateBatteryPercent", ManagerFactory.settingsManager.GetInt("SleepHibernateBatteryPercent"), false, true);
+            SettingsManager_SettingValueChanged("SleepHibernateAtMinutes", ManagerFactory.settingsManager.GetInt("SleepHibernateAtMinutes"), false, true);
+            UIHelper.TryBeginInvoke(() =>
+            {
+                OnPropertyChanged(nameof(LedDirectionIndex));
+                OnPropertyChanged(nameof(LedPresetIndex));
+                OnPropertyChanged(nameof(BatteryBypassChargingModeIndex));
+                OnPropertyChanged(nameof(SensorSelectionIndex));
+                OnPropertyChanged(nameof(SensorCalibrationModeIndex));
+                OnPropertyChanged(nameof(DockedDisplayBehaviorIndex));
+            });
         }
 
         private void CoreIsolationWatcher_StatusChanged(bool enabled)
@@ -1153,8 +1358,37 @@ namespace HandheldCompanion.ViewModels
 
         private void SettingsManager_SettingValueChanged(string name, object? value, bool temporary, bool initializing)
         {
+            UIHelper.TryBeginInvoke(() =>
+            {
+                switch (name)
+                {
+                    case "LEDSettingsLevel":
+                        if (Convert.ToInt32(value) == (int)LEDLevel.Breathing && HasSecondLEDSet)
+                        {
+                            ManagerFactory.settingsManager.SetProperty("LEDSecondSetBreathing", true);
+                            ManagerFactory.settingsManager.SetProperty("LEDSettingsLevel", (int)LEDLevel.SolidColor);
+                        }
+                        OnPropertyChanged(nameof(LightingLevelValue));
+                        break;
+                    case "LEDDirection": OnPropertyChanged(nameof(LedDirectionIndex)); break;
+                    case "LEDPresetIndex": OnPropertyChanged(nameof(LedPresetIndex)); break;
+                    case "BatteryBypassChargingMode": OnPropertyChanged(nameof(BatteryBypassChargingModeIndex)); break;
+                    case "SensorSelection": OnPropertyChanged(nameof(SensorSelectionIndex)); break;
+                    case "SensorCalibrationMode": OnPropertyChanged(nameof(SensorCalibrationModeIndex)); break;
+                    case "DockedDisplayBehavior": OnPropertyChanged(nameof(DockedDisplayBehaviorIndex)); break;
+                }
+            });
             switch (name)
             {
+                case "EnhancedSleep":
+                case "SuspendOnSleep":
+                case "SleepHibernate":
+                case "SleepHibernateBatteryPercent":
+                    UIHelper.TryBeginInvoke(() => OnPropertyChanged(name));
+                    break;
+                case "SleepHibernateAtMinutes":
+                    RefreshSleepHibernateTimeChoices();
+                    break;
                 case "BatteryChargeLimit":
                     // The setting is already updated, so the setter would skip notification.
                     OnPropertyChanged(nameof(BatteryChargeLimit));
@@ -1166,7 +1400,7 @@ namespace HandheldCompanion.ViewModels
                     UpdateAccentColorState(Convert.ToBoolean(value));
                     break;
                 case "LEDSettingsLevel":
-                    _ledSettingsLevel = (LEDLevel)Convert.ToInt32(value);
+                    _ledSettingsLevel = (LEDLevel)ManagerFactory.settingsManager.GetInt("LEDSettingsLevel");
                     NotifyLightingStateChanged();
                     break;
                 case "LEDUseSecondColor":

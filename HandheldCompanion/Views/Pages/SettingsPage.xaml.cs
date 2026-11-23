@@ -1,7 +1,5 @@
 using HandheldCompanion.Helpers;
-using HandheldCompanion.Localization;
 using HandheldCompanion.Managers;
-using HandheldCompanion.Managers.Desktop;
 using HandheldCompanion.Platforms;
 using HandheldCompanion.ViewModels;
 using HandheldCompanion.Views.Windows;
@@ -10,8 +8,6 @@ using iNKORE.UI.WPF.Modern.Controls;
 using iNKORE.UI.WPF.Modern.Helpers.Styles;
 using System;
 using System.Diagnostics;
-using System.Globalization;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using static HandheldCompanion.WinAPI;
@@ -33,14 +29,7 @@ public partial class SettingsPage : Page
         DataContext = ViewModel;
         InitializeComponent();
 
-        // Move culture loading to background thread
-        CultureInfo[] cultures = TranslationSource.ValidCultures;
-        cB_Language.ItemsSource = cultures;
-
-        // manage events
-        ManagerFactory.multimediaManager.ScreenConnected += MultimediaManager_ScreenConnected;
-        ManagerFactory.multimediaManager.ScreenDisconnected += MultimediaManager_ScreenDisconnected;
-        ManagerFactory.multimediaManager.Initialized += MultimediaManager_Initialized;
+        ViewModel.LanguageChanged += RefreshLanguage;
 
         // raise events
         switch (ManagerFactory.platformManager.Status)
@@ -89,7 +78,6 @@ public partial class SettingsPage : Page
         SettingsManager_SettingValueChanged("CloseMinimises", ManagerFactory.settingsManager.GetString("CloseMinimises"), false, true);
         SettingsManager_SettingValueChanged("DesktopLayoutOnStart", ManagerFactory.settingsManager.GetString("DesktopLayoutOnStart"), false, true);
         SettingsManager_SettingValueChanged("ToastEnable", ManagerFactory.settingsManager.GetString("ToastEnable"), false, true);
-        SettingsManager_SettingValueChanged("CurrentCulture", ManagerFactory.settingsManager.GetString("CurrentCulture"), false, true);
         SettingsManager_SettingValueChanged("PlatformRTSSEnabled", ManagerFactory.settingsManager.GetString("PlatformRTSSEnabled"), false, true);
         SettingsManager_SettingValueChanged("QuickToolsLocation", ManagerFactory.settingsManager.GetString("QuickToolsLocation"), false, true);
         SettingsManager_SettingValueChanged("QuickToolsAutoHide", ManagerFactory.settingsManager.GetString("QuickToolsAutoHide"), false, true);
@@ -120,65 +108,6 @@ public partial class SettingsPage : Page
     private void PlatformManager_Initialized()
     {
         QueryPlatforms();
-    }
-
-    private void MultimediaManager_ScreenConnected(DesktopScreen screen)
-    {
-        // UI thread
-        UIHelper.TryBeginInvoke(() =>
-        {
-            int idx = -1;
-            foreach (DesktopScreen desktopScreen in cB_QuickToolsDevicePath.Items.OfType<DesktopScreen>())
-            {
-                if (desktopScreen.DevicePath.Equals(screen.DevicePath))
-                    idx = cB_QuickToolsDevicePath.Items.IndexOf(desktopScreen);
-            }
-
-            if (idx != -1)
-                cB_QuickToolsDevicePath.Items[idx] = screen;
-            else
-                cB_QuickToolsDevicePath.Items.Add(screen);
-        });
-    }
-
-    private void MultimediaManager_ScreenDisconnected(DesktopScreen screen)
-    {
-        // UI thread
-        UIHelper.TryBeginInvoke(() =>
-        {
-            // check if current target was disconnected
-            if (cB_QuickToolsDevicePath.SelectedItem is DesktopScreen targetScreen)
-                if (targetScreen.DevicePath.Equals(screen.DevicePath))
-                    cB_QuickToolsDevicePath.SelectedIndex = 0;
-
-            int idx = -1;
-            foreach (DesktopScreen desktopScreen in cB_QuickToolsDevicePath.Items.OfType<DesktopScreen>())
-            {
-                if (desktopScreen.DevicePath.Equals(screen.DevicePath))
-                    idx = cB_QuickToolsDevicePath.Items.IndexOf(desktopScreen);
-            }
-
-            if (idx != -1)
-                cB_QuickToolsDevicePath.Items.RemoveAt(idx);
-        });
-    }
-
-    private void MultimediaManager_Initialized()
-    {
-        string DevicePath = ManagerFactory.settingsManager.GetString("QuickToolsDevicePath");
-        string DeviceName = ManagerFactory.settingsManager.GetString("QuickToolsDeviceName");
-
-        // UI thread
-        UIHelper.TryBeginInvoke(() =>
-        {
-            DesktopScreen? selectedScreen = cB_QuickToolsDevicePath.Items.OfType<DesktopScreen>()
-                .FirstOrDefault(screen => screen.DevicePath.Equals(DevicePath) || screen.FriendlyName.Equals(DeviceName));
-
-            if (selectedScreen != null)
-                cB_QuickToolsDevicePath.SelectedItem = selectedScreen;
-            else
-                cB_QuickToolsDevicePath.SelectedIndex = 0;
-        });
     }
 
     public SettingsPage(string? Tag) : this()
@@ -251,14 +180,6 @@ public partial class SettingsPage : Page
                     break;
                 case "ToastEnable":
                     Toggle_Notification.IsOn = Convert.ToBoolean(value);
-                    break;
-                case "CurrentCulture":
-                    string cultureName = value as string ?? string.Empty;
-                    cB_Language.SelectedItem = cultureName switch
-                    {
-                        "" => TranslationSource.Instance.CurrentCulture,
-                        _ => new CultureInfo(cultureName)
-                    };
                     break;
                 case "PlatformRTSSEnabled":
                     Toggle_RTSS.IsOn = Convert.ToBoolean(value);
@@ -334,9 +255,7 @@ public partial class SettingsPage : Page
     {
         // manage events
         ManagerFactory.settingsManager.SettingValueChanged -= SettingsManager_SettingValueChanged;
-        ManagerFactory.multimediaManager.ScreenConnected -= MultimediaManager_ScreenConnected;
-        ManagerFactory.multimediaManager.ScreenDisconnected -= MultimediaManager_ScreenDisconnected;
-        ManagerFactory.multimediaManager.Initialized -= MultimediaManager_Initialized;
+        ViewModel.LanguageChanged -= RefreshLanguage;
         ViewModel.Dispose();
     }
 
@@ -396,22 +315,7 @@ public partial class SettingsPage : Page
         ManagerFactory.settingsManager.SetProperty("DesktopLayoutOnStart", Toggle_DesktopLayoutOnStart.IsOn);
     }
 
-    private void cB_Language_SelectionChanged(object? sender, SelectionChangedEventArgs? e)
-    {
-        var culture = (CultureInfo)cB_Language.SelectedItem;
-
-        if (culture is null)
-            return;
-
-        if (!IsLoaded)
-            return;
-
-        ManagerFactory.settingsManager.SetProperty("CurrentCulture", culture.Name);
-
-        Localization.TranslationSource.Instance.CurrentCulture = CultureInfo.GetCultureInfo(culture.Name);
-
-        NavigationService?.Refresh();
-    }
+    private void RefreshLanguage() => NavigationService?.Refresh();
 
     private void Toggle_Notification_Toggled(object? sender, RoutedEventArgs? e)
     {
@@ -551,17 +455,6 @@ public partial class SettingsPage : Page
         ManagerFactory.settingsManager.SetProperty("UISounds", Toggle_UISounds.IsOn);
     }
 
-    private void cB_QuickToolsDevicePath_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-            return;
-
-        if (cB_QuickToolsDevicePath.SelectedItem is DesktopScreen desktopScreen)
-        {
-            ManagerFactory.settingsManager.SetProperty("QuickToolsDeviceName", desktopScreen.FriendlyName);
-            ManagerFactory.settingsManager.SetProperty("QuickToolsDevicePath", desktopScreen.DevicePath);
-        }
-    }
 
     private void cB_Priority_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {

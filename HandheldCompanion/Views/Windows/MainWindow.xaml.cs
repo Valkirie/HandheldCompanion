@@ -1379,6 +1379,8 @@ public partial class MainWindow : GamepadWindow
             fullScreenExperienceMonitor.FseStateChanged -= FullScreenExperienceMonitor_FseStateChanged;
             fullScreenExperienceMonitor.Dispose();
 
+            await Task.Run(QuickSleep.Stop).ConfigureAwait(false);
+
             // wait until all managers have initialized
             if (ManagerFactory.Managers.Any(manager => manager.Status.HasFlag(ManagerStatus.Initializing)))
             {

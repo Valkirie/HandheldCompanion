@@ -17,6 +17,17 @@ namespace HandheldCompanion.ViewModels
     {
         private ObservableCollection<LayoutTemplateViewModel> layoutList = [];
         public ListCollectionView LayoutCollectionView { get; set; }
+        private LayoutTemplateViewModel? selectedTemplate;
+        public LayoutTemplateViewModel? SelectedTemplate
+        {
+            get => selectedTemplate;
+            set
+            {
+                if (SetProperty(ref selectedTemplate, value))
+                    OnPropertyChanged(nameof(CanApplyTemplate));
+            }
+        }
+        public bool CanApplyTemplate => SelectedTemplate is not null;
 
         public LayoutPageViewModel(LayoutPage layoutPage)
         {

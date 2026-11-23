@@ -27,25 +27,6 @@ namespace HandheldCompanion.Properties {
         private static global::System.Resources.ResourceManager resourceMan;
         
         private static global::System.Globalization.CultureInfo resourceCulture;
-        public static string SettingsPage_LargerText => ResourceManager.GetString("SettingsPage_LargerText", resourceCulture);
-        public static string SettingsPage_LargerTextDesc => ResourceManager.GetString("SettingsPage_LargerTextDesc", resourceCulture);
-        public static string SettingsPage_LargerTextFailed => ResourceManager.GetString("SettingsPage_LargerTextFailed", resourceCulture);
-        public static string TextInput_KeyboardFallback => ResourceManager.GetString("TextInput_KeyboardFallback", resourceCulture);
-        public static string TextInput_KeyboardFailed => ResourceManager.GetString("TextInput_KeyboardFailed", resourceCulture);
-        public static string Hint_PawnIOMissing => ResourceManager.GetString("Hint_PawnIOMissing", resourceCulture);
-        public static string Hint_PawnIOMissingDesc => ResourceManager.GetString("Hint_PawnIOMissingDesc", resourceCulture);
-        public static string Hint_PawnIOHelp => ResourceManager.GetString("Hint_PawnIOHelp", resourceCulture);
-        public static string Hint_PawnIOHelpFailed => ResourceManager.GetString("Hint_PawnIOHelpFailed", resourceCulture);
-        public static string Hint_SteamRecoveryConfirm => ResourceManager.GetString("Hint_SteamRecoveryConfirm", resourceCulture);
-        public static string Hint_SteamRecoveryProgress => ResourceManager.GetString("Hint_SteamRecoveryProgress", resourceCulture);
-        public static string Hint_SteamRecoveryFailed => ResourceManager.GetString("Hint_SteamRecoveryFailed", resourceCulture);
-        public static string InputMode_NoController => ResourceManager.GetString("InputMode_NoController", resourceCulture);
-        public static string InputMode_Desktop => ResourceManager.GetString("InputMode_Desktop", resourceCulture);
-        public static string Welcome_StagedChoices => ResourceManager.GetString("Welcome_StagedChoices", resourceCulture);
-        public static string Welcome_RestartPending => ResourceManager.GetString("Welcome_RestartPending", resourceCulture);
-        public static string Welcome_RestartNow => ResourceManager.GetString("Welcome_RestartNow", resourceCulture);
-        public static string Welcome_ApplyFailed => ResourceManager.GetString("Welcome_ApplyFailed", resourceCulture);
-        public static string Welcome_Finish => ResourceManager.GetString("Welcome_Finish", resourceCulture);
         
         [global::System.Diagnostics.CodeAnalysis.SuppressMessageAttribute("Microsoft.Performance", "CA1811:AvoidUncalledPrivateCode")]
         internal Resources() {
@@ -1957,6 +1938,78 @@ namespace HandheldCompanion.Properties {
         public static string DevicePage_SensorCalibration_Button {
             get {
                 return ResourceManager.GetString("DevicePage_SensorCalibration_Button", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Hibernate while asleep.
+        /// </summary>
+        public static string DevicePage_SleepHibernate {
+            get {
+                return ResourceManager.GetString("DevicePage_SleepHibernate", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Critical battery level.
+        /// </summary>
+        public static string DevicePage_SleepHibernateBattery {
+            get {
+                return ResourceManager.GetString("DevicePage_SleepHibernateBattery", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to While asleep on battery, hibernate when the battery reaches this percent..
+        /// </summary>
+        public static string DevicePage_SleepHibernateBatteryDesc {
+            get {
+                return ResourceManager.GetString("DevicePage_SleepHibernateBatteryDesc", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Only applies while the device sleeps on battery. For hibernate while awake, use the Windows power settings. The minimum delay for a chosen clock time is 1 hour after sleep entry. Enabling this may turn on Windows hibernation, which reserves disk space (hiberfil.sys)..
+        /// </summary>
+        public static string DevicePage_SleepHibernateDesc {
+            get {
+                return ResourceManager.GetString("DevicePage_SleepHibernateDesc", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Hibernate at.
+        /// </summary>
+        public static string DevicePage_SleepHibernateTime {
+            get {
+                return ResourceManager.GetString("DevicePage_SleepHibernateTime", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Optional clock time. Minimum delay is 1 hour: if sleep starts less than 1 hour before this time, hibernate happens 1 hour after sleep entry. Never leaves the Windows hibernate timeout unchanged..
+        /// </summary>
+        public static string DevicePage_SleepHibernateTimeDesc {
+            get {
+                return ResourceManager.GetString("DevicePage_SleepHibernateTimeDesc", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Never.
+        /// </summary>
+        public static string DevicePage_SleepHibernateTimeNever {
+            get {
+                return ResourceManager.GetString("DevicePage_SleepHibernateTimeNever", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pause the selected game when the device sleeps and resume it on wake. A per-profile setting overrides this. Games with detected anti-cheat are skipped unless the profile explicitly enables it..
+        /// </summary>
+        public static string DevicePage_SuspendOnSleepDesc {
+            get {
+                return ResourceManager.GetString("DevicePage_SuspendOnSleepDesc", resourceCulture);
             }
         }
         
@@ -5363,6 +5416,42 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Installation help.
+        /// </summary>
+        public static string Hint_PawnIOHelp {
+            get {
+                return ResourceManager.GetString("Hint_PawnIOHelp", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Could not open installation help. Rerun the HC installer to install PawnIO, or visit https://pawnio.eu/..
+        /// </summary>
+        public static string Hint_PawnIOHelpFailed {
+            get {
+                return ResourceManager.GetString("Hint_PawnIOHelpFailed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to PawnIO is not installed.
+        /// </summary>
+        public static string Hint_PawnIOMissing {
+            get {
+                return ResourceManager.GetString("Hint_PawnIOMissing", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to AMD low-level RyzenSMU controls require PawnIO. Install it using the HC installer or the official PawnIO website. Other HC features remain available..
+        /// </summary>
+        public static string Hint_PawnIOMissingDesc {
+            get {
+                return ResourceManager.GetString("Hint_PawnIOMissingDesc", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to ASUS services are running.
         /// </summary>
         public static string Hint_RogAllyServiceCheck {
@@ -5431,6 +5520,33 @@ namespace HandheldCompanion.Properties {
         public static string Hint_SteamInputReadme {
             get {
                 return ResourceManager.GetString("Hint_SteamInputReadme", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to HC will stop Steam, disable its desktop controller configuration, and restart Steam. This may interrupt active Steam sessions. Save your work and close running games before continuing..
+        /// </summary>
+        public static string Hint_SteamRecoveryConfirm {
+            get {
+                return ResourceManager.GetString("Hint_SteamRecoveryConfirm", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Steam recovery did not finish. Check the log, restart Steam manually if needed, and retry the original action. A saved configuration backup has the .hc.bak suffix..
+        /// </summary>
+        public static string Hint_SteamRecoveryFailed {
+            get {
+                return ResourceManager.GetString("Hint_SteamRecoveryFailed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Updating the Steam desktop controller configuration and restarting Steam….
+        /// </summary>
+        public static string Hint_SteamRecoveryProgress {
+            get {
+                return ResourceManager.GetString("Hint_SteamRecoveryProgress", resourceCulture);
             }
         }
         
@@ -6728,6 +6844,24 @@ namespace HandheldCompanion.Properties {
         public static string IController_ControllerIndex {
             get {
                 return ResourceManager.GetString("IController_ControllerIndex", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Desktop layout is active. Use your mapped mouse and keyboard controls, or switch back to gamepad mode..
+        /// </summary>
+        public static string InputMode_Desktop {
+            get {
+                return ResourceManager.GetString("InputMode_Desktop", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No controller selected. Connect or select a controller on the Controller page..
+        /// </summary>
+        public static string InputMode_NoController {
+            get {
+                return ResourceManager.GetString("InputMode_NoController", resourceCulture);
             }
         }
         
@@ -9261,6 +9395,15 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Device settings ({0}).
+        /// </summary>
+        public static string OverrideMode_UseDeviceSettings {
+            get {
+                return ResourceManager.GetString("OverrideMode_UseDeviceSettings", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Power profile ({0}).
         /// </summary>
         public static string OverrideMode_UsePowerProfile {
@@ -11097,11 +11240,29 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Off.
+        /// </summary>
+        public static string ProfilesPage_Off {
+            get {
+                return ResourceManager.GetString("ProfilesPage_Off", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to OK.
         /// </summary>
         public static string ProfilesPage_OK {
             get {
                 return ResourceManager.GetString("ProfilesPage_OK", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to On.
+        /// </summary>
+        public static string ProfilesPage_On {
+            get {
+                return ResourceManager.GetString("ProfilesPage_On", resourceCulture);
             }
         }
         
@@ -11646,7 +11807,7 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Pause the active application when the system enters or exits standby state.
+        ///   Looks up a localized string similar to Overrides the global setting for this game. Enabling this on a game with anti-cheat can look like tampering and may risk a ban..
         /// </summary>
         public static string ProfilesPage_SuspendOnSleepDesc {
             get {
@@ -13250,6 +13411,33 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Larger text.
+        /// </summary>
+        public static string SettingsPage_LargerText {
+            get {
+                return ResourceManager.GetString("SettingsPage_LargerText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Increase interface text size for handheld reading. Changes apply immediately and are saved for the next launch..
+        /// </summary>
+        public static string SettingsPage_LargerTextDesc {
+            get {
+                return ResourceManager.GetString("SettingsPage_LargerTextDesc", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The text-size preference could not be saved. The previous preference has been restored..
+        /// </summary>
+        public static string SettingsPage_LargerTextFailed {
+            get {
+                return ResourceManager.GetString("SettingsPage_LargerTextFailed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Last checked: .
         /// </summary>
         public static string SettingsPage_LastChecked {
@@ -14015,6 +14203,24 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The keyboard could not be opened. Retry selecting the field or use the keyboard tool in QuickTools..
+        /// </summary>
+        public static string TextInput_KeyboardFailed {
+            get {
+                return ResourceManager.GetString("TextInput_KeyboardFailed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The Windows keyboard did not open. Use the HC keyboard; B dismisses it..
+        /// </summary>
+        public static string TextInput_KeyboardFallback {
+            get {
+                return ResourceManager.GetString("TextInput_KeyboardFallback", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Controller is now cloaked and inputs forwarded to virtual controller.
         /// </summary>
         public static string ToastNewControllerEx {
@@ -14110,6 +14316,51 @@ namespace HandheldCompanion.Properties {
         public static string WarningElevated {
             get {
                 return ResourceManager.GetString("WarningElevated", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Some choices could not be applied. Some changes may already have taken effect. Review the log and retry Finish..
+        /// </summary>
+        public static string Welcome_ApplyFailed {
+            get {
+                return ResourceManager.GetString("Welcome_ApplyFailed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Finish.
+        /// </summary>
+        public static string Welcome_Finish {
+            get {
+                return ResourceManager.GetString("Welcome_Finish", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Restart the device after Finish.
+        /// </summary>
+        public static string Welcome_RestartNow {
+            get {
+                return ResourceManager.GetString("Welcome_RestartNow", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to These choices require a restart after applying. You can restart on Finish or restart manually later..
+        /// </summary>
+        public static string Welcome_RestartPending {
+            get {
+                return ResourceManager.GetString("Welcome_RestartPending", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Choices apply only when you finish. Skip discards your choices..
+        /// </summary>
+        public static string Welcome_StagedChoices {
+            get {
+                return ResourceManager.GetString("Welcome_StagedChoices", resourceCulture);
             }
         }
         

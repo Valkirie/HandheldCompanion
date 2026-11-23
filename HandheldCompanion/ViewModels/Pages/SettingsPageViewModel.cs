@@ -1,4 +1,6 @@
 using HandheldCompanion.Helpers;
+using HandheldCompanion.Localization;
+using HandheldCompanion.Managers.Desktop;
 using HandheldCompanion.Managers;
 using HandheldCompanion.Misc;
 using HandheldCompanion.Utils;
@@ -7,6 +9,8 @@ using HandheldCompanion.Views;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Data;
@@ -16,6 +20,96 @@ namespace HandheldCompanion.ViewModels
 {
     public class SettingsPageViewModel : BaseViewModel
     {
+        public CultureInfo[] Languages { get; } = TranslationSource.ValidCultures;
+        public event Action? LanguageChanged;
+        private bool refreshingChoices;
+        public CultureInfo SelectedLanguage
+        {
+            get
+            {
+                string name = ManagerFactory.settingsManager.GetString("CurrentCulture");
+                return Languages.FirstOrDefault(culture => culture.Name == name) ?? TranslationSource.Instance.CurrentCulture;
+            }
+            set
+            {
+                if (refreshingChoices || value is null || value.Equals(SelectedLanguage))
+                    return;
+                ManagerFactory.settingsManager.SetProperty("CurrentCulture", value.Name);
+                TranslationSource.Instance.CurrentCulture = value;
+                OnPropertyChanged(nameof(SelectedLanguage));
+                LanguageChanged?.Invoke();
+            }
+        }
+
+        public ObservableCollection<DesktopScreen> QuickToolsScreens { get; } = [];
+        private DesktopScreen? selectedQuickToolsScreen;
+        public DesktopScreen? SelectedQuickToolsScreen
+        {
+            get => selectedQuickToolsScreen;
+            set
+            {
+                if (refreshingChoices || value is null || !SetProperty(ref selectedQuickToolsScreen, value))
+                    return;
+                ManagerFactory.settingsManager.SetProperty("QuickToolsDeviceName", value.FriendlyName);
+                ManagerFactory.settingsManager.SetProperty("QuickToolsDevicePath", value.DevicePath);
+            }
+        }
+
+        private void ScreenConnected(DesktopScreen screen) => UIHelper.TryBeginInvoke(() =>
+        {
+            refreshingChoices = true;
+            try
+            {
+                DesktopScreen? previous = QuickToolsScreens.FirstOrDefault(item => item.DevicePath == screen.DevicePath);
+                if (previous is null)
+                    QuickToolsScreens.Add(screen);
+                else
+                    QuickToolsScreens[QuickToolsScreens.IndexOf(previous)] = screen;
+                SelectQuickToolsScreen();
+            }
+            finally { refreshingChoices = false; }
+        });
+
+        private void ScreenDisconnected(DesktopScreen screen) => UIHelper.TryBeginInvoke(() =>
+        {
+            refreshingChoices = true;
+            try
+            {
+                DesktopScreen? previous = QuickToolsScreens.FirstOrDefault(item => item.DevicePath == screen.DevicePath);
+                if (previous is not null)
+                    QuickToolsScreens.Remove(previous);
+                SelectQuickToolsScreen();
+            }
+            finally { refreshingChoices = false; }
+        });
+
+        private void SelectQuickToolsScreen()
+        {
+            string path = ManagerFactory.settingsManager.GetString("QuickToolsDevicePath");
+            string name = ManagerFactory.settingsManager.GetString("QuickToolsDeviceName");
+            selectedQuickToolsScreen = QuickToolsScreens.FirstOrDefault(screen => screen.DevicePath == path)
+                ?? QuickToolsScreens.FirstOrDefault(screen => screen.FriendlyName == name)
+                ?? QuickToolsScreens.FirstOrDefault();
+            OnPropertyChanged(nameof(SelectedQuickToolsScreen));
+        }
+
+        private void RefreshChoices() => UIHelper.TryBeginInvoke(() =>
+        {
+            refreshingChoices = true;
+            try
+            {
+                SelectQuickToolsScreen();
+                OnPropertyChanged(nameof(SelectedLanguage));
+            }
+            finally { refreshingChoices = false; }
+        });
+
+        private void ChoiceSettingChanged(string name, object? value, bool temporary, bool initializing)
+        {
+            if (name is "CurrentCulture" or "QuickToolsDeviceName" or "QuickToolsDevicePath")
+                RefreshChoices();
+        }
+
         #region Update status
 
         private string _updateStatusText = Properties.Resources.SettingsPage_UpToDate;
@@ -138,6 +232,14 @@ namespace HandheldCompanion.ViewModels
 
         public SettingsPageViewModel()
         {
+            ManagerFactory.multimediaManager.ScreenConnected += ScreenConnected;
+            ManagerFactory.multimediaManager.ScreenDisconnected += ScreenDisconnected;
+            ManagerFactory.multimediaManager.Initialized += RefreshChoices;
+            ManagerFactory.settingsManager.Initialized += RefreshChoices;
+            ManagerFactory.settingsManager.SettingValueChanged += ChoiceSettingChanged;
+            foreach (DesktopScreen screen in ManagerFactory.multimediaManager.AllScreens.Values)
+                ScreenConnected(screen);
+            RefreshChoices();
             BindingOperations.EnableCollectionSynchronization(UpdateFiles, _collectionLock);
 
             CheckUpdateCommand = new DelegateCommand(async () => await UpdateManager.StartProcess(false));
@@ -405,6 +507,11 @@ namespace HandheldCompanion.ViewModels
         {
             if (disposing)
             {
+                ManagerFactory.multimediaManager.ScreenConnected -= ScreenConnected;
+                ManagerFactory.multimediaManager.ScreenDisconnected -= ScreenDisconnected;
+                ManagerFactory.multimediaManager.Initialized -= RefreshChoices;
+                ManagerFactory.settingsManager.Initialized -= RefreshChoices;
+                ManagerFactory.settingsManager.SettingValueChanged -= ChoiceSettingChanged;
                 UpdateManager.Updated -= UpdateManager_Updated;
                 DSUServer.Started -= DSUServer_Started;
                 DSUServer.Stopped -= DSUServer_Stopped;

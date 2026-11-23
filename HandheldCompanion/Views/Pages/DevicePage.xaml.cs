@@ -68,26 +68,20 @@ namespace HandheldCompanion.Views.Pages
             SettingsManager_SettingValueChanged("ConfigurableTDPOverrideUp", ManagerFactory.settingsManager.GetString("ConfigurableTDPOverrideUp"), false, true);
             SettingsManager_SettingValueChanged("LEDSettingsEnabled", ManagerFactory.settingsManager.GetString("LEDSettingsEnabled"), false, true);
             SettingsManager_SettingValueChanged("LEDSettingsUseAccentColor", ManagerFactory.settingsManager.GetString("LEDSettingsUseAccentColor"), false, true);
-            SettingsManager_SettingValueChanged("LEDSettingsLevel", ManagerFactory.settingsManager.GetString("LEDSettingsLevel"), false, true);
             SettingsManager_SettingValueChanged("LEDBrightness", ManagerFactory.settingsManager.GetString("LEDBrightness"), false, true);
             SettingsManager_SettingValueChanged("LEDSpeed", ManagerFactory.settingsManager.GetString("LEDSpeed"), false, true);
-            SettingsManager_SettingValueChanged("LEDDirection", ManagerFactory.settingsManager.GetString("LEDDirection"), false, true);
             SettingsManager_SettingValueChanged("LEDMainColor", ManagerFactory.settingsManager.GetString("LEDMainColor"), false, true);
             SettingsManager_SettingValueChanged("LEDSecondColor", ManagerFactory.settingsManager.GetString("LEDSecondColor"), false, true);
             SettingsManager_SettingValueChanged("LEDAmbilightVerticalBlackBarDetection", ManagerFactory.settingsManager.GetString("LEDAmbilightVerticalBlackBarDetection"), false, true);
             SettingsManager_SettingValueChanged("LEDUseSecondColor", ManagerFactory.settingsManager.GetString("LEDUseSecondColor"), false, true);
             SettingsManager_SettingValueChanged("LEDSecondUseAccentColor", ManagerFactory.settingsManager.GetString("LEDSecondUseAccentColor"), false, true);
             SettingsManager_SettingValueChanged("LEDSecondSetBreathing", ManagerFactory.settingsManager.GetString("LEDSecondSetBreathing"), false, true);
-            SettingsManager_SettingValueChanged("LEDPresetIndex", ManagerFactory.settingsManager.GetString("LEDPresetIndex"), false, true);
             SettingsManager_SettingValueChanged("LegionControllerPassthrough", ManagerFactory.settingsManager.GetString("LegionControllerPassthrough"), false, true);
             SettingsManager_SettingValueChanged("LegionControllerSwap", ManagerFactory.settingsManager.GetString("LegionControllerSwap"), false, true);
             SettingsManager_SettingValueChanged("LegionControllerGyroIndex", ManagerFactory.settingsManager.GetString("LegionControllerGyroIndex"), false, true);
             SettingsManager_SettingValueChanged("ZotacGamingZoneVRAM", ManagerFactory.settingsManager.GetString("ZotacGamingZoneVRAM"), false, true);
             SettingsManager_SettingValueChanged("BatteryChargeLimit", ManagerFactory.settingsManager.GetString("BatteryChargeLimit"), false, true);
             SettingsManager_SettingValueChanged("BatteryChargeLimitPercent", ManagerFactory.settingsManager.GetString("BatteryChargeLimitPercent"), false, true);
-            SettingsManager_SettingValueChanged("BatteryBypassChargingMode", ManagerFactory.settingsManager.GetString("BatteryBypassChargingMode"), false, true);
-            SettingsManager_SettingValueChanged("SensorSelection", ManagerFactory.settingsManager.GetString("SensorSelection"), false, true);
-            SettingsManager_SettingValueChanged("SensorCalibrationMode", ManagerFactory.settingsManager.GetString("SensorCalibrationMode"), false, true);
             SettingsManager_SettingValueChanged("SensorPlacement", ManagerFactory.settingsManager.GetString("SensorPlacement"), false, true);
             SettingsManager_SettingValueChanged("SensorPlacementUpsideDown", ManagerFactory.settingsManager.GetString("SensorPlacementUpsideDown"), false, true);
             SettingsManager_SettingValueChanged("RyzenAdjCoAll", ManagerFactory.settingsManager.GetString("RyzenAdjCoAll"), false, true);
@@ -95,8 +89,6 @@ namespace HandheldCompanion.Views.Pages
             SettingsManager_SettingValueChanged("MsrUndervoltCore", ManagerFactory.settingsManager.GetString("MsrUndervoltCore"), false, true);
             SettingsManager_SettingValueChanged("MsrUndervoltGpu", ManagerFactory.settingsManager.GetString("MsrUndervoltGpu"), false, true);
             SettingsManager_SettingValueChanged("MsrUndervoltSoc", ManagerFactory.settingsManager.GetString("MsrUndervoltSoc"), false, true);
-            SettingsManager_SettingValueChanged("EnhancedSleep", ManagerFactory.settingsManager.GetString("EnhancedSleep"), false, true);
-            SettingsManager_SettingValueChanged("DockedDisplayBehavior", ManagerFactory.settingsManager.GetString("DockedDisplayBehavior"), false, true);
         }
 
         public void Dispose()
@@ -131,38 +123,11 @@ namespace HandheldCompanion.Views.Pages
                         if (MatchAccentColor.IsOn)
                             SetAccentColor();
                         break;
-                    case "LEDSettingsLevel":
-                        {
-                            // Migrate the old whole-device breathing setting to secondary-only breathing.
-                            if (Convert.ToInt32(value) == (int)LEDLevel.Breathing && HasSecondLEDSet)
-                            {
-                                ManagerFactory.settingsManager.SetProperty("LEDSecondSetBreathing", true);
-                                ManagerFactory.settingsManager.SetProperty("LEDSettingsLevel", (int)LEDLevel.SolidColor);
-                                break;
-                            }
-
-                            foreach (Control control in LEDSettingsLevel.Items)
-                            {
-                                if (control is not ComboBoxItem)
-                                    continue;
-
-                                ComboBoxItem comboBoxItem = (ComboBoxItem)control;
-                                if (Convert.ToInt32(comboBoxItem.Tag) == Convert.ToInt32(value))
-                                {
-                                    LEDSettingsLevel.SelectedItem = comboBoxItem;
-                                    break;
-                                }
-                            }
-                        }
-                        break;
                     case "LEDBrightness":
                         SliderLEDBrightness.Value = Convert.ToDouble(value);
                         break;
                     case "LEDSpeed":
                         SliderLEDSpeed.Value = Convert.ToDouble(value);
-                        break;
-                    case "LEDDirection":
-                        LEDDirection.SelectedIndex = Convert.ToInt32(value);
                         break;
                     case "LEDMainColor":
                         MainColorPicker.SelectedColor = (Color)ColorConverter.ConvertFromString(Convert.ToString(value));
@@ -183,27 +148,11 @@ namespace HandheldCompanion.Views.Pages
                     case "LEDSecondSetBreathing":
                         Toggle_SecondSetBreathing.IsOn = Convert.ToBoolean(value);
                         break;
-                    case "LEDPresetIndex":
-                        int presetIndex = Convert.ToInt32(value);
-                        if (presetIndex < IDevice.GetCurrent().LEDPresets.Count)
-                        {
-                            LedPresetsComboBox.SelectedIndex = presetIndex;
-                        }
-                        break;
                     case "BatteryChargeLimit":
                         Toggle_BatteryChargeLimit.IsOn = Convert.ToBoolean(value);
                         break;
                     case "BatteryChargeLimitPercent":
                         Slider_BatteryChargeLimitPercent.Value = Convert.ToInt32(value);
-                        break;
-                    case "BatteryBypassChargingMode":
-                        CB_BatteryBypassCharging.SelectedIndex = Convert.ToInt32(value);
-                        break;
-                    case "SensorSelection":
-                        cB_SensorSelection.SelectedIndex = Convert.ToInt32(value);
-                        break;
-                    case "SensorCalibrationMode":
-                        cB_SensorCalibrationMode.SelectedIndex = Convert.ToInt32(value) == (int)(CalibrationMode.Stillness | CalibrationMode.SensorFusion) ? 1 : 0;
                         break;
                     case "SensorPlacement":
                         UpdateUI_SensorPlacement(Convert.ToInt32(value));
@@ -225,12 +174,6 @@ namespace HandheldCompanion.Views.Pages
                         break;
                     case "MsrUndervoltSoc":
                         NumberBox_SetMsrSoc.Value = Convert.ToInt32(value);
-                        break;
-                    case "EnhancedSleep":
-                        Toggle_EnhancedSleep.IsOn = Convert.ToBoolean(value);
-                        break;
-                    case "DockedDisplayBehavior":
-                        cB_DockedDisplayBehavior.SelectedIndex = Convert.ToInt32(value);
                         break;
                 }
             });
@@ -379,26 +322,6 @@ namespace HandheldCompanion.Views.Pages
                 ApplyAccentColor(false);
         }
 
-        private void LEDSettingsLevel_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (!IsLoaded)
-                return;
-
-            ComboBoxItem comboBoxItem = (ComboBoxItem)LEDSettingsLevel.SelectedItem;
-            int level = Convert.ToInt32(comboBoxItem.Tag);
-
-            ManagerFactory.settingsManager.SetProperty("LEDSettingsLevel", level);
-        }
-
-        private void LEDOEMPreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (!IsLoaded)
-                return;
-
-            int selectedIndex = LedPresetsComboBox.SelectedIndex;
-            ManagerFactory.settingsManager.SetProperty("LEDPresetIndex", selectedIndex);
-        }
-
         private void MainColorPicker_ColorChanged(object sender, RoutedEventArgs e)
         {
             // workaround: NotifyableColor is raising ColorChanged event infinitely
@@ -447,34 +370,6 @@ namespace HandheldCompanion.Views.Pages
             ManagerFactory.settingsManager.SetProperty("LEDAmbilightVerticalBlackBarDetection", Toggle_AmbilightVerticalBlackBarDetection.IsOn);
         }
 
-        private void SecondColorSource_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (!IsLoaded)
-                return;
-
-            int index = SecondColorSource.SelectedIndex;
-            // Binding updates reflect saved settings and must not write them back as user choices.
-            if (index < 0 || index == ((DevicePageViewModel)DataContext).SecondColorSourceIndex)
-                return;
-
-            SettingsManager sm = ManagerFactory.settingsManager;
-            bool wasAccent = sm.GetBoolean("LEDSecondUseAccentColor");
-            if (index == 2)
-            {
-                if (!wasAccent)
-                    SaveColor(false);
-                sm.SetProperty("LEDSecondUseAccentColor", true);
-                ApplyAccentColor(false);
-            }
-            else if (wasAccent)
-            {
-                sm.SetProperty("LEDSecondUseAccentColor", false);
-                RestoreColor(false);
-            }
-
-            sm.SetProperty("LEDUseSecondColor", index != 1);
-        }
-
         private void Toggle_SecondSetBreathing_Toggled(object? sender, RoutedEventArgs? e)
         {
             if (!IsLoaded)
@@ -503,14 +398,6 @@ namespace HandheldCompanion.Views.Pages
             ManagerFactory.settingsManager.SetProperty("LEDSpeed", value);
         }
 
-        private void LEDDirection_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (!IsLoaded)
-                return;
-
-            ManagerFactory.settingsManager.SetProperty("LEDDirection", LEDDirection.SelectedIndex);
-        }
-
         private void Toggle_BatteryChargeLimit_Toggled(object sender, RoutedEventArgs e)
         {
             if (!IsLoaded)
@@ -529,14 +416,6 @@ namespace HandheldCompanion.Views.Pages
                 return;
 
             ManagerFactory.settingsManager.SetProperty("BatteryChargeLimitPercent", (int)value);
-        }
-
-        private void CB_BatteryBypassCharging_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (CB_BatteryBypassCharging.SelectedIndex == -1)
-                return;
-
-            ManagerFactory.settingsManager.SetProperty("BatteryBypassChargingMode", CB_BatteryBypassCharging.SelectedIndex);
         }
 
         private void NumberBox_SetCoAll_ValueChanged(NumberBox? sender, NumberBoxValueChangedEventArgs? args)
@@ -623,48 +502,7 @@ namespace HandheldCompanion.Views.Pages
             ManagerFactory.settingsManager.SetProperty("MsrUndervoltSoc", value);
         }
 
-        private void Toggle_EnhancedSleep_Toggled(object sender, RoutedEventArgs e)
-        {
-            if (!IsLoaded)
-                return;
-
-            ManagerFactory.settingsManager.SetProperty("EnhancedSleep", Toggle_EnhancedSleep.IsOn);
-        }
-
-        #region Display
-        private void cB_DockedDisplayBehavior_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (!IsLoaded)
-                return;
-
-            ManagerFactory.settingsManager.SetProperty("DockedDisplayBehavior", cB_DockedDisplayBehavior.SelectedIndex);
-        }
-        #endregion
-
         #region Sensor
-        private void cB_SensorSelection_SelectionChanged(object? sender, SelectionChangedEventArgs? e)
-        {
-            if (cB_SensorSelection.SelectedIndex == -1)
-                return;
-
-            if (IsLoaded)
-                ManagerFactory.settingsManager.SetProperty("SensorSelection", cB_SensorSelection.SelectedIndex);
-        }
-
-        private void cB_SensorCalibrationMode_SelectionChanged(object? sender, SelectionChangedEventArgs? e)
-        {
-            if (cB_SensorCalibrationMode.SelectedIndex == -1)
-                return;
-
-            if (IsLoaded)
-            {
-                int calibrationMode = cB_SensorCalibrationMode.SelectedIndex == 1
-                    ? (int)(CalibrationMode.Stillness | CalibrationMode.SensorFusion)
-                    : (int)CalibrationMode.Manual;
-                ManagerFactory.settingsManager.SetProperty("SensorCalibrationMode", calibrationMode);
-            }
-        }
-
         private void ui_button_calibrate_Click(object sender, RoutedEventArgs e)
         {
             // update dependencies

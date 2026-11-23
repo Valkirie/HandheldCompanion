@@ -201,7 +201,7 @@
                             <ComboBox
                                 Name="cB_ServiceSwitch"
                                 IsEnabled="{Binding VirtualControllerSettingsEnabled}"
-                                SelectionChanged="cB_ServiceSwitch_SelectionChanged">
+                                SelectedIndex="{Binding HidStatusIndex, Mode=TwoWay}">
                                 <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDstatus_Disconnected}" />
                                 <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDstatus_Connected}" />
                             </ComboBox>
@@ -234,7 +234,8 @@
                             <ComboBox
                                 Name="cB_HidMode"
                                 IsEnabled="{Binding HidModeEnabled}"
-                                SelectionChanged="cB_HidMode_SelectionChanged">
+                                SelectedValuePath="Tag"
+                                SelectedValue="{Binding HidModeValue, Mode=TwoWay}">
                                 <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_Xbox360Controller}" Tag="0" />
                                 <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_DualShock4Controller}" Tag="1" />
                                 <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_DualSenseController}" Tag="2" />
@@ -285,8 +286,7 @@
                                 <!--  Manual MUST be index 0 (default), Automatic index 1  -->
                                 <ComboBox
                                     Name="cB_ControllerSlotManagementMode"
-                                    SelectedIndex="{Binding ControllerSlotManagementModeIndex, Mode=OneWay}"
-                                    SelectionChanged="cB_ControllerSlotManagementMode_SelectionChanged">
+                                    SelectedIndex="{Binding SelectedSlotManagementModeIndex, Mode=TwoWay}">
                                     <ComboBoxItem Content="Manual" />
                                     <ComboBoxItem Content="Automatic" />
                                 </ComboBox>
@@ -301,7 +301,7 @@
                                 <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Stopwatch}" />
                             </ui:SettingsCard.HeaderIcon>
 
-                            <ComboBox Name="cB_MasterInterval" SelectionChanged="cB_MasterInterval_SelectionChanged">
+                            <ComboBox Name="cB_MasterInterval" SelectedIndex="{Binding MasterIntervalIndex, Mode=TwoWay}">
                                 <ComboBoxItem Content="125 Hz" />
                                 <ComboBoxItem Content="250 Hz" />
                                 <ComboBoxItem Content="500 Hz" />
@@ -331,7 +331,7 @@
                                 <ui:FontIcon Glyph="&#xE789;" />
                             </ui:SettingsCard.HeaderIcon>
 
-                            <ComboBox Name="cB_SCModeController" SelectionChanged="cB_SCModeController_SelectionChanged">
+                            <ComboBox Name="cB_SCModeController" SelectedIndex="{Binding SteamControllerModeIndex, Mode=TwoWay}">
                                 <ComboBoxItem Content="{l:Static resx:Resources.ControllerPage_SteamControllerModeHybrid}" />
                                 <ComboBoxItem Content="{l:Static resx:Resources.ControllerPage_SteamControllerModeExclusive}" />
                             </ComboBox>
@@ -383,7 +383,7 @@
                                 <ui:FontIcon Glyph="&#xE95F;" />
                             </ui:SettingsCard.HeaderIcon>
 
-                            <ComboBox Name="cB_ControllerPlugBehavior" SelectionChanged="cB_ControllerPlugBehavior_SelectionChanged">
+                            <ComboBox Name="cB_ControllerPlugBehavior" SelectedIndex="{Binding ControllerPlugBehaviorIndex, Mode=TwoWay}">
                                 <ComboBoxItem Content="{l:Static resx:Resources.ControllerPage_PlugBehavior_DoNothing}" />
                                 <ComboBoxItem Content="{l:Static resx:Resources.ControllerPage_PlugBehavior_AlwaysAsk}" />
                                 <ComboBoxItem Content="{l:Static resx:Resources.ControllerPage_PlugBehavior_AutoConnect}" />

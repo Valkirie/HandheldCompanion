@@ -117,7 +117,7 @@
                             Name="OnScreenDisplayLevel"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Center"
-                            SelectionChanged="OnScreenDisplayLevel_SelectionChanged">
+                            SelectedIndex="{Binding OnScreenDisplayLevel, Mode=TwoWay}">
                             <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayLevel_Disabled}" />
                             <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayLevel_Minimal}" />
                             <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayLevel_Extended}" />
@@ -147,7 +147,7 @@
                                     Name="ComboBoxOnScreenDisplayTimeLevel"
                                     HorizontalAlignment="Stretch"
                                     IsReadOnly="True"
-                                    SelectionChanged="ComboBoxOnScreenDisplayTimeLevel_SelectionChanged">
+                                    SelectedIndex="{Binding OnScreenDisplayTimeLevel, Mode=TwoWay}">
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Disabled}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Minimal}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Full}" />
@@ -162,7 +162,7 @@
                                     Name="ComboBoxOnScreenDisplayFPSLevel"
                                     HorizontalAlignment="Stretch"
                                     IsReadOnly="True"
-                                    SelectionChanged="ComboBoxOnScreenDisplayFPSLevel_SelectionChanged">
+                                    SelectedIndex="{Binding OnScreenDisplayFPSLevel, Mode=TwoWay}">
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Disabled}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Minimal}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Full}" />
@@ -177,7 +177,7 @@
                                     Name="ComboBoxOnScreenDisplayCPULevel"
                                     HorizontalAlignment="Stretch"
                                     IsReadOnly="True"
-                                    SelectionChanged="ComboBoxOnScreenDisplayCPULevel_SelectionChanged">
+                                    SelectedIndex="{Binding OnScreenDisplayCPULevel, Mode=TwoWay}">
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Disabled}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Minimal}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Full}" />
@@ -192,7 +192,7 @@
                                     Name="ComboBoxOnScreenDisplayRAMLevel"
                                     HorizontalAlignment="Stretch"
                                     IsReadOnly="True"
-                                    SelectionChanged="ComboBoxOnScreenDisplayRAMLevel_SelectionChanged">
+                                    SelectedIndex="{Binding OnScreenDisplayRAMLevel, Mode=TwoWay}">
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Disabled}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Minimal}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Full}" />
@@ -207,7 +207,7 @@
                                     Name="ComboBoxOnScreenDisplayGPULevel"
                                     HorizontalAlignment="Stretch"
                                     IsReadOnly="True"
-                                    SelectionChanged="ComboBoxOnScreenDisplayGPULevel_SelectionChanged">
+                                    SelectedIndex="{Binding OnScreenDisplayGPULevel, Mode=TwoWay}">
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Disabled}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Minimal}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Full}" />
@@ -222,7 +222,7 @@
                                     Name="ComboBoxOnScreenDisplayVRAMLevel"
                                     HorizontalAlignment="Stretch"
                                     IsReadOnly="True"
-                                    SelectionChanged="ComboBoxOnScreenDisplayVRAMLevel_SelectionChanged">
+                                    SelectedIndex="{Binding OnScreenDisplayVRAMLevel, Mode=TwoWay}">
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Disabled}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Minimal}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Full}" />
@@ -237,7 +237,7 @@
                                     Name="ComboBoxOnScreenDisplayBATTLevel"
                                     HorizontalAlignment="Stretch"
                                     IsReadOnly="True"
-                                    SelectionChanged="ComboBoxOnScreenDisplayBATTLevel_SelectionChanged">
+                                    SelectedIndex="{Binding OnScreenDisplayBATTLevel, Mode=TwoWay}">
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Disabled}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Minimal}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_OverlayDisplayCustomLevel_Full}" />
@@ -272,7 +272,7 @@
                             Name="OverlayModel"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Center"
-                            SelectionChanged="OverlayModel_SelectionChanged">
+                            SelectedIndex="{Binding OverlayModelIndex, Mode=TwoWay}">
                             <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_DualSenseController}" />
                             <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_DualShock4Controller}" />
                             <ComboBoxItem Content="{l:Static resx:Resources.OverlayPage_8BitDoLite2Controller}" />

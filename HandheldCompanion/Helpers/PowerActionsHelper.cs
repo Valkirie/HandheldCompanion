@@ -19,6 +19,18 @@ namespace HandheldCompanion.Helpers
             return IsPwrHibernateAllowed();
         }
 
+        public static bool IsSleepAvailable() => IsPwrSuspendAllowed();
+
+        public static bool IsOnAC()
+        {
+            return !GetSystemPowerStatus(out SystemPowerStatus status) || status.ACLineStatus != 0;
+        }
+
+        public static bool TurnDisplayOff()
+        {
+            return PostMessage((IntPtr)0xFFFF, 0x0112, (IntPtr)0xF170, (IntPtr)2);
+        }
+
         /// <summary>
         /// Put the system to sleep. If hybrid sleep is enabled by policy, Windows may hibernate instead.
         /// </summary>
@@ -117,6 +129,22 @@ namespace HandheldCompanion.Helpers
 
         [DllImport("powrprof.dll")]
         private static extern bool IsPwrHibernateAllowed();
+
+        [DllImport("powrprof.dll")]
+        private static extern bool IsPwrSuspendAllowed();
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SystemPowerStatus
+        {
+            public byte ACLineStatus, BatteryFlag, BatteryLifePercent, SystemStatusFlag;
+            public int BatteryLifeTime, BatteryFullLifeTime;
+        }
+
+        [DllImport("kernel32.dll")]
+        private static extern bool GetSystemPowerStatus(out SystemPowerStatus status);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
 
         [DllImport("advapi32.dll", SetLastError = true)]
         private static extern bool OpenProcessToken(IntPtr ProcessHandle, uint DesiredAccess, out IntPtr TokenHandle);

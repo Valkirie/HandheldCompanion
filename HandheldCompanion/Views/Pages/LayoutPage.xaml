@@ -74,7 +74,7 @@
                     VerticalAlignment="Center"
                     HorizontalContentAlignment="Left"
                     ItemsSource="{Binding LayoutCollectionView, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                    SelectionChanged="cB_Layouts_SelectionChanged">
+                    SelectedItem="{Binding SelectedTemplate, Mode=TwoWay}">
                     <ComboBox.GroupStyle>
                         <GroupStyle>
                             <GroupStyle.HeaderTemplate>
@@ -154,7 +154,7 @@
                                 Name="ButtonApplyLayout"
                                 Click="ButtonApplyLayout_Click"
                                 Content="{l:Static resx:Resources.LayoutPage_ApplyTemplate}"
-                                IsEnabled="False"
+                                IsEnabled="{Binding CanApplyTemplate}"
                                 Style="{DynamicResource AccentButtonStyle}" />
 
                             <!--  Layout settings  -->

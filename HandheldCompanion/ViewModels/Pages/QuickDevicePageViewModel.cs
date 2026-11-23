@@ -759,7 +759,7 @@ namespace HandheldCompanion.ViewModels
                 List<ScreenResolution> resolutions = screen.screenResolutions.ToList();
                 bool sameList = _listedMonitorId == screen.KnownMonitorId
                     && Resolutions.Count == resolutions.Count
-                    && Resolutions.Zip(resolutions).All(pair => pair.First.Equals(pair.Second));
+                    && Resolutions.Zip(resolutions).All(pair => ReferenceEquals(pair.First, pair.Second));
 
                 if (!sameList)
                 {

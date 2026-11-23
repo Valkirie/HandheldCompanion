@@ -1,7 +1,9 @@
+using HandheldCompanion.Helpers;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace HandheldCompanion.ViewModels.Misc
 {
@@ -88,17 +90,26 @@ namespace HandheldCompanion.ViewModels.Misc
             Suspended = false;
             notify(selectionProperty);
 
-            System.Windows.Threading.Dispatcher? dispatcher = System.Windows.Application.Current?.Dispatcher;
-            if (dispatcher is null || dispatcher.HasShutdownStarted)
-                return;
+            _ = PublishSelectionAsync(notify, selectionProperty);
+        }
 
-            dispatcher.BeginInvoke(() =>
+        private async Task PublishSelectionAsync(Action<string> notify, string selectionProperty)
+        {
+            // TryBeginInvoke runs inline on the UI thread; yield so the combo can release its old items.
+            await Task.Yield();
+            UIHelper.TryBeginInvoke(() =>
             {
                 Suspended = true;
+                try
+                {
+                    notify(selectionProperty);
+                }
+                finally
+                {
+                    Suspended = false;
+                }
                 notify(selectionProperty);
-                Suspended = false;
-                notify(selectionProperty);
-            }, System.Windows.Threading.DispatcherPriority.Background);
+            });
         }
 
         /// <summary>
