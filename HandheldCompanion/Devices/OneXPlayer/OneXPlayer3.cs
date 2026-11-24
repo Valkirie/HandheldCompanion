@@ -216,38 +216,10 @@ namespace HandheldCompanion.Devices
 
         public override bool IsBatteryProtectionSupported(int majorVersion, int minorVersion) => true;
 
-        protected override void SettingsManager_SettingValueChanged(string name, object? value, bool temporary, bool initializing)
-        {
-            if (name == "BatteryChargeLimit")
-            {
-                SetBatteryChargeLimit(ManagerFactory.settingsManager.GetInt("BatteryChargeLimitPercent"));
-                return;
-            }
+        protected override bool TryReadBatteryEcByte(ushort register, out byte value) =>
+            TryReadEcByte(register, out value);
 
-            base.SettingsManager_SettingValueChanged(name, value, temporary, initializing);
-        }
-
-        public override void SetBatteryChargeLimit(int chargeLimit)
-        {
-            if (!ManagerFactory.settingsManager.GetBoolean("BatteryChargeLimit"))
-                chargeLimit = 100;
-
-            if (chargeLimit < 0 || chargeLimit > 100)
-                return;
-
-            TryWriteEcByte(ECBatteryLimitAddress, (byte)chargeLimit);
-        }
-
-        public override void SetBatteryBypassChargingMode(int modeIndex)
-        {
-            byte modeValue = modeIndex switch
-            {
-                1 => 0x01, // Bypass on, charges during sleep/shutdown.
-                2 => 0x0B, // Always on (OneXConsole EC_VALUE_BYPASS_POWER_MODE2).
-                _ => 0x00,
-            };
-
-            TryWriteEcByte(ECBypassChargingAddress, modeValue);
-        }
+        protected override bool TryWriteBatteryEcByte(ushort register, byte value) =>
+            TryWriteEcByte(register, value);
     }
 }
