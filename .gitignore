@@ -8,6 +8,5 @@ install/
 .idea/
 HandheldCompanion/SecretKeys.cs
 HandheldCompanion/SecretKeys.cs.bak
-/.github/scripts
 /scripts
 /checks
