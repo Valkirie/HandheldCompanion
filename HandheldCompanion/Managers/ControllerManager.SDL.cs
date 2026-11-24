@@ -104,6 +104,7 @@ public static partial class ControllerManager
                                                         break;
 
                                                     case 0x1302: // Steam Controller 2026 (Wired)
+                                                    case 0x1303: // Steam Controller 2026 (Bluetooth LE)
                                                     case 0x1304: // Steam Controller 2026 (Wireless)
                                                         controller = new SteamController2026(gamepad, deviceIndex, details);
                                                         break;
