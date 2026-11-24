@@ -13,8 +13,8 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:resx="clr-namespace:HandheldCompanion.Properties"
     xmlns:ui="http://schemas.inkore.net/lib/ui/wpf/modern"
-    xmlns:vmmisc="clr-namespace:HandheldCompanion.ViewModels.Misc"
     xmlns:viewmodels="clr-namespace:HandheldCompanion.ViewModels"
+    xmlns:vmmisc="clr-namespace:HandheldCompanion.ViewModels.Misc"
     Name="Device"
     Title="{l:Static resx:Resources.DevicePage_Device}"
     Margin="20,0,20,20"
@@ -298,9 +298,7 @@
 
             <!--  Sleep and hibernate  -->
             <ikw:SimpleStackPanel Name="SleepOptionsStack" Spacing="8">
-                <TextBlock
-                    Style="{StaticResource BaseTextBlockStyle}"
-                    Text="Sleep and hibernate" />
+                <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="Sleep and hibernate" />
 
                 <ikw:SimpleStackPanel Spacing="3">
                     <!--  Enhanced Sleep  -->
@@ -314,9 +312,7 @@
                         <ui:ToggleSwitch x:Name="Toggle_EnhancedSleep" IsOn="{Binding EnhancedSleep, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     </ui:SettingsCard>
 
-                    <ui:SettingsExpander
-                        Description="{l:Static resx:Resources.DevicePage_SleepHibernateDesc}"
-                        Header="{l:Static resx:Resources.DevicePage_SleepHibernate}">
+                    <ui:SettingsExpander Description="{l:Static resx:Resources.DevicePage_SleepHibernateDesc}" Header="{l:Static resx:Resources.DevicePage_SleepHibernate}">
                         <ui:SettingsExpander.HeaderIcon>
                             <ui:FontIcon Glyph="&#xE708;" />
                         </ui:SettingsExpander.HeaderIcon>
@@ -356,9 +352,7 @@
                         </ui:SettingsExpander.Items>
                     </ui:SettingsExpander>
 
-                    <ui:SettingsCard
-                        Description="{l:Static resx:Resources.DevicePage_SuspendOnSleepDesc}"
-                        Header="{l:Static resx:Resources.ProfilesPage_SuspendOnSleep}">
+                    <ui:SettingsCard Description="{l:Static resx:Resources.DevicePage_SuspendOnSleepDesc}" Header="{l:Static resx:Resources.ProfilesPage_SuspendOnSleep}">
                         <ui:SettingsCard.HeaderIcon>
                             <ui:FontIcon Glyph="&#xE708;" />
                         </ui:SettingsCard.HeaderIcon>
@@ -720,8 +714,8 @@
                         <ComboBox
                             Name="LEDSettingsLevel"
                             Width="220"
-                            SelectedValuePath="Tag"
-                            SelectedValue="{Binding LightingLevelValue, Mode=TwoWay}">
+                            SelectedValue="{Binding LightingLevelValue, Mode=TwoWay}"
+                            SelectedValuePath="Tag">
 
                             <ComboBoxItem
                                 Name="LEDSolidColor"
@@ -911,9 +905,7 @@
                                 Name="SecondColorSourceCard"
                                 Header="{l:Static resx:Resources.DevicePage_SecondColorSource}"
                                 Visibility="{Binding IsSecondLEDSetVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <ComboBox
-                                    Name="SecondColorSource"
-                                    SelectedIndex="{Binding SecondColorSourceIndex, Mode=TwoWay}">
+                                <ComboBox Name="SecondColorSource" SelectedIndex="{Binding SecondColorSourceIndex, Mode=TwoWay}">
                                     <ComboBoxItem Content="{l:Static resx:Resources.DevicePage_SecondColorSource_Custom}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.DevicePage_SecondColorSource_Main}" Visibility="{Binding IsMainColorSourceVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     <ComboBoxItem Content="{l:Static resx:Resources.DevicePage_SecondColorSource_Accent}" />

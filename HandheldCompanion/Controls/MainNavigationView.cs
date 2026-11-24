@@ -37,7 +37,7 @@ namespace HandheldCompanion.Controls
 
             if (GetTemplateChild("TopNavMenuItemsHost") is ItemsRepeater items)
             {
-                items.HorizontalAlignment = HorizontalAlignment.Center;
+                items.HorizontalAlignment = HorizontalAlignment.Left;
                 if (items.Layout is StackLayout layout)
                     layout.DisableVirtualization = true;
 

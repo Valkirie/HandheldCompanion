@@ -132,6 +132,8 @@ namespace HandheldCompanion.Managers
         private readonly Dictionary<Page, PageFocusState> _pageFocusStates = [];
         private readonly Dictionary<ScrollViewer, ScrollAnimationState> _scrollAnimations = [];
         private bool _isScrollAnimationRenderingSubscribed;
+        private Control? _scrollTarget;
+        private Dictionary<ScrollViewer, (double Top, double Margin, double ViewportHeight)>? _scrollTargetGeometry;
 
         private sealed class ScrollAnimationState
         {
@@ -1729,12 +1731,26 @@ namespace HandheldCompanion.Managers
             LogManager.LogTrace("Control {0} Focused, with DataContext: {1}, {2}", control.Name, control.DataContext?.GetType(), control.DataContext);
 
             // set focus to control
+            Control? previousControl = Keyboard.FocusedElement as Control;
+            bool managedReveal = false;
             if (gamepadWindow.SetFocusedElement(control))
-                SmoothBringIntoView(control, direction);
+                managedReveal = SmoothBringIntoView(control, direction, previousControl);
 
-            control.Focus();
-            Keyboard.Focus(control);
-            FocusManager.SetFocusedElement(gamepadWindow, control);
+            // WPF's whole-control reveal must not compete with the padded animation.
+            RequestBringIntoViewEventHandler suppressReveal = (_, e) => e.Handled = true;
+            if (managedReveal)
+                control.RequestBringIntoView += suppressReveal;
+            try
+            {
+                control.Focus();
+                Keyboard.Focus(control);
+                FocusManager.SetFocusedElement(gamepadWindow, control);
+            }
+            finally
+            {
+                if (managedReveal)
+                    control.RequestBringIntoView -= suppressReveal;
+            }
 
             return true;
         }
@@ -1772,8 +1788,14 @@ namespace HandheldCompanion.Managers
                 viewer.ScrollToVerticalOffset(viewer.VerticalOffset + step);
         }
 
-        private void SmoothBringIntoView(Control control, WPFUtils.Direction direction)
+        private bool SmoothBringIntoView(Control control, WPFUtils.Direction direction, Control? previousControl)
         {
+            StopTrackingScrollTarget();
+            if (GetVerticalScrollAlignment(control) == GamepadScrollAlignment.Top)
+            {
+                _scrollTarget = control;
+                _scrollTargetGeometry ??= [];
+            }
             bool foundScrollableAncestor = false;
 
             for (DependencyObject? ancestor = VisualTreeHelper.GetParent(control);
@@ -1785,24 +1807,84 @@ namespace HandheldCompanion.Managers
 
                 if (scrollViewer.CanContentScroll)
                 {
+                    StopTrackingScrollTarget();
                     control.BringIntoView();
-                    return;
+                    return false;
                 }
 
                 foundScrollableAncestor = true;
-                AnimateControlIntoView(control, scrollViewer, direction);
+                AnimateControlIntoView(control, scrollViewer, direction, previousControl);
             }
 
             if (!foundScrollableAncestor)
+            {
+                StopTrackingScrollTarget();
                 control.BringIntoView();
+            }
+            else if (_scrollTarget is not null)
+            {
+                control.LayoutUpdated += ScrollTarget_LayoutUpdated;
+                control.LostKeyboardFocus += ScrollTarget_Detached;
+                control.Unloaded += ScrollTarget_Detached;
+            }
+            return foundScrollableAncestor;
         }
 
-        private void AnimateControlIntoView(Control control, ScrollViewer scrollViewer, WPFUtils.Direction direction)
+        private void StopTrackingScrollTarget()
+        {
+            if (_scrollTarget is not null)
+            {
+                _scrollTarget.LayoutUpdated -= ScrollTarget_LayoutUpdated;
+                _scrollTarget.LostKeyboardFocus -= ScrollTarget_Detached;
+                _scrollTarget.Unloaded -= ScrollTarget_Detached;
+                _scrollTarget = null;
+            }
+            _scrollTargetGeometry?.Clear();
+        }
+
+        private void ScrollTarget_Detached(object sender, RoutedEventArgs e)
+        {
+            StopTrackingScrollTarget();
+        }
+
+        private void ScrollTarget_LayoutUpdated(object? sender, EventArgs e)
+        {
+            if (_scrollTarget is not Control control || !control.IsKeyboardFocusWithin)
+            {
+                StopTrackingScrollTarget();
+                return;
+            }
+
+            foreach (var (viewer, geometry) in _scrollTargetGeometry!.ToArray())
+            {
+                if (!viewer.IsLoaded || !control.IsDescendantOf(viewer))
+                    continue;
+
+                // Content coordinates stay unchanged during scrolling, but move when surrounding layout resizes.
+                double top = control.TransformToAncestor(viewer).TransformBounds(new Rect(control.RenderSize)).Top + viewer.VerticalOffset;
+                if (Math.Abs(top - geometry.Top) >= 0.5 ||
+                    Math.Abs(GetVerticalScrollMargin(control) - geometry.Margin) >= 0.5 ||
+                    Math.Abs(viewer.ViewportHeight - geometry.ViewportHeight) >= 0.5)
+                {
+                    AnimateControlIntoView(control, viewer, WPFUtils.Direction.None, null);
+                }
+            }
+        }
+
+        private void AnimateControlIntoView(Control control, ScrollViewer scrollViewer, WPFUtils.Direction direction, Control? previousControl)
         {
             Rect bounds;
+            bool sameRow = false;
             try
             {
                 bounds = control.TransformToAncestor(scrollViewer).TransformBounds(new Rect(control.RenderSize));
+                if (direction is WPFUtils.Direction.Left or WPFUtils.Direction.Right &&
+                    previousControl is not null && previousControl.IsDescendantOf(scrollViewer))
+                {
+                    Rect previousBounds = previousControl.TransformToAncestor(scrollViewer).TransformBounds(new Rect(previousControl.RenderSize));
+                    sameRow = Math.Abs(bounds.Top - previousBounds.Top) < 0.5 ||
+                        Math.Abs(bounds.Bottom - previousBounds.Bottom) < 0.5;
+                }
             }
             catch (InvalidOperationException)
             {
@@ -1813,8 +1895,12 @@ namespace HandheldCompanion.Managers
             double verticalMargin = GetVerticalScrollMargin(control);
             double viewportWidth = scrollViewer.ViewportWidth > 0.0 ? scrollViewer.ViewportWidth : scrollViewer.ActualWidth;
             double viewportHeight = scrollViewer.ViewportHeight > 0.0 ? scrollViewer.ViewportHeight : scrollViewer.ActualHeight;
+            if (ReferenceEquals(control, _scrollTarget))
+                _scrollTargetGeometry![scrollViewer] = (bounds.Top + scrollViewer.VerticalOffset, verticalMargin, scrollViewer.ViewportHeight);
             double targetHorizontalOffset = scrollViewer.HorizontalOffset;
             double targetVerticalOffset = scrollViewer.VerticalOffset;
+            if (sameRow && _scrollAnimations.TryGetValue(scrollViewer, out ScrollAnimationState? pendingAnimation))
+                targetVerticalOffset = pendingAnimation.TargetVerticalOffset;
 
             if (scrollViewer.ScrollableWidth > 0.0 && viewportWidth > 0.0)
             {
@@ -1831,7 +1917,7 @@ namespace HandheldCompanion.Managers
                 }
             }
 
-            if (scrollViewer.ScrollableHeight > 0.0 && viewportHeight > 0.0)
+            if (!sameRow && scrollViewer.ScrollableHeight > 0.0 && viewportHeight > 0.0)
             {
                 GamepadScrollAlignment alignment = GetVerticalScrollAlignment(control);
                 if (alignment == GamepadScrollAlignment.Top)
@@ -3386,7 +3472,13 @@ namespace HandheldCompanion.Managers
                         // default
                         if (focusedElement is not null)
                         {
-                            focusedElement = WPFUtils.GetClosestControl<Control>(focusedElement, gamepadWindow.controlElements, direction, [typeof(NavigationViewItem)]);
+                            QuickKeyboardPage? keyboard = WPFUtils.FindParent<QuickKeyboardPage>(focusedElement);
+                            List<Control> candidates = gamepadWindow.controlElements;
+                            if (keyboard is not null)
+                                candidates = candidates.Where(c => WPFUtils.FindParent<QuickKeyboardPage>(c) == keyboard).ToList();
+
+                            focusedElement = WPFUtils.GetClosestControl<Control>(focusedElement, candidates, direction,
+                                [typeof(NavigationViewItem)], wrapAtEdge: keyboard is not null);
 
                             if (focusedElement is ListView listView)
                             {

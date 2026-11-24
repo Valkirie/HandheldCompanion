@@ -26,13 +26,23 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition />
-            <RowDefinition />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ikw:SimpleStackPanel Spacing="8">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
             <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="{l:Static resx:Resources.QuickSettingsPage_Title}" />
-            <ikw:SimpleStackPanel VerticalAlignment="Top" Spacing="3">
+            <ui:ScrollViewerEx
+                x:Name="ShortcutsScrollViewer"
+                Grid.Row="1"
+                Margin="0,8,0,0"
+                HorizontalScrollBarVisibility="Disabled"
+                PanningMode="VerticalFirst"
+                VerticalScrollBarVisibility="Auto">
                 <!--  Shortcuts  -->
                 <ItemsControl
                     HorizontalAlignment="Left"
@@ -47,7 +57,7 @@
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel
-                                ItemHeight="160"
+                                ItemHeight="170"
                                 ItemWidth="100"
                                 Orientation="Horizontal" />
                         </ItemsPanelTemplate>
@@ -186,8 +196,8 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </ikw:SimpleStackPanel>
-        </ikw:SimpleStackPanel>
+            </ui:ScrollViewerEx>
+        </Grid>
 
         <ikw:SimpleStackPanel
             Grid.Row="1"

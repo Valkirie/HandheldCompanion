@@ -204,7 +204,10 @@
                     <ui:SettingsCard.HeaderIcon>
                         <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xF2B7;" />
                     </ui:SettingsCard.HeaderIcon>
-                    <ComboBox Name="cB_Language" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}">
+                    <ComboBox
+                        Name="cB_Language"
+                        ItemsSource="{Binding Languages}"
+                        SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}">
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding Converter={StaticResource CultureToDisplayNameConverter}}" />
@@ -253,14 +256,6 @@
 
                 <ui:SettingsCard Description="{l:Static resx:Resources.SettingsPage_LargerTextDesc}" Header="{l:Static resx:Resources.SettingsPage_LargerText}">
                     <ui:ToggleSwitch Name="Toggle_LargerText" Toggled="Toggle_LargerText_Toggled" />
-                </ui:SettingsCard>
-
-                <!--  Library artwork size  -->
-                <ui:SettingsCard Description="Scale library artwork to the available window height" Header="Big art mode">
-                    <ui:SettingsCard.HeaderIcon>
-                        <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Library}" />
-                    </ui:SettingsCard.HeaderIcon>
-                    <ui:ToggleSwitch Name="Toggle_LibraryBigArtMode" Toggled="Toggle_LibraryBigArtMode_Toggled" />
                 </ui:SettingsCard>
 
                 <!--  Application backdrop  -->
@@ -450,7 +445,10 @@
                     <ui:SettingsCard.HeaderIcon>
                         <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xE78B;" />
                     </ui:SettingsCard.HeaderIcon>
-                    <ComboBox Name="cB_QuickToolsDevicePath" ItemsSource="{Binding QuickToolsScreens}" SelectedItem="{Binding SelectedQuickToolsScreen, Mode=TwoWay}" />
+                    <ComboBox
+                        Name="cB_QuickToolsDevicePath"
+                        ItemsSource="{Binding QuickToolsScreens}"
+                        SelectedItem="{Binding SelectedQuickToolsScreen, Mode=TwoWay}" />
                 </ui:SettingsCard>
 
                 <!--  Quicktools backdrop  -->

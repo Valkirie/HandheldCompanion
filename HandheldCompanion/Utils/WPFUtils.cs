@@ -116,19 +116,21 @@ public static class WPFUtils
 
     public enum Direction { None, Left, Right, Up, Down }
 
-    private const double SecondaryAxisCenterOffsetThresholdMultiplier = 4.0;
-
-    public static Control? GetClosestControl<T>(Control source, List<Control> controls, Direction direction, List<Type>? typesToIgnore = null) where T : Control
+    public static Control? GetClosestControl<T>(Control source, List<Control> controls, Direction direction, List<Type>? typesToIgnore = null, bool wrapAtEdge = false) where T : Control
     {
+        if (direction == Direction.None)
+            return source;
+
+        if (wrapAtEdge)
+            return GetClosestCandidate<T>(source, controls, direction, typesToIgnore, keyboard: true)
+                ?? GetClosestCandidate<T>(source, controls, direction, typesToIgnore, keyboard: true, wrapping: true)
+                ?? source;
+
         Expander? expander = FindParent<Expander>(source);
         if (expander is not null && expander.IsExpanded)
         {
-            Control? scopedCandidate = GetClosestCandidate<T>(
-                source,
-                controls.Where(c => HasVisualAncestor(c, expander)),
-                direction,
-                typesToIgnore,
-                strictAxis: false);
+            Control? scopedCandidate = GetClosestCandidate<T>(source,
+                controls.Where(c => HasVisualAncestor(c, expander)), direction, typesToIgnore);
             if (scopedCandidate is not null)
                 return scopedCandidate;
         }
@@ -142,210 +144,18 @@ public static class WPFUtils
         if (scrollViewer is not null)
         {
             IEnumerable<Control> scrollerControls = controls.Where(c => HasVisualAncestor(c, scrollViewer));
-            Control? svStrict = GetClosestCandidate<T>(source, scrollerControls, direction, typesToIgnore, strictAxis: true);
-            Control? svRelaxed = GetClosestCandidate<T>(source, scrollerControls, direction, typesToIgnore, strictAxis: false, restrictSecondaryAxisGap: true);
-            Control? svCandidate = GetBetterCandidate(source, direction, svStrict, svRelaxed);
-            if (svCandidate is not null)
-                return svCandidate;
+            Control? candidate = GetClosestCandidate<T>(source, scrollerControls, direction, typesToIgnore);
+            if (candidate is not null)
+                return candidate;
+
+            // Horizontal-only rows stop at their ends; Up/Down can still leave the row.
+            if ((direction is Direction.Left or Direction.Right)
+                && scrollViewer.HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled
+                && scrollViewer.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled)
+                return source;
         }
 
-        Control? strictCandidate = GetClosestCandidate<T>(source, controls, direction, typesToIgnore, strictAxis: true);
-        Control? relaxedCandidate = GetClosestCandidate<T>(source, controls, direction, typesToIgnore, strictAxis: false, restrictSecondaryAxisGap: true);
-        Control? candidate = GetBetterCandidate(source, direction, strictCandidate, relaxedCandidate);
-        if (candidate is not null)
-            return candidate;
-
-        return source;
-    }
-
-    private static double PrimaryAxisGap(Control source, Control target, Direction direction)
-    {
-        try
-        {
-            var p = target.TranslatePoint(new Point(0, 0), source);
-            double x = Math.Round(p.X);
-            double y = Math.Round(p.Y);
-
-            switch (direction)
-            {
-                case Direction.Left:
-                    return Math.Max(0, -(x + target.ActualWidth));
-                case Direction.Right:
-                    return Math.Max(0, x - source.ActualWidth);
-                case Direction.Up:
-                    return Math.Max(0, -(y + target.ActualHeight));
-                case Direction.Down:
-                    return Math.Max(0, y - source.ActualHeight);
-                default:
-                    return double.MaxValue;
-            }
-        }
-        catch
-        {
-            // Fallback: use screen coordinates for controls without shared ancestor (e.g., flyouts)
-            try
-            {
-                Point sourceScreenPos = source.PointToScreen(new Point(source.ActualWidth / 2, source.ActualHeight / 2));
-                Point targetScreenPos = target.PointToScreen(new Point(target.ActualWidth / 2, target.ActualHeight / 2));
-
-                double dx = targetScreenPos.X - sourceScreenPos.X;
-                double dy = targetScreenPos.Y - sourceScreenPos.Y;
-
-                switch (direction)
-                {
-                    case Direction.Left:
-                        return Math.Max(0, -dx - target.ActualWidth / 2);
-                    case Direction.Right:
-                        return Math.Max(0, dx - source.ActualWidth / 2);
-                    case Direction.Up:
-                        return Math.Max(0, -dy - target.ActualHeight / 2);
-                    case Direction.Down:
-                        return Math.Max(0, dy - source.ActualHeight / 2);
-                    default:
-                        return double.MaxValue;
-                }
-            }
-            catch
-            {
-                return double.MaxValue;
-            }
-        }
-    }
-
-    private static double GetDirectionalScore(Control source, Control target, Direction direction)
-    {
-        double primaryGap = PrimaryAxisGap(source, target, direction);
-        double secondaryGap = SecondaryAxisGap(source, target, direction);
-        double overallDistance = GetDistanceV3(source, target, Direction.None);
-        double directionalDistance = GetDistanceV3(source, target, direction);
-
-        return (primaryGap * 25) + (secondaryGap * 8) + (overallDistance * 6) + directionalDistance;
-    }
-
-    private static double SecondaryAxisCenterOffset(Control source, Control target, Direction direction)
-    {
-        try
-        {
-            var p = target.TranslatePoint(new Point(0, 0), source);
-            double targetCenterX = Math.Round(p.X + (target.ActualWidth / 2));
-            double targetCenterY = Math.Round(p.Y + (target.ActualHeight / 2));
-            double sourceCenterX = Math.Round(source.ActualWidth / 2);
-            double sourceCenterY = Math.Round(source.ActualHeight / 2);
-
-            return direction switch
-            {
-                Direction.Left or Direction.Right => Math.Abs(targetCenterY - sourceCenterY),
-                Direction.Up or Direction.Down => Math.Abs(targetCenterX - sourceCenterX),
-                _ => 0
-            };
-        }
-        catch
-        {
-            // Fallback: use screen coordinates for controls without shared ancestor (e.g., flyouts)
-            try
-            {
-                Point sourceScreenCenter = source.PointToScreen(new Point(source.ActualWidth / 2, source.ActualHeight / 2));
-                Point targetScreenCenter = target.PointToScreen(new Point(target.ActualWidth / 2, target.ActualHeight / 2));
-
-                return direction switch
-                {
-                    Direction.Left or Direction.Right => Math.Abs(targetScreenCenter.Y - sourceScreenCenter.Y),
-                    Direction.Up or Direction.Down => Math.Abs(targetScreenCenter.X - sourceScreenCenter.X),
-                    _ => 0
-                };
-            }
-            catch
-            {
-                return double.MaxValue;
-            }
-        }
-    }
-
-    private static bool IsWithinSecondaryAxisCenterOffsetThreshold(Control source, Control target, Direction direction)
-    {
-        if (direction == Direction.None)
-            return true;
-
-        double sourceAxisSize = direction is Direction.Left or Direction.Right
-            ? source.ActualHeight
-            : source.ActualWidth;
-        double targetAxisSize = direction is Direction.Left or Direction.Right
-            ? target.ActualHeight
-            : target.ActualWidth;
-
-        double maxOffset = Math.Max(sourceAxisSize * SecondaryAxisCenterOffsetThresholdMultiplier, targetAxisSize);
-        return SecondaryAxisCenterOffset(source, target, direction) <= maxOffset;
-    }
-
-    private static Control? GetBetterCandidate(Control source, Direction direction, Control? first, Control? second)
-    {
-        if (first is null)
-            return second;
-
-        if (second is null)
-            return first;
-
-        double firstScore = GetDirectionalScore(source, first, direction);
-        double secondScore = GetDirectionalScore(source, second, direction);
-
-        return secondScore < firstScore ? second : first;
-    }
-
-    // Returns the gap in pixels between the source and target bounding boxes
-    // on the secondary axis for a given navigation direction:
-    //   Left / Right → vertical gap   (secondary axis = Y)
-    //   Up   / Down  → horizontal gap (secondary axis = X)
-    // Returns 0 when the boxes touch or overlap.
-    private static double SecondaryAxisGap(Control source, Control target, Direction direction)
-    {
-        try
-        {
-            var p = target.TranslatePoint(new Point(0, 0), source);
-            double x = Math.Round(p.X);
-            double y = Math.Round(p.Y);
-
-            switch (direction)
-            {
-                case Direction.Left:
-                case Direction.Right:
-                    // Vertical gap between [0, source.H] and [y, y + target.H]
-                    return Math.Max(0, Math.Max(y - source.ActualHeight, -(y + target.ActualHeight)));
-                case Direction.Up:
-                case Direction.Down:
-                    // Horizontal gap between [0, source.W] and [x, x + target.W]
-                    return Math.Max(0, Math.Max(x - source.ActualWidth, -(x + target.ActualWidth)));
-                default:
-                    return double.MaxValue;
-            }
-        }
-        catch
-        {
-            // Fallback: use screen coordinates for controls without shared ancestor (e.g., flyouts)
-            try
-            {
-                Point sourceScreenPos = source.PointToScreen(new Point(0, 0));
-                Point targetScreenPos = target.PointToScreen(new Point(0, 0));
-
-                double dy = targetScreenPos.Y - sourceScreenPos.Y;
-                double dx = targetScreenPos.X - sourceScreenPos.X;
-
-                switch (direction)
-                {
-                    case Direction.Left:
-                    case Direction.Right:
-                        return Math.Max(0, Math.Max(dy - source.ActualHeight, -(dy + target.ActualHeight)));
-                    case Direction.Up:
-                    case Direction.Down:
-                        return Math.Max(0, Math.Max(dx - source.ActualWidth, -(dx + target.ActualWidth)));
-                    default:
-                        return double.MaxValue;
-                }
-            }
-            catch
-            {
-                return double.MaxValue;
-            }
-        }
+        return GetClosestCandidate<T>(source, controls, direction, typesToIgnore) ?? source;
     }
 
     public static Control? GetFurthestControl<T>(Control source, List<Control> controls, Direction direction, List<Type>? typesToIgnore = null) where T : Control
@@ -381,17 +191,20 @@ public static class WPFUtils
         IEnumerable<Control> controls,
         Direction direction,
         List<Type>? typesToIgnore = null,
-        bool strictAxis = false,
-        bool restrictSecondaryAxisGap = false) where T : Control
+        bool keyboard = false,
+        bool wrapping = false) where T : Control
     {
+        bool vertical = direction is Direction.Up or Direction.Down;
+        ItemsControl? sourceItems = vertical ? null : FindParent<ItemsControl>(source);
         Control? closest = null;
-        double closestScore = double.MaxValue;
         Control? closestAncestor = null;
-        double closestAncestorScore = double.MaxValue;
+        (double, double, double, double) best = (double.MaxValue, double.MaxValue, double.MaxValue, double.MaxValue);
+        (double, double, double, double) bestAncestor = best;
 
         foreach (Control control in controls)
         {
-            if (control == source || control is not T || !CanTarget(control))
+            // Closed dialogs can remain visible and focusable, but Focus rejects their containers.
+            if (control == source || control is not T || !CanTarget(control) || IsTransientContainerControl(control))
                 continue;
 
             if (IsWithinNavigationViewPane(control) && !IsWithinNavigationViewPane(source))
@@ -403,39 +216,64 @@ public static class WPFUtils
             if (typesToIgnore is not null && typesToIgnore.Contains(control.GetType()))
                 continue;
 
-            if (!IsInDirection(source, control, direction, strictAxis))
+            Point position;
+            if (PresentationSource.FromVisual(source) == PresentationSource.FromVisual(control))
+                position = control.TranslatePoint(new Point(), source);
+            else
+                position = source.PointFromScreen(control.PointToScreen(new Point()));
+            double primaryStart = vertical ? position.Y : position.X;
+            double primarySize = vertical ? control.ActualHeight : control.ActualWidth;
+            double sourcePrimarySize = vertical ? source.ActualHeight : source.ActualWidth;
+            double secondaryStart = vertical ? position.X : position.Y;
+            double secondarySize = vertical ? control.ActualWidth : control.ActualHeight;
+            double sourceSecondarySize = vertical ? source.ActualWidth : source.ActualHeight;
+            bool forward = direction is Direction.Right or Direction.Down;
+            double center = primaryStart + primarySize / 2;
+            double sourceCenter = sourcePrimarySize / 2;
+            // Nested controls can be directional targets without extending beyond their container.
+            bool inDirection = forward ? center > sourceCenter : center < sourceCenter;
+            bool inOppositeDirection = forward ? center < sourceCenter : center > sourceCenter;
+            if (wrapping ? !inOppositeDirection : !inDirection)
                 continue;
 
-            if (!IsWithinSecondaryAxisCenterOffsetThreshold(source, control, direction))
+            double secondaryGap = Math.Max(0, Math.Max(secondaryStart - sourceSecondarySize, -(secondaryStart + secondarySize)));
+            bool overlaps = secondaryStart < sourceSecondarySize && secondaryStart + secondarySize > 0;
+            if (!vertical && (keyboard ? !overlaps : secondaryGap > Math.Min(sourceSecondarySize, secondarySize)))
                 continue;
 
-            if (restrictSecondaryAxisGap)
-            {
-                double axisGap = SecondaryAxisGap(source, control, direction);
-                double maxGap = direction is Direction.Left or Direction.Right
-                    ? Math.Min(source.ActualHeight, control.ActualHeight)
-                    : Math.Min(source.ActualWidth, control.ActualWidth);
+            // Horizontal navigation may cross collections on the same row, not jump to another section.
+            if (!vertical && !overlaps && sourceItems is not null
+                && FindParent<ItemsControl>(control) != sourceItems)
+                continue;
 
-                if (axisGap > maxGap)
-                    continue;
-            }
+            double primaryGap = forward
+                ? Math.Max(0, primaryStart - sourcePrimarySize)
+                : Math.Max(0, -(primaryStart + primarySize));
+            double secondaryCenter = Math.Abs(secondaryStart + secondarySize / 2 - sourceSecondarySize / 2);
+            // Compare distances in priority order, not a weighted sum that can skip nearer rows or keys.
+            (double, double, double, double) rank;
+            if (keyboard && vertical)
+                rank = (secondaryGap, wrapping ? -Math.Abs(center) : primaryGap, secondaryCenter, 0);
+            else if (wrapping)
+                rank = (0, -Math.Abs(center), secondaryGap, secondaryCenter);
+            else
+                rank = (vertical || overlaps ? 0 : 1, primaryGap, secondaryGap, secondaryCenter);
 
-            double score = GetDirectionalScore(source, control, direction);
             if (HasVisualAncestor(source, control))
             {
-                if (score >= closestAncestorScore)
+                if (rank.CompareTo(bestAncestor) >= 0)
                     continue;
 
                 closestAncestor = control;
-                closestAncestorScore = score;
+                bestAncestor = rank;
                 continue;
             }
 
-            if (score >= closestScore)
+            if (rank.CompareTo(best) >= 0)
                 continue;
 
             closest = control;
-            closestScore = score;
+            best = rank;
         }
 
         return closest ?? closestAncestor;
@@ -505,10 +343,10 @@ public static class WPFUtils
         {
             case Direction.Left:
                 if (x + (target.ActualWidth / 2) > 0) return false;
-                return !strictAxis || (y <= source.ActualHeight && y + target.ActualHeight >= 0);
+                return !strictAxis || (y < source.ActualHeight && y + target.ActualHeight > 0);
             case Direction.Right:
                 if (x < (source.ActualWidth / 2)) return false;
-                return !strictAxis || (y <= source.ActualHeight && y + target.ActualHeight >= 0);
+                return !strictAxis || (y < source.ActualHeight && y + target.ActualHeight > 0);
             case Direction.Up:
                 if (y + (target.ActualHeight / 2) > 0) return false;
                 return !strictAxis || (x <= source.ActualWidth && x + target.ActualWidth >= 0);

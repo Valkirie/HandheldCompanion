@@ -394,7 +394,6 @@ public partial class MainWindow : GamepadWindow
             GamepadUIMoreIcon.Glyph = Controller.GetGlyph(ButtonFlags.B3);
             GamepadUINavigationIcon.Glyph = Controller.GetGlyph(ButtonFlags.Start);
             GamepadUIOptionsIcon.Glyph = Controller.GetGlyph(ButtonFlags.Back);
-
             GamepadUILB.Glyph = Controller.GetGlyph(ButtonFlags.L1);
             GamepadUIRB.Glyph = Controller.GetGlyph(ButtonFlags.R1);
 
@@ -1226,6 +1225,19 @@ public partial class MainWindow : GamepadWindow
 
     #region UI
 
+    private void ProfileSearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    {
+        Profile? selectedProfile = (sender.Template?.FindName("SuggestionsList", sender) as System.Windows.Controls.ListView)?.SelectedItem as Profile;
+        Profile? profile = args.ChosenSuggestion as Profile ?? selectedProfile ?? sender.ItemsSource?.OfType<Profile>().FirstOrDefault();
+        if (profile is null)
+            return;
+
+        profilesPage.viewModel.SelectProfileFromToast(profile);
+        NavigateToPage("ProfilesPage");
+        sender.Text = profile.Name;
+        sender.IsSuggestionListOpen = false;
+    }
+
     private void navView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
         if (args.InvokedItemContainer is not null)
@@ -1990,7 +2002,9 @@ public partial class MainWindow : GamepadWindow
             // Update previous navigation item
             prevNavItemTag = CurrentPageName;
 
-            var NavViewItem = navView.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(n => n.Tag is not null && n.Tag.Equals(CurrentPageName));
+            var NavViewItem = navView.MenuItems.OfType<NavigationViewItem>()
+                .Concat(navView.FooterMenuItems.OfType<NavigationViewItem>())
+                .FirstOrDefault(n => n.Tag is not null && n.Tag.Equals(CurrentPageName));
 
             if (!(NavViewItem is null))
                 navView.SelectedItem = NavViewItem;

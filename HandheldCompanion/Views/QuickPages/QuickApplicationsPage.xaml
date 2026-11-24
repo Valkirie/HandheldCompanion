@@ -173,6 +173,15 @@
 
             <!--  Quick start  -->
             <ikw:SimpleStackPanel Spacing="8">
+                <ikw:SimpleStackPanel.Style>
+                    <Style TargetType="ikw:SimpleStackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Profiles.Count}" Value="0">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ikw:SimpleStackPanel.Style>
                 <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="{l:Static resx:Resources.QuickApplicationsPage_QuickStart}" />
 
                 <Grid>

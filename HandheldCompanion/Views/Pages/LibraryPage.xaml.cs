@@ -4,9 +4,11 @@ using HandheldCompanion.ViewModels;
 using HandheldCompanion.Views.Pages.Library;
 using iNKORE.UI.WPF.Modern.Controls;
 using System.ComponentModel;
+using System.Collections.Specialized;
 using System.Linq;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media.Animation;
 using System.Windows.Navigation;
 using System.Windows.Threading;
 
@@ -20,6 +22,7 @@ public partial class LibraryPage : Page
 {
     private LibraryPageViewModel? ViewModel => DataContext as LibraryPageViewModel;
     private ScrollViewer? hostScrollViewer;
+    private bool updatingRecentPager;
 
     public LibraryPage()
     {
@@ -29,11 +32,13 @@ public partial class LibraryPage : Page
 
         Loaded += LibraryPage_Loaded;
         Unloaded += LibraryPage_Unloaded;
+        GotKeyboardFocus += LibraryPage_GotKeyboardFocus;
 
         if (ViewModel is { } vm)
         {
             vm.BackAvailabilityChanged += LibraryPageViewModel_BackAvailabilityChanged;
             vm.FocusedProfileReplacing += LibraryPageViewModel_FocusedProfileReplacing;
+            vm.RecentGames.CollectionChanged += RecentGames_CollectionChanged;
 
             if (vm is INotifyPropertyChanged inpc)
                 inpc.PropertyChanged += LibraryPageViewModel_PropertyChanged;
@@ -56,6 +61,7 @@ public partial class LibraryPage : Page
         {
             vm.BackAvailabilityChanged -= LibraryPageViewModel_BackAvailabilityChanged;
             vm.FocusedProfileReplacing -= LibraryPageViewModel_FocusedProfileReplacing;
+            vm.RecentGames.CollectionChanged -= RecentGames_CollectionChanged;
             vm.ClearFocusedProfile();
 
             if (vm is INotifyPropertyChanged inpc)
@@ -65,7 +71,6 @@ public partial class LibraryPage : Page
 
     private void LibraryPage_Loaded(object sender, RoutedEventArgs e)
     {
-        ProfileSearchBox.DataContext = Window.GetWindow(this)?.DataContext;
         DetachHostScrollViewer();
         hostScrollViewer = WPFUtils.FindParent<ScrollViewer>(this);
 
@@ -74,10 +79,12 @@ public partial class LibraryPage : Page
 
         hostScrollViewer.SizeChanged += HostScrollViewer_SizeChanged;
         UpdateViewportHeight();
+        SynchronizeRecentPager();
     }
 
     private void LibraryPage_Unloaded(object sender, RoutedEventArgs e)
     {
+        GameHero.BeginAnimation(HeightProperty, null);
         DetachHostScrollViewer();
     }
 
@@ -86,32 +93,11 @@ public partial class LibraryPage : Page
         UpdateViewportHeight();
     }
 
-    private void RecentGamesItems_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    private void LibraryPage_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
-        if (e.NewFocus is not DependencyObject focusedElement)
-            return;
-
-        var container = System.Windows.Controls.ItemsControl.ContainerFromElement(RecentGamesItems, focusedElement);
-        if (container is null)
-            return;
-
-        int index = RecentGamesItems.ItemContainerGenerator.IndexFromContainer(container);
-        if (index >= 0 && RecentGamesPager.SelectedPageIndex != index)
-            RecentGamesPager.SelectedPageIndex = index;
-    }
-
-    private void RecentGamesPager_SelectedIndexChanged(object sender, object e)
-    {
-        if (sender is not PipsPager pager || !pager.IsLoaded || pager.SelectedPageIndex < 0 ||
-            pager.SelectedPageIndex >= RecentGamesItems.Items.Count)
-            return;
-
-        if (RecentGamesItems.ItemContainerGenerator.ContainerFromIndex(pager.SelectedPageIndex) is FrameworkElement container)
-        {
-            container.BringIntoView();
-            if (!container.IsKeyboardFocusWithin)
-                container.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
-        }
+        if (e.NewFocus is FrameworkElement element &&
+            (element.Tag as ProfileViewModel ?? element.DataContext as ProfileViewModel) is { } profile)
+            UpdateFocusedProfile(profile, element);
     }
 
     private void UpdateViewportHeight()
@@ -130,7 +116,9 @@ public partial class LibraryPage : Page
     private void LibraryPageViewModel_FocusedProfileReplacing(ProfileViewModel removedProfile, ProfileViewModel? replacement)
     {
         FrameworkElement? removedContainer = RecentGamesItems.ItemContainerGenerator.ContainerFromItem(removedProfile) as FrameworkElement;
-        if (removedContainer?.IsKeyboardFocusWithin != true)
+        bool focusedRemovedProfile = Keyboard.FocusedElement is FrameworkElement focusedElement &&
+            ReferenceEquals(focusedElement.Tag as ProfileViewModel ?? focusedElement.DataContext as ProfileViewModel, removedProfile);
+        if (removedContainer?.IsKeyboardFocusWithin != true && !focusedRemovedProfile)
             return;
 
         IInputElement? previousFocus = Keyboard.FocusedElement;
@@ -154,6 +142,9 @@ public partial class LibraryPage : Page
                     return;
             }
 
+            if (ViewModel?.FocusedProfile is not null && HeroPlayButton.Focus())
+                return;
+
             SortComboBox.Focus();
         }, DispatcherPriority.ApplicationIdle);
     }
@@ -164,11 +155,104 @@ public partial class LibraryPage : Page
 
     private void LibraryPageViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(LibraryPageViewModel.FocusedProfile))
+            SynchronizeRecentPager();
+        if (e.PropertyName == nameof(LibraryPageViewModel.HeroHeight) && IsLoaded && ViewModel is { } vm)
+            AnimateHeroHeight(GameHero, vm.HeroHeight, SystemParameters.ClientAreaAnimation);
+
         if (e.PropertyName == nameof(LibraryPageViewModel.SelectedNavigationItem) ||
             e.PropertyName == nameof(LibraryPageViewModel.NavigationViewSelectedItem))
         {
             NavigateToSelectedPage();
         }
+    }
+
+    private void RecentGames_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        Dispatcher.InvokeAsync(SynchronizeRecentPager, DispatcherPriority.Loaded);
+    }
+
+    private void SynchronizeRecentPager()
+    {
+        if (ViewModel is not { } vm || vm.RecentGames.Count == 0)
+            return;
+
+        int index = vm.FocusedProfile is { } profile ? vm.RecentGames.IndexOf(profile) : -1;
+        if (index < 0)
+            index = System.Math.Clamp(RecentGamesPager.SelectedPageIndex, 0, vm.RecentGames.Count - 1);
+
+        updatingRecentPager = true;
+        try
+        {
+            RecentGamesPager.SelectedPageIndex = index;
+        }
+        finally
+        {
+            updatingRecentPager = false;
+        }
+    }
+
+    private void RecentGamesPager_SelectedIndexChanged(object sender, object e)
+    {
+        if (updatingRecentPager || !IsLoaded || ViewModel is not { } vm ||
+            RecentGamesPager.SelectedPageIndex < 0 || RecentGamesPager.SelectedPageIndex >= vm.RecentGames.Count)
+            return;
+
+        vm.IsCompactHero = false;
+        vm.UpdateFocusedProfile(vm.RecentGames[RecentGamesPager.SelectedPageIndex]);
+        RevealRecentGame(RecentGamesPager.SelectedPageIndex);
+    }
+
+    private void RevealRecentGame(int index)
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (!IsLoaded || RecentGamesItems.ItemContainerGenerator.ContainerFromIndex(index) is not FrameworkElement container)
+                return;
+
+            RevealRecentContainer(RecentGamesScrollViewer, container);
+            LibraryScrollViewer.ScrollToTop();
+        }, DispatcherPriority.Loaded);
+    }
+
+    internal static void RevealRecentContainer(ScrollViewer viewer, FrameworkElement container)
+    {
+        if (viewer.Content is not UIElement content || viewer.ViewportWidth <= 0)
+            return;
+
+        double left = container.TranslatePoint(new Point(), content).X;
+        double right = left + container.ActualWidth;
+        double offset = viewer.HorizontalOffset;
+        double viewportRight = offset + viewer.ViewportWidth;
+
+        if (left < offset && right > viewportRight)
+            return;
+
+        if (left < offset)
+            viewer.ScrollToHorizontalOffset(left);
+        else if (right > viewportRight)
+            viewer.ScrollToHorizontalOffset(right - viewer.ViewportWidth);
+    }
+
+    private void RecentGames_RequestBringIntoView(object sender, RequestBringIntoViewEventArgs e)
+    {
+        e.Handled = true;
+    }
+
+    internal static void AnimateHeroHeight(FrameworkElement hero, double targetHeight, bool animationsEnabled)
+    {
+        if (!animationsEnabled)
+        {
+            hero.BeginAnimation(HeightProperty, null);
+            return;
+        }
+
+        DoubleAnimation animation = new(hero.ActualHeight, targetHeight, new Duration(System.TimeSpan.FromMilliseconds(220)))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        hero.BeginAnimation(HeightProperty, animation, HandoffBehavior.SnapshotAndReplace);
     }
 
     private void NavigateToSelectedPage()
@@ -195,19 +279,6 @@ public partial class LibraryPage : Page
             NavigateToSelectedPage();
     }
 
-    private void ProfileSearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
-    {
-        Profile? selectedProfile = (sender.Template?.FindName("SuggestionsList", sender) as System.Windows.Controls.ListView)?.SelectedItem as Profile;
-        Profile? profile = args.ChosenSuggestion as Profile ?? selectedProfile ?? sender.ItemsSource?.OfType<Profile>().FirstOrDefault();
-        if (profile is null || Window.GetWindow(this) is not MainWindow mainWindow)
-            return;
-
-        MainWindow.profilesPage.viewModel.SelectProfileFromToast(profile);
-        mainWindow.NavigateToPage("ProfilesPage");
-        sender.Text = profile.Name;
-        sender.IsSuggestionListOpen = false;
-    }
-
     private void navView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
         if (args.InvokedItemContainer is not NavigationViewItem navItem || navItem.Tag is not string key)
@@ -216,12 +287,25 @@ public partial class LibraryPage : Page
         ViewModel?.SelectNavigationItemByKey(key);
     }
 
-    public void UpdateFocusedProfile(ProfileViewModel profile, DependencyObject focusedElement)
+    public void UpdateFocusedProfile(ProfileViewModel profile, FrameworkElement source)
     {
-        if (System.Windows.Controls.ItemsControl.ContainerFromElement(RecentGamesItems, focusedElement) is not null)
-            ViewModel?.UpdateFocusedProfile(profile);
+        if (ViewModel is not { } vm)
+            return;
+
+        if (RecentGamesItems.IsAncestorOf(source))
+        {
+            vm.IsCompactHero = false;
+            int index = vm.RecentGames.IndexOf(profile);
+            if (index >= 0 && source.IsKeyboardFocusWithin)
+                RevealRecentGame(index);
+        }
+        else if (ContentFrame.IsAncestorOf(source))
+            vm.IsCompactHero = true;
         else
-            ViewModel?.ClearFocusedProfile();
+            return;
+
+        vm.UpdateFocusedProfile(profile);
+        SynchronizeRecentPager();
     }
 
     private void navView_Loaded(object sender, RoutedEventArgs e)

@@ -127,7 +127,7 @@ namespace HandheldCompanion.ViewModels
             .ToHashSet();
 
         public ICommand ToggleSortCommand { get; }
-        public ICommand ToggleViewModeCommand { get; }
+        public ICommand SetViewModeCommand { get; }
         public ICommand RefreshMetadataCommand { get; }
         public ICommand ScanLibraryCommand { get; }
         public ICommand OpenEmulatorSettingsCommand { get; }
@@ -164,6 +164,22 @@ namespace HandheldCompanion.ViewModels
         private ProfileViewModel? _focusedProfile;
         private int _focusedArtworkRequestVersion;
 
+        public ProfileViewModel? FocusedProfile => _focusedProfile;
+
+        private bool _isCompactHero;
+        public bool IsCompactHero
+        {
+            get => _isCompactHero;
+            set => SetProperty(ref _isCompactHero, value, () => OnPropertyChanged(nameof(HeroHeight)));
+        }
+
+        private BitmapImage? _heroLogo;
+        public BitmapImage? HeroLogo
+        {
+            get => _heroLogo;
+            private set => SetProperty(ref _heroLogo, value);
+        }
+
         public event Action<ProfileViewModel, ProfileViewModel?>? FocusedProfileReplacing;
 
         public void UpdateFocusedProfile(ProfileViewModel profile)
@@ -171,20 +187,26 @@ namespace HandheldCompanion.ViewModels
             if (ReferenceEquals(_focusedProfile, profile))
                 return;
 
+            _focusedProfile?.SetVisualsVisible(this, false);
             _focusedProfile?.PropertyChanged -= FocusedProfile_PropertyChanged;
 
             _focusedProfile = profile;
             _focusedProfile.PropertyChanged += FocusedProfile_PropertyChanged;
+            _focusedProfile.SetVisualsVisible(this, true);
+            OnPropertyChanged(nameof(FocusedProfile));
             RefreshFocusedArtwork(profile);
         }
 
         public void ClearFocusedProfile()
         {
+            _focusedProfile?.SetVisualsVisible(this, false);
             _focusedProfile?.PropertyChanged -= FocusedProfile_PropertyChanged;
 
             _focusedProfile = null;
+            OnPropertyChanged(nameof(FocusedProfile));
             Interlocked.Increment(ref _focusedArtworkRequestVersion);
             Artwork = LibraryResources.MissingArtwork;
+            HeroLogo = null;
         }
 
         private void FocusedProfile_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -194,29 +216,44 @@ namespace HandheldCompanion.ViewModels
             {
                 RefreshFocusedArtwork(profile);
             }
+            else if (e.PropertyName == nameof(ProfileViewModel.Logo) && HeroLogo is null)
+            {
+                HeroLogo = _focusedProfile?.Logo;
+            }
         }
 
         private void RefreshFocusedArtwork(ProfileViewModel profile)
         {
+            int requestVersion = Interlocked.Increment(ref _focusedArtworkRequestVersion);
             Artwork = profile.Artwork ?? LibraryResources.MissingArtwork;
+            HeroLogo = profile.Logo;
 
             if (profile.Profile.LibraryEntry is not { } libraryEntry)
                 return;
 
-            int requestVersion = Interlocked.Increment(ref _focusedArtworkRequestVersion);
             _ = LoadFocusedArtworkAsync(profile, libraryEntry, requestVersion);
         }
 
         private async Task LoadFocusedArtworkAsync(ProfileViewModel profile, Libraries.LibraryEntry libraryEntry, int requestVersion)
         {
             BitmapImage? artwork;
+            BitmapImage? logo;
             try
             {
-                artwork = await Task.Run(() => ManagerFactory.libraryManager.GetGameArt(
-                    libraryEntry.Id,
-                    LibraryManager.LibraryType.artwork,
-                    libraryEntry.GetArtworkId(),
-                    libraryEntry.GetArtworkExtension(false)));
+                (artwork, logo) = await Task.Run(() =>
+                {
+                    BitmapImage? fullArtwork = ManagerFactory.libraryManager.GetGameArt(
+                        libraryEntry.Id,
+                        LibraryManager.LibraryType.artwork,
+                        libraryEntry.GetArtworkId(),
+                        libraryEntry.GetArtworkExtension(false));
+                    BitmapImage? fullLogo = ManagerFactory.libraryManager.GetGameArt(
+                        libraryEntry.Id,
+                        LibraryManager.LibraryType.logo,
+                        libraryEntry.GetLogoId(),
+                        libraryEntry.GetLogoExtension(false));
+                    return (fullArtwork, fullLogo);
+                });
             }
             catch
             {
@@ -224,14 +261,15 @@ namespace HandheldCompanion.ViewModels
             }
 
             if (requestVersion != Volatile.Read(ref _focusedArtworkRequestVersion) ||
-                !ReferenceEquals(_focusedProfile, profile) ||
-                artwork is null ||
-                artwork == LibraryResources.MissingArtwork)
+                !ReferenceEquals(_focusedProfile, profile))
             {
                 return;
             }
 
-            Artwork = artwork;
+            if (artwork is not null && artwork != LibraryResources.MissingArtwork)
+                Artwork = artwork;
+            if (logo is not null && logo != LibraryResources.MissingArtwork && logo != LibraryResources.MissingCover)
+                HeroLogo = logo;
         }
 
         private double _viewportHeight;
@@ -241,9 +279,7 @@ namespace HandheldCompanion.ViewModels
             set => SetProperty(ref _viewportHeight, value, () => OnPropertyChanged(nameof(HeroHeight)));
         }
 
-        public double HeroHeight => ManagerFactory.settingsManager.GetBoolean("LibraryBigArtMode")
-            ? Math.Max(250.0, ViewportHeight - 34)
-            : 350.0;
+        public double HeroHeight => IsCompactHero ? 140.0 : Math.Clamp(ViewportHeight * 0.40, 240.0, 320.0);
 
         public bool IsLibraryConnected => ManagerFactory.libraryManager.IsConnected;
 
@@ -272,7 +308,6 @@ namespace HandheldCompanion.ViewModels
             EmulatorDefinitions.DefinitionAdded += AddEmulatorScanTarget;
             EmulatorDefinitions.DefinitionRemoved += RemoveEmulatorScanTarget;
             EmulatorDefinitions.DefinitionUpdated += UpdateEmulatorScanTarget;
-            ManagerFactory.settingsManager.SettingValueChanged += SettingsManager_SettingValueChanged;
 
             EmulatorScanTargets.Add(new("Emulators", Properties.Resources.Library_ScanAll));
             foreach (EmulatorDefinition definition in EmulatorDefinitions.All)
@@ -301,20 +336,16 @@ namespace HandheldCompanion.ViewModels
             OpenEmulatorSettingsCommand = new DelegateCommand(() =>
                 MainWindow.NavView_Navigate(new HandheldCompanion.Views.Pages.EmulatorSettingsPage()));
 
-            ToggleViewModeCommand = new DelegateCommand(() =>
+            SetViewModeCommand = new DelegateCommand<string>(parameter =>
             {
-                switch (ViewMode)
-                {
-                    case 0:
-                        ViewMode = 1;
-                        break;
-                    case 1:
-                        ViewMode = 2;
-                        break;
-                    case 2:
-                        ViewMode = 0;
-                        break;
-                }
+                if (!int.TryParse(parameter, out int mode) || mode < 0 || mode > 2)
+                    return;
+
+                ViewMode = mode;
+                // Clicking the selected toggle must not leave the current mode unchecked.
+                OnPropertyChanged(nameof(IsGridView));
+                OnPropertyChanged(nameof(IsListView));
+                OnPropertyChanged(nameof(IsWideView));
             });
 
             RefreshMetadataCommand = new DelegateCommand(async () =>
@@ -431,12 +462,6 @@ namespace HandheldCompanion.ViewModels
                 foreach (LibraryNavigationItemViewModel item in NavigationItems)
                     item.RefreshPlatformGlyph();
             });
-        }
-
-        private void SettingsManager_SettingValueChanged(string name, object? value, bool temporary, bool initializing)
-        {
-            if (name == "LibraryBigArtMode")
-                OnPropertyChanged(nameof(HeroHeight));
         }
 
         private void QueryLibrary()

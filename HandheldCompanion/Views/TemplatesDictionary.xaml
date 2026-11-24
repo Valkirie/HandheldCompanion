@@ -5,6 +5,7 @@
     xmlns:chelper="clr-namespace:iNKORE.UI.WPF.Modern.Controls.Helpers;assembly=iNKORE.UI.WPF.Modern"
     xmlns:cmdHC="clr-namespace:HandheldCompanion.Commands.Functions.HC"
     xmlns:cmdWIN="clr-namespace:HandheldCompanion.Commands.Functions.Windows"
+    xmlns:controls="clr-namespace:HandheldCompanion.Controls"
     xmlns:converters="clr-namespace:HandheldCompanion.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:effects="clr-namespace:Microsoft.Expression.Media.Effects;assembly=Microsoft.Expression.Effects"
@@ -38,6 +39,42 @@
     <converters:ActionTypeIndexToNameConverter x:Key="ActionTypeIndexToNameConverter" />
     <converters:ActionDisplayConverter x:Key="ActionDisplayConverter" />
     <converters:ColorToBrushConverter x:Key="ColorToBrushConverter" />
+    <ItemsPanelTemplate x:Key="LibraryListItemsPanel">
+        <StackPanel />
+    </ItemsPanelTemplate>
+    <Style x:Key="LibraryGameItemStyle" TargetType="ContentPresenter">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Margin" Value="0" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding DataContext.IsListView, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="True">
+                <Setter Property="Margin" Value="0,0,0,6" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding DataContext.IsWideView, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="True">
+                <Setter Property="controls:JustifiedWrapPanel.ItemSpan" Value="3" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <DataTemplate x:Key="LibraryGameTemplate">
+        <ContentControl
+            HorizontalAlignment="Stretch"
+            Content="{Binding}"
+            Focusable="False">
+            <ContentControl.Style>
+                <Style TargetType="ContentControl">
+                    <Setter Property="ContentTemplate" Value="{DynamicResource LibraryTemplate}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding DataContext.IsListView, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="True">
+                            <Setter Property="ContentTemplate" Value="{DynamicResource LibraryTemplateList}" />
+                            <Setter Property="Height" Value="64" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding DataContext.IsWideView, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="True">
+                            <Setter Property="ContentTemplate" Value="{DynamicResource LibraryTemplateWide}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ContentControl.Style>
+        </ContentControl>
+    </DataTemplate>
     <effects:BloomEffect
         x:Key="ActiveLibraryBloomEffect"
         po:Freeze="True"
@@ -436,25 +473,6 @@
                                 Glyph="&#xE735;" />
                         </Border>
 
-                        <!--  Platform  -->
-                        <Border
-                            Height="28"
-                            Margin="6"
-                            Padding="10,0"
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Top"
-                            Background="{Binding PlatformColor}"
-                            CornerRadius="{DynamicResource ControlCornerRadius}"
-                            Visibility="{Binding HasPlatform, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                Foreground="White"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="{Binding PlatformName}"
-                                TextWrapping="NoWrap" />
-                        </Border>
-
                         <!--  Visual states MUST live on the template root  -->
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
@@ -597,24 +615,6 @@
                                 VerticalAlignment="Center"
                                 Foreground="{DynamicResource SystemControlForegroundHighMediumBrush}"
                                 Glyph="&#xE735;" />
-                        </Border>
-
-                        <!--  Platform  -->
-                        <Border
-                            Height="28"
-                            Margin="6"
-                            Padding="10,0"
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Top"
-                            Background="{Binding PlatformColor}"
-                            CornerRadius="{DynamicResource ControlCornerRadius}"
-                            Visibility="{Binding HasPlatform, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                Foreground="White"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="{Binding PlatformName}"
-                                TextWrapping="NoWrap" />
                         </Border>
 
                         <!--  Visual states MUST live on the template root  -->

@@ -854,13 +854,9 @@
 
                 <!--  Performance settings  -->
                 <ikw:SimpleStackPanel Spacing="8">
-                    <TextBlock
-                        Style="{StaticResource BaseTextBlockStyle}"
-                        Text="{l:Static resx:Resources.ProfilesPage_PerformanceSettings}" />
+                    <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="{l:Static resx:Resources.ProfilesPage_PerformanceSettings}" />
                     <!--  power and graphics keep their own gates; FPS and display stay visible  -->
-                    <ikw:SimpleStackPanel
-                        Name="PowerSettings"
-                        Spacing="3">
+                    <ikw:SimpleStackPanel Name="PowerSettings" Spacing="3">
 
                         <ui:SettingsExpander Header="{l:Static resx:Resources.PowerState_PluggedIn}" IsExpanded="False">
                             <ui:SettingsExpander.HeaderIcon>
@@ -1259,9 +1255,7 @@
                                 </ui:SettingsCard>
 
                                 <!--  Suspend on sleep/resume  -->
-                                <ui:SettingsCard
-                                    Description="{l:Static resx:Resources.ProfilesPage_SuspendOnSleepDesc}"
-                                    Header="{l:Static resx:Resources.ProfilesPage_SuspendOnSleep}">
+                                <ui:SettingsCard Description="{l:Static resx:Resources.ProfilesPage_SuspendOnSleepDesc}" Header="{l:Static resx:Resources.ProfilesPage_SuspendOnSleep}">
                                     <ComboBox
                                         MinWidth="180"
                                         AutomationProperties.Name="{l:Static resx:Resources.ProfilesPage_SuspendOnSleep}"

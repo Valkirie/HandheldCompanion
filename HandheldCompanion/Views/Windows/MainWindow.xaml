@@ -19,7 +19,7 @@
     Width="1280"
     Height="720"
     MinWidth="640"
-    MinHeight="560"
+    MinHeight="720"
     d:DataContext="{d:DesignInstance Type=viewmodels:MainWindowViewModel}"
     d:Visibility="Visible"
     ui:ThemeManager.IsThemeAware="True"
@@ -80,7 +80,7 @@
             <ContentControl.ContentTemplate>
                 <DataTemplate>
                     <Border
-                        Height="{Binding HeroHeight}"
+                        Height="{Binding HeroHeight, Converter={StaticResource Math}, ConverterParameter=x+120}"
                         VerticalAlignment="Top"
                         Visibility="{Binding Artwork, Converter={StaticResource HasArtworkConverter}}">
                         <Border.OpacityMask>
@@ -90,6 +90,12 @@
                             </LinearGradientBrush>
                         </Border.OpacityMask>
                         <Grid Background="Transparent" ClipToBounds="True">
+                            <Grid.OpacityMask>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Offset="0" Color="{DynamicResource MaskGradientEndColor}" />
+                                    <GradientStop Offset="0.45" Color="{DynamicResource MaskGradientStartColor}" />
+                                </LinearGradientBrush>
+                            </Grid.OpacityMask>
                             <Image
                                 Margin="-18"
                                 RenderTransformOrigin="0.5,0.5"
@@ -321,7 +327,9 @@
             </ui:NavigationView.MenuItemContainerStyle>
 
             <ui:NavigationView.MenuItems>
-                <ui:NavigationViewItem VerticalAlignment="Top" IsEnabled="False"
+                <ui:NavigationViewItem
+                    VerticalAlignment="Top"
+                    IsEnabled="False"
                     Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon
@@ -407,10 +415,47 @@
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
 
+                <ui:NavigationViewItem
+                    VerticalAlignment="Top"
+                    IsEnabled="False"
+                    Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon
+                            Name="GamepadUIRB"
+                            FontFamily="PromptFont"
+                            FontSize="28"
+                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=controls:MainNavigationView}}"
+                            Glyph="&#x2199;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+            </ui:NavigationView.MenuItems>
+
+            <ui:NavigationView.PaneFooter>
+                <ui:AutoSuggestBox
+                    x:Name="ProfileSearchBox"
+                    Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Math}, ConverterParameter=x*0.2}"
+                    MinWidth="100"
+                    MaxWidth="220"
+                    Margin="8,4"
+                    AutomationProperties.Name="Search profiles"
+                    ItemsSource="{Binding ProfileSearchResults}"
+                    PlaceholderText="Search profiles..."
+                    QuerySubmitted="ProfileSearchBox_QuerySubmitted"
+                    Text="{Binding ProfileSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    TextMemberPath="Name"
+                    UpdateTextOnSelect="False">
+                    <ui:AutoSuggestBox.QueryIcon>
+                        <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Search}" />
+                    </ui:AutoSuggestBox.QueryIcon>
+                </ui:AutoSuggestBox>
+            </ui:NavigationView.PaneFooter>
+
+            <ui:NavigationView.FooterMenuItems>
                 <!--  Notifications icon  -->
                 <ui:NavigationViewItem
                     Name="navNotifications"
                     Content="{l:Static resx:Resources.MainWindow_navNotifications}"
+                    Style="{StaticResource MainNavigationFooterItemStyle}"
                     Tag="NotificationsPage">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xea8f;" />
@@ -427,6 +472,7 @@
                 <ui:NavigationViewItem
                     Name="navSettings"
                     Content="{l:Static resx:Resources.Settings}"
+                    Style="{StaticResource MainNavigationFooterItemStyle}"
                     Tag="SettingsPage">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Settings}" />
@@ -437,27 +483,27 @@
                 <ui:NavigationViewItem
                     Name="navAbout"
                     Content="{l:Static resx:Resources.MainWindow_navAbout}"
+                    Style="{StaticResource MainNavigationFooterItemStyle}"
                     Tag="AboutPage">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE946;" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
 
-                <ui:NavigationViewItem VerticalAlignment="Top" IsEnabled="False"
-                    Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon
-                            Name="GamepadUIRB"
-                            FontFamily="PromptFont"
-                            FontSize="28"
-                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=controls:MainNavigationView}}"
-                            Glyph="&#x2199;" />
-                    </ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
-            </ui:NavigationView.MenuItems>
+            </ui:NavigationView.FooterMenuItems>
 
             <ui:NavigationView.Content>
                 <ui:ScrollViewerEx x:Name="scrollViewer" PanningMode="VerticalFirst">
+                    <ui:ScrollViewerEx.Style>
+                        <Style TargetType="ui:ScrollViewerEx">
+                            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Content.Content.Name, RelativeSource={RelativeSource Self}}" Value="Library">
+                                    <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ui:ScrollViewerEx.Style>
                     <ui:Frame
                         Name="ContentFrame"
                         Width="{Binding ActualWidth, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type FrameworkElement}}}"
@@ -477,245 +523,207 @@
                 <TextBlock
                     Margin="24,8"
                     VerticalAlignment="Center"
-                    TextWrapping="Wrap"
                     Text="{Binding InputModeMessage, RelativeSource={RelativeSource AncestorType=Window}}"
+                    TextWrapping="Wrap"
                     Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+
                 <DockPanel Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <StackPanel
-                    DockPanel.Dock="Left"
-                    Margin="0,0,24,0"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Center"
-                    Orientation="Horizontal">
-                    <!--  Navigation pane  -->
-                    <Button
-                        Name="GamepadUINavigation"
-                        Height="42"
-                        d:Visibility="Visible"
-                        Click="GamepadUINavigation_Click"
-                        Focusable="False"
-                        Style="{StaticResource TransparentButtonStyle}"
-                        Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal">
-                            <Grid>
-                                <ui:FontIcon
+                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                        <!--  Navigation pane  -->
+                        <Button
+                            Name="GamepadUINavigation"
+                            Height="42"
+                            d:Visibility="Visible"
+                            Click="GamepadUINavigation_Click"
+                            Focusable="False"
+                            Style="{StaticResource TransparentButtonStyle}"
+                            Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal">
+                                <Grid>
+                                    <ui:FontIcon
+                                        VerticalAlignment="Center"
+                                        FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                                        FontSize="18"
+                                        Foreground="{DynamicResource NavigationViewDefaultPaneBackground}"
+                                        Glyph="&#xe91f;" />
+                                    <ui:FontIcon
+                                        Name="GamepadUINavigationIcon"
+                                        VerticalAlignment="Center"
+                                        FontFamily="PromptFont"
+                                        FontSize="28" />
+                                </Grid>
+                                <TextBlock
+                                    Name="GamepadUINavigationDesc"
                                     VerticalAlignment="Center"
-                                    FontFamily="{DynamicResource SymbolThemeFontFamily}"
-                                    FontSize="18"
-                                    Foreground="{DynamicResource NavigationViewDefaultPaneBackground}"
-                                    Glyph="&#xe91f;" />
-                                <ui:FontIcon
-                                    Name="GamepadUINavigationIcon"
-                                    VerticalAlignment="Center"
-                                    FontFamily="PromptFont"
-                                    FontSize="28" />
-                            </Grid>
-                            <TextBlock
-                                Name="GamepadUINavigationDesc"
-                                VerticalAlignment="Center"
-                                Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                Style="{StaticResource BodyTextBlockStyle}"
-                                Text="Menu" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
+                                    Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                    Style="{StaticResource BodyTextBlockStyle}"
+                                    Text="Menu" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
 
-                <WrapPanel
-                    Margin="24,0,12,0"
-                    VerticalAlignment="Center"
-                    Orientation="Horizontal">
-                    <!--  Options  -->
-                    <Button
-                        x:Name="GamepadUIOptions"
-                        Height="42"
-                        d:Visibility="Visible"
-                        Click="GamepadUIOptions_Click"
-                        Focusable="False"
-                        Style="{StaticResource TransparentButtonStyle}"
-                        Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal">
-                            <Grid>
-                                <ui:FontIcon
+                    <WrapPanel VerticalAlignment="Center" Orientation="Horizontal">
+                        <!--  Options  -->
+                        <Button
+                            x:Name="GamepadUIOptions"
+                            Height="42"
+                            d:Visibility="Visible"
+                            Click="GamepadUIOptions_Click"
+                            Focusable="False"
+                            Style="{StaticResource TransparentButtonStyle}"
+                            Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal">
+                                <Grid>
+                                    <ui:FontIcon
+                                        VerticalAlignment="Center"
+                                        FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                                        FontSize="18"
+                                        Foreground="{DynamicResource NavigationViewDefaultPaneBackground}"
+                                        Glyph="&#xe91f;" />
+                                    <ui:FontIcon
+                                        x:Name="GamepadUIOptionsIcon"
+                                        VerticalAlignment="Center"
+                                        FontFamily="PromptFont"
+                                        FontSize="28" />
+                                </Grid>
+                                <TextBlock
                                     VerticalAlignment="Center"
-                                    FontFamily="{DynamicResource SymbolThemeFontFamily}"
-                                    FontSize="18"
-                                    Foreground="{DynamicResource NavigationViewDefaultPaneBackground}"
-                                    Glyph="&#xe91f;" />
-                                <ui:FontIcon
-                                    x:Name="GamepadUIOptionsIcon"
-                                    VerticalAlignment="Center"
-                                    FontFamily="PromptFont"
-                                    FontSize="28" />
-                            </Grid>
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                Style="{StaticResource BodyTextBlockStyle}"
-                                Text="Options" />
-                        </StackPanel>
-                    </Button>
+                                    Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                    Style="{StaticResource BodyTextBlockStyle}"
+                                    Text="Options" />
+                            </StackPanel>
+                        </Button>
 
-                    <!--  Select  -->
-                    <Button
-                        Name="GamepadUISelect"
-                        Height="42"
-                        d:Visibility="Visible"
-                        Click="GamepadUISelect_Click"
-                        Focusable="False"
-                        Style="{StaticResource TransparentButtonStyle}"
-                        Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal">
-                            <Grid>
-                                <ui:FontIcon
+                        <!--  Select  -->
+                        <Button
+                            Name="GamepadUISelect"
+                            Height="42"
+                            d:Visibility="Visible"
+                            Click="GamepadUISelect_Click"
+                            Focusable="False"
+                            Style="{StaticResource TransparentButtonStyle}"
+                            Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal">
+                                <Grid>
+                                    <ui:FontIcon
+                                        VerticalAlignment="Center"
+                                        FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                                        FontSize="18"
+                                        Foreground="{DynamicResource NavigationViewDefaultPaneBackground}"
+                                        Glyph="&#xe91f;" />
+                                    <ui:FontIcon
+                                        Name="GamepadUISelectIcon"
+                                        VerticalAlignment="Center"
+                                        FontFamily="PromptFont"
+                                        FontSize="28"
+                                        Glyph="&#x21D3;" />
+                                </Grid>
+                                <TextBlock
+                                    Name="GamepadUISelectDesc"
                                     VerticalAlignment="Center"
-                                    FontFamily="{DynamicResource SymbolThemeFontFamily}"
-                                    FontSize="18"
-                                    Foreground="{DynamicResource NavigationViewDefaultPaneBackground}"
-                                    Glyph="&#xe91f;" />
-                                <ui:FontIcon
-                                    Name="GamepadUISelectIcon"
-                                    VerticalAlignment="Center"
-                                    FontFamily="PromptFont"
-                                    FontSize="28"
-                                    Glyph="&#x21D3;" />
-                            </Grid>
-                            <TextBlock
-                                Name="GamepadUISelectDesc"
-                                VerticalAlignment="Center"
-                                Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                Style="{StaticResource BodyTextBlockStyle}"
-                                Text="{l:Static resx:Resources.MainWindow_Select}" />
-                        </StackPanel>
-                    </Button>
+                                    Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                    Style="{StaticResource BodyTextBlockStyle}"
+                                    Text="{l:Static resx:Resources.MainWindow_Select}" />
+                            </StackPanel>
+                        </Button>
 
-                    <!--  Back  -->
-                    <Button
-                        Name="GamepadUIBack"
-                        Height="42"
-                        d:Visibility="Visible"
-                        Click="GamepadUIBack_Click"
-                        Focusable="False"
-                        Style="{StaticResource TransparentButtonStyle}"
-                        Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal">
-                            <Grid>
-                                <ui:FontIcon
+                        <!--  Back  -->
+                        <Button
+                            Name="GamepadUIBack"
+                            Height="42"
+                            d:Visibility="Visible"
+                            Click="GamepadUIBack_Click"
+                            Focusable="False"
+                            Style="{StaticResource TransparentButtonStyle}"
+                            Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal">
+                                <Grid>
+                                    <ui:FontIcon
+                                        VerticalAlignment="Center"
+                                        FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                                        FontSize="18"
+                                        Foreground="{DynamicResource NavigationViewDefaultPaneBackground}"
+                                        Glyph="&#xe91f;" />
+                                    <ui:FontIcon
+                                        Name="GamepadUIBackIcon"
+                                        VerticalAlignment="Center"
+                                        FontFamily="PromptFont"
+                                        FontSize="28"
+                                        Glyph="&#x21D2;" />
+                                </Grid>
+                                <TextBlock
+                                    Name="GamepadUIBackDesc"
                                     VerticalAlignment="Center"
-                                    FontFamily="{DynamicResource SymbolThemeFontFamily}"
-                                    FontSize="18"
-                                    Foreground="{DynamicResource NavigationViewDefaultPaneBackground}"
-                                    Glyph="&#xe91f;" />
-                                <ui:FontIcon
-                                    Name="GamepadUIBackIcon"
-                                    VerticalAlignment="Center"
-                                    FontFamily="PromptFont"
-                                    FontSize="28"
-                                    Glyph="&#x21D2;" />
-                            </Grid>
-                            <TextBlock
-                                Name="GamepadUIBackDesc"
-                                VerticalAlignment="Center"
-                                Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                Style="{StaticResource BodyTextBlockStyle}"
-                                Text="{l:Static resx:Resources.MainWindow_Back}" />
-                        </StackPanel>
-                    </Button>
+                                    Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                    Style="{StaticResource BodyTextBlockStyle}"
+                                    Text="{l:Static resx:Resources.MainWindow_Back}" />
+                            </StackPanel>
+                        </Button>
 
-                    <!--  Toggle  -->
-                    <Button
-                        Name="GamepadUIToggle"
-                        Height="42"
-                        d:Visibility="Visible"
-                        Click="GamepadUIToggle_Click"
-                        Focusable="False"
-                        Style="{StaticResource TransparentButtonStyle}"
-                        Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal">
-                            <Grid>
-                                <ui:FontIcon
+                        <!--  Toggle  -->
+                        <Button
+                            Name="GamepadUIToggle"
+                            Height="42"
+                            d:Visibility="Visible"
+                            Click="GamepadUIToggle_Click"
+                            Focusable="False"
+                            Style="{StaticResource TransparentButtonStyle}"
+                            Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal">
+                                <Grid>
+                                    <ui:FontIcon
+                                        VerticalAlignment="Center"
+                                        FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                                        FontSize="18"
+                                        Foreground="{DynamicResource NavigationViewDefaultPaneBackground}"
+                                        Glyph="&#xe91f;" />
+                                    <ui:FontIcon
+                                        Name="GamepadUIToggleIcon"
+                                        VerticalAlignment="Center"
+                                        FontFamily="PromptFont"
+                                        FontSize="28" />
+                                </Grid>
+                                <TextBlock
+                                    Name="GamepadUIToggleDesc"
                                     VerticalAlignment="Center"
-                                    FontFamily="{DynamicResource SymbolThemeFontFamily}"
-                                    FontSize="18"
-                                    Foreground="{DynamicResource NavigationViewDefaultPaneBackground}"
-                                    Glyph="&#xe91f;" />
-                                <ui:FontIcon
-                                    Name="GamepadUIToggleIcon"
-                                    VerticalAlignment="Center"
-                                    FontFamily="PromptFont"
-                                    FontSize="28" />
-                            </Grid>
-                            <TextBlock
-                                Name="GamepadUIToggleDesc"
-                                VerticalAlignment="Center"
-                                Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                Style="{StaticResource BodyTextBlockStyle}" />
-                        </StackPanel>
-                    </Button>
+                                    Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                    Style="{StaticResource BodyTextBlockStyle}" />
+                            </StackPanel>
+                        </Button>
 
-                    <!--  More (X button for Open Layout)  -->
-                    <Button
-                        Name="GamepadUIMore"
-                        Height="42"
-                        d:Visibility="Visible"
-                        Click="GamepadUIMore_Click"
-                        Focusable="False"
-                        Style="{StaticResource TransparentButtonStyle}"
-                        Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal">
-                            <Grid>
-                                <ui:FontIcon
+                        <!--  More (X button for Open Layout)  -->
+                        <Button
+                            Name="GamepadUIMore"
+                            Height="42"
+                            d:Visibility="Visible"
+                            Click="GamepadUIMore_Click"
+                            Focusable="False"
+                            Style="{StaticResource TransparentButtonStyle}"
+                            Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal">
+                                <Grid>
+                                    <ui:FontIcon
+                                        VerticalAlignment="Center"
+                                        FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                                        FontSize="18"
+                                        Foreground="{DynamicResource NavigationViewDefaultPaneBackground}"
+                                        Glyph="&#xe91f;" />
+                                    <ui:FontIcon
+                                        Name="GamepadUIMoreIcon"
+                                        VerticalAlignment="Center"
+                                        FontFamily="PromptFont"
+                                        FontSize="28" />
+                                </Grid>
+                                <TextBlock
+                                    Name="GamepadUIMoreDesc"
                                     VerticalAlignment="Center"
-                                    FontFamily="{DynamicResource SymbolThemeFontFamily}"
-                                    FontSize="18"
-                                    Foreground="{DynamicResource NavigationViewDefaultPaneBackground}"
-                                    Glyph="&#xe91f;" />
-                                <ui:FontIcon
-                                    Name="GamepadUIMoreIcon"
-                                    VerticalAlignment="Center"
-                                    FontFamily="PromptFont"
-                                    FontSize="28" />
-                            </Grid>
-                            <TextBlock
-                                Name="GamepadUIMoreDesc"
-                                VerticalAlignment="Center"
-                                Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                Style="{StaticResource BodyTextBlockStyle}" />
-                        </StackPanel>
-                    </Button>
-                </WrapPanel>
+                                    Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                    Style="{StaticResource BodyTextBlockStyle}" />
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
                 </DockPanel>
             </Grid>
         </Border>
-
-        <!--  Caption buttons scrim: page content scrolls under the extended title bar, so fade the theme background behind min/max/close (3 x 46px buttons, 48px title bar)  -->
-        <Rectangle
-            Grid.Row="0"
-            Width="340"
-            Height="120"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Top"
-            Fill="{DynamicResource SystemControlPageBackgroundAltHighBrush}"
-            IsHitTestVisible="False">
-            <Rectangle.Style>
-                <Style TargetType="Rectangle">
-                    <Style.Triggers>
-                        <!--  Borderless (fullscreen) windows have no caption buttons, so there is nothing to keep readable  -->
-                        <DataTrigger Binding="{Binding WindowStyle, RelativeSource={RelativeSource AncestorType=Window}}" Value="None">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Rectangle.Style>
-            <Rectangle.OpacityMask>
-                <RadialGradientBrush Center="1,0" GradientOrigin="1,0" RadiusX="1" RadiusY="1">
-                    <GradientStop Offset="0.0" Color="#B3000000" />
-                    <GradientStop Offset="0.25" Color="#A6000000" />
-                    <GradientStop Offset="0.45" Color="#80000000" />
-                    <GradientStop Offset="0.65" Color="#4D000000" />
-                    <GradientStop Offset="0.82" Color="#1F000000" />
-                    <GradientStop Offset="1.0" Color="#00000000" />
-                </RadialGradientBrush>
-            </Rectangle.OpacityMask>
-        </Rectangle>
     </Grid>
 </common:GamepadWindow>

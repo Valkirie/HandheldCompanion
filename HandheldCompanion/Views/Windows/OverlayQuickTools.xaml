@@ -78,7 +78,10 @@
                         VerticalAlignment="Center"
                         FontSize="20"
                         Icon="{x:Static ui:SegoeFluentIcons.Game}" />
-                    <ItemsControl Name="ControllerBatteryEntries" VerticalAlignment="Center" ItemsSource="{Binding ControllerBatteries}">
+                    <ItemsControl
+                        Name="ControllerBatteryEntries"
+                        VerticalAlignment="Center"
+                        ItemsSource="{Binding ControllerBatteries}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel Orientation="Horizontal" />
@@ -130,8 +133,7 @@
             </ui:NavigationView.Resources>
 
             <ui:NavigationView.MenuItems>
-                <ui:NavigationViewItem IsEnabled="False"
-                    Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <ui:NavigationViewItem IsEnabled="False" Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon
                             Name="QTLB"
@@ -197,8 +199,7 @@
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
 
-                <ui:NavigationViewItem IsEnabled="False"
-                    Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <ui:NavigationViewItem IsEnabled="False" Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon
                             Name="QTRB"
@@ -376,14 +377,28 @@
                     x:Name="scrollViewer"
                     Margin="12,48,12,12"
                     PanningMode="VerticalFirst">
-                    <StackPanel>
+                    <ui:ScrollViewerEx.Style>
+                        <Style TargetType="ui:ScrollViewerEx">
+                            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Content.Name, ElementName=ContentFrame}" Value="QuickHome">
+                                    <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ui:ScrollViewerEx.Style>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
                         <TextBlock
                             Margin="0,0,0,12"
-                            TextWrapping="Wrap"
                             Text="{Binding InputModeMessage, RelativeSource={RelativeSource AncestorType=Window}}"
+                            TextWrapping="Wrap"
                             Visibility="{Binding IsGamepadNavigationAvailable, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
-                        <ui:Frame Name="ContentFrame" />
-                    </StackPanel>
+                        <ui:Frame Name="ContentFrame" Grid.Row="1" />
+                    </Grid>
                 </ui:ScrollViewerEx>
 
                 <Separator

@@ -46,18 +46,18 @@ namespace HandheldCompanion.ViewModels
                     ProfileManager_Updated(subProfile, UpdateSource.Background, false);
             }
 
-            // Yield to message pump to process Loaded and visibility-tracking events
-            Application.Current.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+            // Finalize initialization on the UI thread after queued profile updates.
+            UIHelper.TryBeginInvoke(() =>
+            {
+                if (_focusedProfile is null && (RecentGames.FirstOrDefault() ?? Profiles.FirstOrDefault()) is { } firstGame)
+                    UpdateFocusedProfile(firstGame);
 
-            // If no profile is focused, focus the first recent game if available
-            if (_focusedProfile is null && RecentGames.FirstOrDefault() is { } firstRecentGame)
-                UpdateFocusedProfile(firstRecentGame);
+                // Hide the spinner once every card has been dispatched to the UI
+                IsInitializing = false;
 
-            // Hide the spinner once every card has been dispatched to the UI
-            IsInitializing = false;
-
-            RebuildNavigationItems();
-            ScheduleRebuildCollectionGroups();
+                RebuildNavigationItems();
+                ScheduleRebuildCollectionGroups();
+            });
         }
 
         private void ProfileManager_Initialized()
@@ -192,7 +192,8 @@ namespace HandheldCompanion.ViewModels
             {
                 int recentIndex = RecentGames.IndexOf(profileViewModel);
                 ProfileViewModel? nextProfile = RecentGames.Skip(recentIndex + 1).FirstOrDefault(candidate => !ReferenceEquals(candidate, profileViewModel))
-                    ?? RecentGames.FirstOrDefault(candidate => !ReferenceEquals(candidate, profileViewModel));
+                    ?? RecentGames.FirstOrDefault(candidate => !ReferenceEquals(candidate, profileViewModel))
+                    ?? Profiles.FirstOrDefault(candidate => !ReferenceEquals(candidate, profileViewModel));
 
                 // Notify before removing the card so the view can capture whether it held keyboard focus.
                 FocusedProfileReplacing?.Invoke(profileViewModel, nextProfile);
@@ -228,6 +229,8 @@ namespace HandheldCompanion.ViewModels
                 RecentGames.RemoveAt(RecentGames.Count - 1);
 
             OnPropertyChanged(nameof(HasRecentGames));
+            if (!IsInitializing && _focusedProfile is null)
+                UpdateFocusedProfile(RecentGames.FirstOrDefault() ?? profileViewModel);
         }
 
         private void UpdateCollectionGroups(ProfileViewModel profileViewModel)
@@ -360,7 +363,6 @@ namespace HandheldCompanion.ViewModels
                 ManagerFactory.profileManager.CollectionAdded -= ProfileCollectionHelper_CollectionAdded;
                 ManagerFactory.profileManager.CollectionRemoved -= ProfileCollectionHelper_CollectionRemoved;
                 ManagerFactory.profileManager.CollectionUpdated -= ProfileCollectionHelper_CollectionUpdated;
-                ManagerFactory.settingsManager.SettingValueChanged -= SettingsManager_SettingValueChanged;
             }
 
             base.Dispose(disposing);

@@ -234,8 +234,8 @@
                             <ComboBox
                                 Name="cB_HidMode"
                                 IsEnabled="{Binding HidModeEnabled}"
-                                SelectedValuePath="Tag"
-                                SelectedValue="{Binding HidModeValue, Mode=TwoWay}">
+                                SelectedValue="{Binding HidModeValue, Mode=TwoWay}"
+                                SelectedValuePath="Tag">
                                 <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_Xbox360Controller}" Tag="0" />
                                 <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_DualShock4Controller}" Tag="1" />
                                 <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_DualSenseController}" Tag="2" />
@@ -284,9 +284,7 @@
 
                             <StackPanel Orientation="Horizontal">
                                 <!--  Manual MUST be index 0 (default), Automatic index 1  -->
-                                <ComboBox
-                                    Name="cB_ControllerSlotManagementMode"
-                                    SelectedIndex="{Binding SelectedSlotManagementModeIndex, Mode=TwoWay}">
+                                <ComboBox Name="cB_ControllerSlotManagementMode" SelectedIndex="{Binding SelectedSlotManagementModeIndex, Mode=TwoWay}">
                                     <ComboBoxItem Content="Manual" />
                                     <ComboBoxItem Content="Automatic" />
                                 </ComboBox>

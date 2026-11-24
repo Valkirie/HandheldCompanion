@@ -449,9 +449,6 @@
     <Setting Name="LibraryPageEnabled" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">True</Value>
     </Setting>
-    <Setting Name="LibraryBigArtMode" Type="System.Boolean" Scope="User">
-      <Value Profile="(Default)">False</Value>
-    </Setting>
     <Setting Name="ConnectOnPlug" Type="System.String" Scope="User">
       <Value Profile="(Default)">True</Value>
     </Setting>

@@ -24,383 +24,596 @@
     mc:Ignorable="d">
 
     <Page.Resources>
-        <sys:String x:Key="RecentGameHeightExpression">x*0.20</sys:String>
-        <sys:Double x:Key="RecentGameMinHeight">200</sys:Double>
         <sys:Double x:Key="RecentGameMaxHeight">320</sys:Double>
         <sys:String x:Key="RecentGameWidthExpression">x*0.6666666667</sys:String>
         <sys:String x:Key="FeaturedGameWidthExpression">x*2</sys:String>
     </Page.Resources>
 
-    <Grid>
-        <StackPanel>
-            <StackPanel.Style>
-                <Style TargetType="StackPanel">
-                    <Setter Property="Margin" Value="20,0,20,20" />
-                    <Style.Triggers>
-                        <!--  Without the recent games hero, the toolbar would sit inside the 48px title bar caption area  -->
-                        <DataTrigger Binding="{Binding HasRecentGames}" Value="False">
-                            <Setter Property="Margin" Value="20,48,20,20" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </StackPanel.Style>
-            <!--
-        <TextBlock
-            Margin="0,0,0,8"
-            behaviors:TextBlockUpperCase.IsUpperCase="True"
-            Style="{StaticResource CapitalAccentTextBlockStyle}"
-            Text="{Binding Name, RelativeSource={RelativeSource AncestorType=Page}}" />
-            -->
-
-            <ikw:SimpleStackPanel Spacing="28">
-
-                <!--  Recent games  -->
-                <StackPanel Visibility="{Binding HasRecentGames, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <ui:ScrollViewerEx
-                        Height="{Binding HeroHeight, ConverterParameter=x*1.0, Converter={StaticResource Math}}"
-                        MinHeight="250"
-                        VerticalContentAlignment="Bottom"
-                        HorizontalScrollBarVisibility="Auto"
-                        PanningMode="HorizontalOnly"
-                        VerticalScrollBarVisibility="Hidden">
-                        <ItemsControl
-                            x:Name="RecentGamesItems"
-                            managers:UIGamepad.VerticalScrollAlignment="Bottom"
-                            AlternationCount="20"
-                            GotKeyboardFocus="RecentGamesItems_GotKeyboardFocus"
-                            ItemsSource="{Binding RecentGames}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel VerticalAlignment="Bottom" Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemContainerStyle>
-                                <Style TargetType="ContentPresenter">
-                                    <Setter Property="ContentTemplate" Value="{StaticResource LibraryTemplate}" />
-                                    <Setter Property="Margin" Value="0,0,6,0" />
-                                    <Setter Property="MaxHeight" Value="{StaticResource RecentGameMaxHeight}" />
-                                    <Setter Property="MinHeight" Value="{StaticResource RecentGameMinHeight}" />
-                                    <Setter Property="Height" Value="{Binding ActualWidth, ConverterParameter={StaticResource RecentGameHeightExpression}, Converter={StaticResource Math}, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=Page}}" />
-                                    <Setter Property="Width" Value="{Binding ActualHeight, ConverterParameter={StaticResource RecentGameWidthExpression}, Converter={StaticResource Math}, RelativeSource={RelativeSource Self}}" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource Self}}" Value="0">
-                                            <Setter Property="ContentTemplate" Value="{StaticResource LibraryTemplateWide}" />
-                                            <Setter Property="Width" Value="{Binding ActualHeight, ConverterParameter={StaticResource FeaturedGameWidthExpression}, Converter={StaticResource Math}, RelativeSource={RelativeSource Self}}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ItemsControl.ItemContainerStyle>
-                        </ItemsControl>
-                    </ui:ScrollViewerEx>
-                    <ui:PipsPager
-                        x:Name="RecentGamesPager"
-                        Margin="0,10,0,0"
-                        HorizontalAlignment="Center"
-                        MaxVisiblePips="6"
-                        NumberOfPages="{Binding Items.Count, ElementName=RecentGamesItems}"
-                        SelectedIndexChanged="RecentGamesPager_SelectedIndexChanged" />
-                </StackPanel>
-
-                <ikw:SimpleStackPanel Spacing="8">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="7*" />
-                            <ColumnDefinition Width="3*" MaxWidth="300" />
-                            <ColumnDefinition Width="250" />
-                        </Grid.ColumnDefinitions>
-
-                        <!--  Sorting  -->
-                        <Grid Grid.Column="0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="8*" MaxWidth="450" />
-                                <ColumnDefinition MinWidth="150" />
-                            </Grid.ColumnDefinitions>
-
-                            <!--  Sort by type  -->
-                            <ComboBox
-                                x:Name="SortComboBox"
-                                HorizontalAlignment="Stretch"
-                                VerticalAlignment="Stretch"
-                                SelectedIndex="{Binding SortTarget}">
-                                <ComboBoxItem Content="Alphabetic" />
-                                <ComboBoxItem Content="Platform" />
-                                <ComboBoxItem Content="Recently added" />
-                                <ComboBoxItem Content="Recently played" />
-                            </ComboBox>
-
-                            <ikw:SimpleStackPanel
-                                Grid.Column="1"
-                                Margin="3,0,0,0"
-                                Orientation="Horizontal"
-                                Spacing="3">
-                                <!--  Sort order  -->
-                                <Button Command="{Binding ToggleSortCommand}">
-                                    <Button.Style>
-                                        <Style BasedOn="{StaticResource AccentButtonStyle}" TargetType="Button">
-                                            <Setter Property="Content">
-                                                <Setter.Value>
-                                                    <ui:FontIcon
-                                                        Height="28"
-                                                        VerticalAlignment="Center"
-                                                        Icon="{x:Static ui:FluentSystemIcons.ArrowSortUpLines_24_Regular}" />
-                                                </Setter.Value>
-                                            </Setter>
-
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SortAscending}" Value="False">
-                                                    <Setter Property="Content">
-                                                        <Setter.Value>
-                                                            <ui:FontIcon
-                                                                Height="28"
-                                                                VerticalAlignment="Center"
-                                                                Icon="{x:Static ui:FluentSystemIcons.ArrowSortDownLines_24_Regular}" />
-                                                        </Setter.Value>
-                                                    </Setter>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Button.Style>
-                                </Button>
-
-                                <!--  Sort view mode  -->
-                                <Button Command="{Binding ToggleViewModeCommand}">
-                                    <Button.Style>
-                                        <Style BasedOn="{StaticResource AccentButtonStyle}" TargetType="Button">
-                                            <Setter Property="Content">
-                                                <Setter.Value>
-                                                    <ui:FontIcon
-                                                        Height="28"
-                                                        VerticalAlignment="Center"
-                                                        Icon="{x:Static ui:FluentSystemIcons.Grid_20_Filled}" />
-                                                </Setter.Value>
-                                            </Setter>
-
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding ViewMode}" Value="1">
-                                                    <Setter Property="Content">
-                                                        <Setter.Value>
-                                                            <ui:FontIcon
-                                                                Height="28"
-                                                                VerticalAlignment="Center"
-                                                                Icon="{x:Static ui:FluentSystemIcons.AppsListDetail_24_Filled}" />
-                                                        </Setter.Value>
-                                                    </Setter>
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding ViewMode}" Value="2">
-                                                    <Setter Property="Content">
-                                                        <Setter.Value>
-                                                            <ui:FontIcon
-                                                                Height="28"
-                                                                VerticalAlignment="Center"
-                                                                Icon="{x:Static ui:FluentSystemIcons.GridKanban_20_Filled}" />
-                                                        </Setter.Value>
-                                                    </Setter>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Button.Style>
-                                </Button>
-
-                                <!--  Metadata & scan  -->
-                                <ui:DropDownButton HorizontalAlignment="Left" VerticalAlignment="Stretch">
-                                    <ui:DropDownButton.Content>
-                                        <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Settings}" />
-                                    </ui:DropDownButton.Content>
-
-                                    <ui:DropDownButton.Flyout>
-                                        <ui:MenuFlyout Placement="Bottom">
-                                            <!--  Metadata and artworks  -->
-                                            <MenuItem Header="Metadata and artworks" IsEnabled="{Binding IsScanningLibrary, Converter={StaticResource InvertBooleanConverter}}">
-                                                <MenuItem
-                                                    Command="{Binding RefreshMetadataCommand}"
-                                                    Header="{l:Static resx:Resources.Library_ScanDownloadMetadata}"
-                                                    IsEnabled="{Binding IsLibraryConnected, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
-                                                <MenuItem
-                                                    Command="{Binding ClearUnusedLibraryCacheCommand}"
-                                                    Header="Clear unused library cache"
-                                                    IsEnabled="{Binding IsScanningLibrary, Converter={StaticResource InvertBooleanConverter}}" />
-                                            </MenuItem>
-                                            <Separator />
-                                            <!--  Libraries  -->
-                                            <MenuItem Header="{l:Static resx:Resources.Library_ScanUpdateGameLibrary}" IsEnabled="{Binding IsScanningLibrary, Converter={StaticResource InvertBooleanConverter}}">
-                                                <MenuItem
-                                                    Command="{Binding ScanLibraryCommand}"
-                                                    CommandParameter="All"
-                                                    Header="{l:Static resx:Resources.Library_ScanAll}" />
-                                                <Separator />
-                                                <MenuItem Header="{l:Static resx:Resources.Library_ScanLaunchers}">
-                                                    <MenuItem
-                                                        Command="{Binding ScanLibraryCommand}"
-                                                        CommandParameter="Launchers"
-                                                        Header="{l:Static resx:Resources.Library_ScanAll}" />
-                                                    <Separator />
-                                                    <MenuItem
-                                                        Command="{Binding ScanLibraryCommand}"
-                                                        CommandParameter="BattleNet"
-                                                        Header="{l:Static resx:Resources.Library_ScanBattleNet}" />
-                                                    <MenuItem
-                                                        Command="{Binding ScanLibraryCommand}"
-                                                        CommandParameter="Epic"
-                                                        Header="{l:Static resx:Resources.Library_ScanEpic}" />
-                                                    <MenuItem
-                                                        Command="{Binding ScanLibraryCommand}"
-                                                        CommandParameter="GOG"
-                                                        Header="{l:Static resx:Resources.Library_ScanGOG}" />
-                                                    <MenuItem
-                                                        Command="{Binding ScanLibraryCommand}"
-                                                        CommandParameter="Origin"
-                                                        Header="{l:Static resx:Resources.Library_ScanOrigin}" />
-                                                    <MenuItem
-                                                        Command="{Binding ScanLibraryCommand}"
-                                                        CommandParameter="EA Desktop"
-                                                        Header="{l:Static resx:Resources.Library_ScanEADesktop}" />
-                                                    <MenuItem
-                                                        Command="{Binding ScanLibraryCommand}"
-                                                        CommandParameter="Riot"
-                                                        Header="{l:Static resx:Resources.Library_ScanRiotGames}" />
-                                                    <MenuItem
-                                                        Command="{Binding ScanLibraryCommand}"
-                                                        CommandParameter="Rockstar"
-                                                        Header="{l:Static resx:Resources.Library_ScanRockstar}" />
-                                                    <MenuItem
-                                                        Command="{Binding ScanLibraryCommand}"
-                                                        CommandParameter="Steam"
-                                                        Header="{l:Static resx:Resources.Library_ScanSteam}" />
-                                                    <MenuItem
-                                                        Command="{Binding ScanLibraryCommand}"
-                                                        CommandParameter="Microsoft Store"
-                                                        Header="{l:Static resx:Resources.Library_ScanMicrosoftStore}" />
-                                                    <MenuItem
-                                                        Command="{Binding ScanLibraryCommand}"
-                                                        CommandParameter="Ubisoft"
-                                                        Header="{l:Static resx:Resources.Library_ScanUbisoftConnect}" />
-                                                </MenuItem>
-                                                <MenuItem Header="{l:Static resx:Resources.Library_ScanEmulators}" ItemsSource="{Binding EmulatorScanTargets}">
-                                                    <MenuItem.ItemContainerStyle>
-                                                        <Style BasedOn="{StaticResource {x:Type MenuItem}}" TargetType="MenuItem">
-                                                            <Setter Property="Command" Value="{Binding DataContext.ScanLibraryCommand, RelativeSource={RelativeSource AncestorType=Page}}" />
-                                                            <Setter Property="CommandParameter" Value="{Binding Target}" />
-                                                            <Setter Property="Header" Value="{Binding Name}" />
-                                                        </Style>
-                                                    </MenuItem.ItemContainerStyle>
-                                                </MenuItem>
-                                            </MenuItem>
-                                            <Separator />
-                                            <!--  Emulators  -->
-                                            <MenuItem
-                                                Command="{Binding OpenEmulatorSettingsCommand}"
-                                                Header="Configure emulators"
-                                                IsEnabled="{Binding IsLibraryConnected, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
-                                        </ui:MenuFlyout>
-                                    </ui:DropDownButton.Flyout>
-                                </ui:DropDownButton>
-                            </ikw:SimpleStackPanel>
-                        </Grid>
-
-                        <ui:AutoSuggestBox
-                            x:Name="ProfileSearchBox"
-                            Grid.Column="1"
-                            Margin="8,0,0,0"
-                            VerticalAlignment="Stretch"
-                            AutomationProperties.Name="Search profiles"
-                            DataContext="{x:Null}"
-                            ItemsSource="{Binding ProfileSearchResults}"
-                            PlaceholderText="Search profiles..."
-                            QuerySubmitted="ProfileSearchBox_QuerySubmitted"
-                            Text="{Binding ProfileSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            TextMemberPath="Name"
-                            UpdateTextOnSelect="False">
-                            <ui:AutoSuggestBox.QueryIcon>
-                                <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Search}" />
-                            </ui:AutoSuggestBox.QueryIcon>
-                        </ui:AutoSuggestBox>
-
-                        <DockPanel Grid.Column="2" HorizontalAlignment="Right">
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                Style="{StaticResource BaseTextBlockStyle}"
-                                Text="{Binding GameCount, StringFormat={}{0} games}" />
-                            <TextBlock
-                                Margin="4,0,0,0"
-                                VerticalAlignment="Center"
-                                Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                Text="{Binding LastLibraryCheckText}" />
-                        </DockPanel>
-                    </Grid>
-
-                    <StackPanel d:Visibility="Visible" Visibility="{Binding IsScanningLibrary, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <ui:SettingsCard Description="{Binding ScanPlatformText}" Header="Updating game library">
-                            <TextBlock Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" Text="{Binding ScanProgressText}" />
-                        </ui:SettingsCard>
-                        <ui:ProgressBar
-                            IsIndeterminate="{Binding IsScanPreparing, Mode=OneWay}"
-                            Maximum="{Binding ScanProgressMaximum, Mode=OneWay}"
-                            Value="{Binding ScanProgressValue, Mode=OneWay}" />
-                    </StackPanel>
-                </ikw:SimpleStackPanel>
-
-                <controls:AdaptiveNavigationView
-                    x:Name="navView"
-                    IsBackButtonVisible="Collapsed"
-                    IsBackEnabled="False"
-                    IsPaneToggleButtonVisible="False"
-                    IsSettingsVisible="False"
-                    IsTabStop="False"
-                    ItemInvoked="navView_ItemInvoked"
-                    Loaded="navView_Loaded"
-                    MenuItemsSource="{Binding NavigationItems}"
-                    PaneDisplayMode="Top"
-                    SelectedItem="{Binding NavigationViewSelectedItem, Mode=OneWay}"
-                    SelectionFollowsFocus="Enabled"
-                    ShoulderNavigationEnabled="WhenSelectionFollowsFocus"
-                    TopNavItemsAlignment="Center">
-
-                    <controls:AdaptiveNavigationView.Resources>
-                        <StaticResource x:Key="TopNavigationViewItemBackgroundPointerOver" ResourceKey="NavigationViewItemBackgroundPointerOver" />
-                        <StaticResource x:Key="TopNavigationViewItemBackgroundPressed" ResourceKey="NavigationViewItemBackgroundPressed" />
-                        <StaticResource x:Key="TopNavigationViewItemBackgroundSelected" ResourceKey="NavigationViewItemBackgroundSelected" />
-                        <StaticResource x:Key="TopNavigationViewItemBackgroundSelectedPointerOver" ResourceKey="NavigationViewItemBackgroundSelectedPointerOver" />
-                        <StaticResource x:Key="TopNavigationViewItemBackgroundSelectedPressed" ResourceKey="NavigationViewItemBackgroundSelectedPressed" />
-                        <StaticResource x:Key="TopNavigationViewItemForegroundPointerOver" ResourceKey="NavigationViewSelectionIndicatorForeground" />
-                        <StaticResource x:Key="TopNavigationViewItemForegroundPressed" ResourceKey="NavigationViewSelectionIndicatorForeground" />
-                        <StaticResource x:Key="TopNavigationViewItemForegroundSelected" ResourceKey="NavigationViewSelectionIndicatorForeground" />
-                        <StaticResource x:Key="TopNavigationViewItemForegroundSelectedPointerOver" ResourceKey="NavigationViewSelectionIndicatorForeground" />
-                        <StaticResource x:Key="TopNavigationViewItemForegroundSelectedPressed" ResourceKey="NavigationViewSelectionIndicatorForeground" />
-                        <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
-                        <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
-                        <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="Transparent" />
-                        <SolidColorBrush x:Key="NavigationViewTopPaneBackground" Color="Transparent" />
-                        <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
-                    </controls:AdaptiveNavigationView.Resources>
-
-                    <controls:AdaptiveNavigationView.MenuItemContainerStyle>
-                        <Style BasedOn="{StaticResource AdaptiveNavigationViewItemStyle}" TargetType="ui:NavigationViewItem">
-                            <Setter Property="MinHeight" Value="40" />
-                            <Setter Property="Background" Value="{DynamicResource NavigationViewItemBackground}" />
-                            <Setter Property="CornerRadius" Value="{DynamicResource OverlayCornerRadius}" />
-                            <Setter Property="Content" Value="{Binding Title}" />
-                            <Setter Property="Tag" Value="{Binding Key}" />
-                            <Setter Property="IsTabStop" Value="True" />
-                            <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
-                            <Setter Property="Visibility" Value="{Binding IsVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                            <Setter Property="Icon" Value="{Binding Icon}" />
-                            <Setter Property="InfoBadge" Value="{Binding InfoBadge}" />
+    <!--  The outgoing page is still measured after the outer scroller re-enables scrolling.  -->
+    <!--  Keep its viewport-based sections bounded until the frame transition removes it.  -->
+    <Grid Height="{Binding ViewportHeight}">
+        <Grid Margin="20,12,20,20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid x:Name="GameHero" Height="{Binding HeroHeight}">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding FocusedProfile}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition>
+                        <ColumnDefinition.Style>
+                            <Style TargetType="ColumnDefinition">
+                                <Setter Property="Width" Value="6*" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsCompactHero}" Value="True">
+                                        <Setter Property="Width" Value="6*" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ColumnDefinition.Style>
+                    </ColumnDefinition>
+                    <ColumnDefinition>
+                        <ColumnDefinition.Style>
+                            <Style TargetType="ColumnDefinition">
+                                <Setter Property="Width" Value="4*" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsCompactHero}" Value="True">
+                                        <Setter Property="Width" Value="4*" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ColumnDefinition.Style>
+                    </ColumnDefinition>
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid DataContext="{Binding FocusedProfile}">
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Setter Property="Margin" Value="0,12,16,12" />
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding HasIcon}" Value="False">
-                                    <Setter Property="Icon" Value="{x:Null}" />
+                                <DataTrigger Binding="{Binding DataContext.IsCompactHero, ElementName=GameHero}" Value="True">
+                                    <Setter Property="Margin" Value="0,0,16,0" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </controls:AdaptiveNavigationView.MenuItemContainerStyle>
+                    </Grid.Style>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
 
-                    <ui:Frame
-                        Name="ContentFrame"
-                        Width="{Binding ActualWidth, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type FrameworkElement}}}"
-                        Margin="0,8,0,0"
-                        HorizontalAlignment="Left"
-                        Navigated="ContentFrame_Navigated" />
-                </controls:AdaptiveNavigationView>
-            </ikw:SimpleStackPanel>
-        </StackPanel>
+                    <WrapPanel>
+                        <Border
+                            Margin="0,0,12,0"
+                            Padding="10,4"
+                            Background="{Binding PlatformColor}"
+                            CornerRadius="12">
+                            <TextBlock
+                                FontWeight="SemiBold"
+                                Foreground="{DynamicResource SystemControlForegroundChromeWhiteBrush}"
+                                Text="{Binding PlatformName}" />
+                        </Border>
+
+                        <TextBlock
+                            Margin="0,0,12,0"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                            Text="{Binding LastPlayedText}"
+                            TextWrapping="Wrap" />
+
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse
+                                Width="8"
+                                Height="8"
+                                Margin="0,0,6,0"
+                                VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding StatusSeverity}" Value="{x:Static ui:InfoBarSeverity.Warning}">
+                                                <Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding StatusSeverity}" Value="{x:Static ui:InfoBarSeverity.Error}">
+                                                <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+
+                            <TextBlock VerticalAlignment="Center" Text="{Binding StatusText}" />
+                        </StackPanel>
+                    </WrapPanel>
+
+                    <TextBlock
+                        Grid.Row="1"
+                        MaxHeight="132"
+                        VerticalAlignment="Center"
+                        FontWeight="Bold"
+                        Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}"
+                        Text="{Binding Name}"
+                        TextTrimming="CharacterEllipsis">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="FontSize" Value="42" />
+                                <Setter Property="TextWrapping" Value="Wrap" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DataContext.IsCompactHero, ElementName=GameHero}" Value="True">
+                                        <Setter Property="FontSize" Value="22" />
+                                        <Setter Property="TextWrapping" Value="NoWrap" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <StackPanel Grid.Row="2" Orientation="Horizontal">
+                        <Button
+                            x:Name="HeroPlayButton"
+                            MinWidth="112"
+                            MinHeight="44"
+                            Command="{Binding ToggleProcessCommand}"
+                            IsEnabled="{Binding CanToggleProcess}"
+                            Style="{StaticResource AccentButtonStyle}">
+                            <TextBlock>
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="Play" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                <Setter Property="Text" Value="Stop" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Button>
+
+                        <ui:DropDownButton
+                            MinWidth="44"
+                            MinHeight="44"
+                            Margin="8,0,0,0"
+                            AutomationProperties.Name="Game options"
+                            Flyout="{StaticResource LibraryActionMenuFlyout}">
+                            <ui:FontIcon Glyph="&#xE712;" />
+                        </ui:DropDownButton>
+                    </StackPanel>
+                </Grid>
+
+                <Image
+                    Grid.Column="1"
+                    MaxWidth="520"
+                    Margin="12"
+                    IsHitTestVisible="False"
+                    Source="{Binding HeroLogo}"
+                    Stretch="Uniform"
+                    Visibility="{Binding HeroLogo, Converter={StaticResource HasArtworkConverter}}">
+                    <Image.Style>
+                        <Style TargetType="Image">
+                            <Setter Property="MaxHeight" Value="220" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCompactHero}" Value="True">
+                                    <Setter Property="MaxHeight" Value="120" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Image.Style>
+                </Image>
+            </Grid>
+
+            <ui:ScrollViewerEx
+                x:Name="LibraryScrollViewer"
+                Grid.Row="1"
+                Margin="0,12,0,0"
+                HorizontalScrollBarVisibility="Disabled"
+                PanningMode="VerticalFirst"
+                VerticalScrollBarVisibility="Auto">
+                <ui:ScrollViewerEx.Resources>
+                    <Style TargetType="ScrollContentPresenter">
+                        <Setter Property="OpacityMask">
+                            <Setter.Value>
+                                <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="0,12">
+                                    <GradientStop Offset="0" Color="Transparent" />
+                                    <GradientStop Offset="1" Color="Black" />
+                                </LinearGradientBrush>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ui:ScrollViewerEx.Resources>
+
+                <ikw:SimpleStackPanel Spacing="12">
+                    <Grid
+                        x:Name="RecentGamesSection"
+                        Height="{Binding ViewportHeight, ElementName=LibraryScrollViewer}"
+                        Visibility="{Binding HasRecentGames, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Grid.MaxHeight>
+                            <MultiBinding Converter="{StaticResource Math}" ConverterParameter="x+y+z+[3]+24">
+                                <Binding ElementName="LastPlayedHeading" Path="ActualHeight" />
+                                <Binding ElementName="RecentGamesPager" Path="ActualHeight" />
+                                <Binding Source="{StaticResource RecentGameMaxHeight}" />
+                                <Binding Source="{x:Static SystemParameters.HorizontalScrollBarHeight}" />
+                            </MultiBinding>
+                        </Grid.MaxHeight>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock
+                            x:Name="LastPlayedHeading"
+                            FontSize="22"
+                            FontWeight="SemiBold"
+                            Text="Last played" />
+
+                        <ui:ScrollViewerEx
+                            x:Name="RecentGamesScrollViewer"
+                            Grid.Row="1"
+                            Margin="0,12,0,12"
+                            VerticalContentAlignment="Top"
+                            HorizontalScrollBarVisibility="Auto"
+                            PanningMode="HorizontalOnly"
+                            RequestBringIntoView="RecentGames_RequestBringIntoView"
+                            VerticalScrollBarVisibility="Disabled">
+                            <ui:ScrollViewerEx.Resources>
+                                <Style TargetType="ScrollContentPresenter">
+                                    <Setter Property="OpacityMask" Value="{x:Null}" />
+                                </Style>
+                            </ui:ScrollViewerEx.Resources>
+
+                            <ItemsControl
+                                x:Name="RecentGamesItems"
+                                Height="{Binding ViewportHeight, ElementName=RecentGamesScrollViewer}"
+                                MaxHeight="{StaticResource RecentGameMaxHeight}"
+                                managers:UIGamepad.VerticalScrollAlignment="Top"
+                                managers:UIGamepad.VerticalScrollMargin="{Binding ActualHeight, ElementName=LastPlayedHeading, Converter={StaticResource Math}, ConverterParameter=x+36}"
+                                AlternationCount="20"
+                                ItemsSource="{Binding RecentGames}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel VerticalAlignment="Bottom" Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemContainerStyle>
+                                    <Style TargetType="ContentPresenter">
+                                        <Setter Property="ContentTemplate" Value="{StaticResource LibraryTemplate}" />
+                                        <Setter Property="Margin" Value="0,0,6,0" />
+                                        <Setter Property="Height" Value="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                        <Setter Property="Width" Value="{Binding ActualHeight, ConverterParameter={StaticResource RecentGameWidthExpression}, Converter={StaticResource Math}, RelativeSource={RelativeSource Self}}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource Self}}" Value="0">
+                                                <Setter Property="ContentTemplate" Value="{StaticResource LibraryTemplateWide}" />
+                                                <Setter Property="Width" Value="{Binding ActualHeight, ConverterParameter={StaticResource FeaturedGameWidthExpression}, Converter={StaticResource Math}, RelativeSource={RelativeSource Self}}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ItemsControl.ItemContainerStyle>
+                            </ItemsControl>
+                        </ui:ScrollViewerEx>
+
+                        <ui:PipsPager
+                            x:Name="RecentGamesPager"
+                            Grid.Row="2"
+                            HorizontalAlignment="Center"
+                            AutomationProperties.Name="Last played game"
+                            MaxVisiblePips="6"
+                            NumberOfPages="{Binding RecentGames.Count}"
+                            SelectedIndexChanged="RecentGamesPager_SelectedIndexChanged" />
+                    </Grid>
+
+                    <ikw:SimpleStackPanel Spacing="8">
+                        <Grid x:Name="LibraryToolbar">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel
+                                Margin="0,0,12,0"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal">
+                                <TextBlock
+                                    FontSize="22"
+                                    FontWeight="SemiBold"
+                                    Text="Library" />
+                                <TextBlock
+                                    Margin="12,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                    Text="{Binding GameCount, StringFormat={}{0} games}" />
+                            </StackPanel>
+
+                            <!--  Sorting  -->
+                            <Grid Grid.Column="1" HorizontalAlignment="Right">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <!--  Sort by type  -->
+                                <ComboBox
+                                    x:Name="SortComboBox"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Stretch"
+                                    SelectedIndex="{Binding SortTarget}">
+                                    <ComboBoxItem Content="Alphabetic" />
+                                    <ComboBoxItem Content="Platform" />
+                                    <ComboBoxItem Content="Recently added" />
+                                    <ComboBoxItem Content="Recently played" />
+                                </ComboBox>
+
+                                <ikw:SimpleStackPanel
+                                    Grid.Column="1"
+                                    Margin="3,0,0,0"
+                                    Orientation="Horizontal"
+                                    Spacing="3">
+                                    <!--  Sort order  -->
+                                    <Button
+                                        Width="44"
+                                        VerticalAlignment="Stretch"
+                                        Command="{Binding ToggleSortCommand}">
+                                        <Button.Style>
+                                            <Style BasedOn="{StaticResource AccentButtonStyle}" TargetType="Button">
+                                                <Setter Property="Content">
+                                                    <Setter.Value>
+                                                        <ui:FontIcon
+                                                            Height="28"
+                                                            VerticalAlignment="Center"
+                                                            Icon="{x:Static ui:FluentSystemIcons.ArrowSortUpLines_24_Regular}" />
+                                                    </Setter.Value>
+                                                </Setter>
+
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SortAscending}" Value="False">
+                                                        <Setter Property="Content">
+                                                            <Setter.Value>
+                                                                <ui:FontIcon
+                                                                    Height="28"
+                                                                    VerticalAlignment="Center"
+                                                                    Icon="{x:Static ui:FluentSystemIcons.ArrowSortDownLines_24_Regular}" />
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+
+                                    <!--  View mode  -->
+                                    <ikw:SimpleStackPanel Orientation="Horizontal" Spacing="3">
+                                        <ikw:SimpleStackPanel.Resources>
+                                            <Style BasedOn="{StaticResource DefaultToggleButtonStyle}" TargetType="ToggleButton">
+                                                <Setter Property="MinWidth" Value="44" />
+                                                <Setter Property="MinHeight" Value="44" />
+                                            </Style>
+                                        </ikw:SimpleStackPanel.Resources>
+                                        <ToggleButton
+                                            AutomationProperties.Name="Grid view"
+                                            Command="{Binding SetViewModeCommand}"
+                                            CommandParameter="0"
+                                            IsChecked="{Binding IsGridView, Mode=OneWay}"
+                                            ToolTip="Grid view">
+                                            <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.Grid_20_Filled}" />
+                                        </ToggleButton>
+                                        <ToggleButton
+                                            AutomationProperties.Name="List view"
+                                            Command="{Binding SetViewModeCommand}"
+                                            CommandParameter="1"
+                                            IsChecked="{Binding IsListView, Mode=OneWay}"
+                                            ToolTip="List view">
+                                            <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.AppsListDetail_24_Filled}" />
+                                        </ToggleButton>
+                                        <ToggleButton
+                                            AutomationProperties.Name="Wide view"
+                                            Command="{Binding SetViewModeCommand}"
+                                            CommandParameter="2"
+                                            IsChecked="{Binding IsWideView, Mode=OneWay}"
+                                            ToolTip="Wide view">
+                                            <ui:FontIcon Icon="{x:Static ui:FluentSystemIcons.GridKanban_20_Filled}" />
+                                        </ToggleButton>
+                                    </ikw:SimpleStackPanel>
+
+                                    <!--  Metadata & scan  -->
+                                    <ui:DropDownButton HorizontalAlignment="Left" VerticalAlignment="Stretch">
+                                        <ui:DropDownButton.Content>
+                                            <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Settings}" />
+                                        </ui:DropDownButton.Content>
+
+                                        <ui:DropDownButton.Flyout>
+                                            <ui:MenuFlyout Placement="Bottom">
+                                                <!--  Metadata and artworks  -->
+                                                <MenuItem Header="Metadata and artworks" IsEnabled="{Binding IsScanningLibrary, Converter={StaticResource InvertBooleanConverter}}">
+                                                    <MenuItem
+                                                        Command="{Binding RefreshMetadataCommand}"
+                                                        Header="{l:Static resx:Resources.Library_ScanDownloadMetadata}"
+                                                        IsEnabled="{Binding IsLibraryConnected, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                    <MenuItem
+                                                        Command="{Binding ClearUnusedLibraryCacheCommand}"
+                                                        Header="Clear unused library cache"
+                                                        IsEnabled="{Binding IsScanningLibrary, Converter={StaticResource InvertBooleanConverter}}" />
+                                                </MenuItem>
+                                                <Separator />
+                                                <!--  Libraries  -->
+                                                <MenuItem Header="{l:Static resx:Resources.Library_ScanUpdateGameLibrary}" IsEnabled="{Binding IsScanningLibrary, Converter={StaticResource InvertBooleanConverter}}">
+                                                    <MenuItem
+                                                        Command="{Binding ScanLibraryCommand}"
+                                                        CommandParameter="All"
+                                                        Header="{l:Static resx:Resources.Library_ScanAll}" />
+                                                    <Separator />
+                                                    <MenuItem Header="{l:Static resx:Resources.Library_ScanLaunchers}">
+                                                        <MenuItem
+                                                            Command="{Binding ScanLibraryCommand}"
+                                                            CommandParameter="Launchers"
+                                                            Header="{l:Static resx:Resources.Library_ScanAll}" />
+                                                        <Separator />
+                                                        <MenuItem
+                                                            Command="{Binding ScanLibraryCommand}"
+                                                            CommandParameter="BattleNet"
+                                                            Header="{l:Static resx:Resources.Library_ScanBattleNet}" />
+                                                        <MenuItem
+                                                            Command="{Binding ScanLibraryCommand}"
+                                                            CommandParameter="Epic"
+                                                            Header="{l:Static resx:Resources.Library_ScanEpic}" />
+                                                        <MenuItem
+                                                            Command="{Binding ScanLibraryCommand}"
+                                                            CommandParameter="GOG"
+                                                            Header="{l:Static resx:Resources.Library_ScanGOG}" />
+                                                        <MenuItem
+                                                            Command="{Binding ScanLibraryCommand}"
+                                                            CommandParameter="Origin"
+                                                            Header="{l:Static resx:Resources.Library_ScanOrigin}" />
+                                                        <MenuItem
+                                                            Command="{Binding ScanLibraryCommand}"
+                                                            CommandParameter="EA Desktop"
+                                                            Header="{l:Static resx:Resources.Library_ScanEADesktop}" />
+                                                        <MenuItem
+                                                            Command="{Binding ScanLibraryCommand}"
+                                                            CommandParameter="Riot"
+                                                            Header="{l:Static resx:Resources.Library_ScanRiotGames}" />
+                                                        <MenuItem
+                                                            Command="{Binding ScanLibraryCommand}"
+                                                            CommandParameter="Rockstar"
+                                                            Header="{l:Static resx:Resources.Library_ScanRockstar}" />
+                                                        <MenuItem
+                                                            Command="{Binding ScanLibraryCommand}"
+                                                            CommandParameter="Steam"
+                                                            Header="{l:Static resx:Resources.Library_ScanSteam}" />
+                                                        <MenuItem
+                                                            Command="{Binding ScanLibraryCommand}"
+                                                            CommandParameter="Microsoft Store"
+                                                            Header="{l:Static resx:Resources.Library_ScanMicrosoftStore}" />
+                                                        <MenuItem
+                                                            Command="{Binding ScanLibraryCommand}"
+                                                            CommandParameter="Ubisoft"
+                                                            Header="{l:Static resx:Resources.Library_ScanUbisoftConnect}" />
+                                                    </MenuItem>
+                                                    <MenuItem Header="{l:Static resx:Resources.Library_ScanEmulators}" ItemsSource="{Binding EmulatorScanTargets}">
+                                                        <MenuItem.ItemContainerStyle>
+                                                            <Style BasedOn="{StaticResource {x:Type MenuItem}}" TargetType="MenuItem">
+                                                                <Setter Property="Command" Value="{Binding DataContext.ScanLibraryCommand, RelativeSource={RelativeSource AncestorType=Page}}" />
+                                                                <Setter Property="CommandParameter" Value="{Binding Target}" />
+                                                                <Setter Property="Header" Value="{Binding Name}" />
+                                                            </Style>
+                                                        </MenuItem.ItemContainerStyle>
+                                                    </MenuItem>
+                                                </MenuItem>
+                                                <Separator />
+                                                <!--  Emulators  -->
+                                                <MenuItem
+                                                    Command="{Binding OpenEmulatorSettingsCommand}"
+                                                    Header="Configure emulators"
+                                                    IsEnabled="{Binding IsLibraryConnected, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            </ui:MenuFlyout>
+                                        </ui:DropDownButton.Flyout>
+                                    </ui:DropDownButton>
+                                </ikw:SimpleStackPanel>
+                            </Grid>
+
+                        </Grid>
+
+                        <StackPanel d:Visibility="Visible" Visibility="{Binding IsScanningLibrary, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <ui:SettingsCard Description="{Binding ScanPlatformText}" Header="Updating game library">
+                                <TextBlock Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" Text="{Binding ScanProgressText}" />
+                            </ui:SettingsCard>
+                            <ui:ProgressBar
+                                IsIndeterminate="{Binding IsScanPreparing, Mode=OneWay}"
+                                Maximum="{Binding ScanProgressMaximum, Mode=OneWay}"
+                                Value="{Binding ScanProgressValue, Mode=OneWay}" />
+                        </StackPanel>
+                    </ikw:SimpleStackPanel>
+
+                    <controls:AdaptiveNavigationView
+                        x:Name="navView"
+                        IsBackButtonVisible="Collapsed"
+                        IsBackEnabled="False"
+                        IsPaneToggleButtonVisible="False"
+                        IsSettingsVisible="False"
+                        IsTabStop="False"
+                        ItemInvoked="navView_ItemInvoked"
+                        Loaded="navView_Loaded"
+                        MenuItemsSource="{Binding NavigationItems}"
+                        PaneDisplayMode="Top"
+                        SelectedItem="{Binding NavigationViewSelectedItem, Mode=OneWay}"
+                        SelectionFollowsFocus="Enabled"
+                        ShoulderNavigationEnabled="WhenSelectionFollowsFocus"
+                        TopNavItemsAlignment="Center">
+
+                        <controls:AdaptiveNavigationView.Resources>
+                            <StaticResource x:Key="TopNavigationViewItemBackgroundPointerOver" ResourceKey="NavigationViewItemBackgroundPointerOver" />
+                            <StaticResource x:Key="TopNavigationViewItemBackgroundPressed" ResourceKey="NavigationViewItemBackgroundPressed" />
+                            <StaticResource x:Key="TopNavigationViewItemBackgroundSelected" ResourceKey="NavigationViewItemBackgroundSelected" />
+                            <StaticResource x:Key="TopNavigationViewItemBackgroundSelectedPointerOver" ResourceKey="NavigationViewItemBackgroundSelectedPointerOver" />
+                            <StaticResource x:Key="TopNavigationViewItemBackgroundSelectedPressed" ResourceKey="NavigationViewItemBackgroundSelectedPressed" />
+                            <StaticResource x:Key="TopNavigationViewItemForegroundPointerOver" ResourceKey="NavigationViewSelectionIndicatorForeground" />
+                            <StaticResource x:Key="TopNavigationViewItemForegroundPressed" ResourceKey="NavigationViewSelectionIndicatorForeground" />
+                            <StaticResource x:Key="TopNavigationViewItemForegroundSelected" ResourceKey="NavigationViewSelectionIndicatorForeground" />
+                            <StaticResource x:Key="TopNavigationViewItemForegroundSelectedPointerOver" ResourceKey="NavigationViewSelectionIndicatorForeground" />
+                            <StaticResource x:Key="TopNavigationViewItemForegroundSelectedPressed" ResourceKey="NavigationViewSelectionIndicatorForeground" />
+                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
+                            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="Transparent" />
+                            <SolidColorBrush x:Key="NavigationViewTopPaneBackground" Color="Transparent" />
+                            <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
+                        </controls:AdaptiveNavigationView.Resources>
+
+                        <controls:AdaptiveNavigationView.MenuItemContainerStyle>
+                            <Style BasedOn="{StaticResource AdaptiveNavigationViewItemStyle}" TargetType="ui:NavigationViewItem">
+                                <Setter Property="MinHeight" Value="40" />
+                                <Setter Property="Background" Value="{DynamicResource NavigationViewItemBackground}" />
+                                <Setter Property="CornerRadius" Value="{DynamicResource OverlayCornerRadius}" />
+                                <Setter Property="Content" Value="{Binding Title}" />
+                                <Setter Property="Tag" Value="{Binding Key}" />
+                                <Setter Property="IsTabStop" Value="True" />
+                                <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+                                <Setter Property="Visibility" Value="{Binding IsVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <Setter Property="Icon" Value="{Binding Icon}" />
+                                <Setter Property="InfoBadge" Value="{Binding InfoBadge}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasIcon}" Value="False">
+                                        <Setter Property="Icon" Value="{x:Null}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </controls:AdaptiveNavigationView.MenuItemContainerStyle>
+
+                        <ui:Frame
+                            Name="ContentFrame"
+                            Width="{Binding ActualWidth, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type FrameworkElement}}}"
+                            Margin="0,8,0,0"
+                            HorizontalAlignment="Left"
+                            Navigated="ContentFrame_Navigated">
+                            <ui:Frame.Style>
+                                <Style TargetType="ui:Frame">
+                                    <Setter Property="managers:UIGamepad.VerticalScrollMargin">
+                                        <Setter.Value>
+                                            <!--  Own the binding on the host so routed pages can detach safely.  -->
+                                            <MultiBinding
+                                                Converter="{StaticResource Math}"
+                                                ConverterParameter="x-y"
+                                                FallbackValue="24"
+                                                TargetNullValue="24">
+                                                <Binding ElementName="navView" Path="ActualHeight" />
+                                                <Binding ElementName="ContentFrame" Path="ActualHeight" />
+                                            </MultiBinding>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ui:Frame.Style>
+                        </ui:Frame>
+                    </controls:AdaptiveNavigationView>
+                </ikw:SimpleStackPanel>
+            </ui:ScrollViewerEx>
+        </Grid>
     </Grid>
 </Page>

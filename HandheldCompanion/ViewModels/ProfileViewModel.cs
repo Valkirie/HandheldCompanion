@@ -400,6 +400,7 @@ namespace HandheldCompanion.ViewModels
         public DateTime DateCreated => _Profile.DateCreated;
         public DateTime DateModified => _Profile.DateModified;
         public DateTime LastUsed => _Profile.LastUsed;
+        public string LastPlayedText => LastUsed == DateTime.MinValue ? "Never played" : $"Last played {LastUsed:g}";
         public bool IsLiked => _Profile.IsLiked;
 
         public IReadOnlyList<CollectionMenuItemViewModel> CollectionMenuItems
@@ -468,6 +469,37 @@ namespace HandheldCompanion.ViewModels
         public string PlatformName => PlatformManager.GetPlatformName(PlatformType);
         public bool HasPlatform => PlatformType != GamePlatform.Generic;
         public bool HasError => _Profile.ErrorCode != ProfileErrorCode.None;
+
+        public InfoBarSeverity StatusSeverity => GetStatusSeverity(_Profile.ErrorCode);
+
+        internal static InfoBarSeverity GetStatusSeverity(ProfileErrorCode errorCode)
+        {
+            if (errorCode.HasFlag(ProfileErrorCode.MissingExecutable) || errorCode.HasFlag(ProfileErrorCode.MissingPath))
+                return InfoBarSeverity.Error;
+
+            if (errorCode.HasFlag(ProfileErrorCode.MissingPermission))
+                return InfoBarSeverity.Warning;
+
+            return InfoBarSeverity.Success;
+        }
+
+        public string StatusText
+        {
+            get
+            {
+                ProfileErrorCode errorCode = _Profile.ErrorCode;
+                if (errorCode.HasFlag(ProfileErrorCode.MissingPath))
+                    return "Missing path";
+                if (errorCode.HasFlag(ProfileErrorCode.MissingExecutable))
+                    return "Missing executable";
+                if (errorCode.HasFlag(ProfileErrorCode.MissingPermission))
+                    return "Needs permission";
+                if (errorCode.HasFlag(ProfileErrorCode.Running) || IsRunning)
+                    return "Running";
+
+                return "Playable";
+            }
+        }
 
         public bool IsRunning => ProcessManager.GetProcesses().Any(p => p.Path.Equals(Profile.Path));
         public bool IsAvailable => _Profile.CanExecute && !ProcessManager.GetProcesses().Any(p => p.Path.Equals(Profile.Path));
@@ -815,6 +847,9 @@ namespace HandheldCompanion.ViewModels
                 OnPropertyChanged(nameof(IsAvailable));
                 OnPropertyChanged(nameof(CanStopProcess));
                 OnPropertyChanged(nameof(CanToggleProcess));
+                OnPropertyChanged(nameof(StatusSeverity));
+                OnPropertyChanged(nameof(StatusText));
+                OnPropertyChanged(nameof(LastPlayedText));
             }
         }
     }
