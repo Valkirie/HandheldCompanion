@@ -85,15 +85,15 @@
                         Visibility="{Binding Artwork, Converter={StaticResource HasArtworkConverter}}">
                         <Border.OpacityMask>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Offset="0.3" Color="{DynamicResource MaskGradientStartColor}" />
-                                <GradientStop Offset="1.0" Color="{DynamicResource MaskGradientEndColor}" />
+                                <GradientStop Offset="0.1" Color="{DynamicResource MaskGradientStartColor}" />
+                                <GradientStop Offset="0.90" Color="{DynamicResource MaskGradientEndColor}" />
                             </LinearGradientBrush>
                         </Border.OpacityMask>
                         <Grid Background="Transparent" ClipToBounds="True">
                             <Grid.OpacityMask>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <GradientStop Offset="0" Color="{DynamicResource MaskGradientEndColor}" />
-                                    <GradientStop Offset="0.45" Color="{DynamicResource MaskGradientStartColor}" />
+                                    <GradientStop Offset="0.1" Color="{DynamicResource MaskGradientEndColor}" />
+                                    <GradientStop Offset="0.50" Color="{DynamicResource MaskGradientStartColor}" />
                                 </LinearGradientBrush>
                             </Grid.OpacityMask>
                             <Image
@@ -101,6 +101,12 @@
                                 RenderTransformOrigin="0.5,0.5"
                                 Source="{Binding Artwork, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, NotifyOnTargetUpdated=True}"
                                 Stretch="UniformToFill">
+                                <Image.OpacityMask>
+                                    <RadialGradientBrush Center="1,0" GradientOrigin="1,0" RadiusX="0.5" RadiusY="0.4">
+                                        <GradientStop Offset="0.10" Color="{DynamicResource MaskGradientEndColor}" />
+                                        <GradientStop Offset="1" Color="{DynamicResource MaskGradientStartColor}" />
+                                    </RadialGradientBrush>
+                                </Image.OpacityMask>
                                 <Image.RenderTransform>
                                     <TransformGroup>
                                         <ScaleTransform ScaleX="1" ScaleY="1" />
