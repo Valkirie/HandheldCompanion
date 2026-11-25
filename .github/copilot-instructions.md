@@ -20,6 +20,7 @@
 - Prefer readable explicit intermediate variables over nested/cascaded function calls and compact expressions. Avoid cryptic range syntax for binary protocol offsets; make byte positions and decoding steps clear.
 - Pick the edge-case-correct option when two stdlib approaches are the same size; lazy means less code, not the flimsier algorithm.
 - Mark intentional simplifications with a `ponytail:` comment. If the shortcut has a known ceiling (global lock, O(n²) scan, naive heuristic), the comment names the ceiling and the upgrade path.
+- Use bindings for progress-bar `IsIndeterminate` so animations stop when hidden; do not hardcode `True` because background animation ticks can cause CPU/memory overhead.
 
 ## Project-Specific Rules
 - Before creating, splitting, or reviewing `IDevice` implementations, read [IDevice partial-file guidelines](../docs/device-partial-guidelines.md). Follow the responsibility map, keep Protocol free of hardware I/O, create only nonempty secondary partials, and ask for arbitration when placement is unclear.
