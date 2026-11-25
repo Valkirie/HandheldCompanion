@@ -40,14 +40,11 @@ namespace HandheldCompanion.Views.Classes
         // only the controls that live inside that popup / dialog.
         public DropDownButton? currentFlyoutButton;
         public FlyoutBase? currentFlyout;
-        internal Flyout? textEntryFlyout;
 
         public List<Control> controlElements
         {
             get
             {
-                if (textEntryFlyout is not null && ReferenceEquals(currentFlyout, textEntryFlyout))
-                    return WPFUtils.GetElementsFromFlyout<Control>(textEntryFlyout);
                 if (currentDialog is not null || currentMessageBox is not null || currentFlyoutButton is not null)
                 {
                     List<Control> popupElements = WPFUtils.GetElementsFromPopup<Control>(frameworkElements);

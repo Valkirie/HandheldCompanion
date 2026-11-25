@@ -19,9 +19,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.Linq;
-using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -93,8 +91,6 @@ namespace HandheldCompanion.Managers
         private GamepadWindow gamepadWindow;
         private string windowName = string.Empty;
         private Control? textEntryTarget;
-        private CancellationTokenSource? textEntryCancellation;
-        private Flyout? keyboardFlyout;
 
         // NavigationViews
         // - windowNavigationView: the NavigationView hosted by the Window (e.g. MainWindow)
@@ -339,8 +335,7 @@ namespace HandheldCompanion.Managers
             // NOTE: We do NOT unsubscribe from this event, so it persists across multiple open/close cycles
             flyout.Opened += (s, e) =>
             {
-                if (!ReferenceEquals(flyout, keyboardFlyout))
-                    EndTextEntry(false);
+                EndTextEntry(false);
                 HasFlyoutOpen = true;
                 gamepadWindow.currentFlyout = flyout;
                 gamepadWindow.currentFlyoutButton = button as DropDownButton;
@@ -2346,50 +2341,10 @@ namespace HandheldCompanion.Managers
             return null;
         }
 
-        private async void BeginTextEntry(Control target)
+        private void BeginTextEntry(Control target)
         {
-            if (textEntryTarget == target)
-                return;
-
-            EndTextEntry(false);
             textEntryTarget = target;
-            textEntryCancellation = new CancellationTokenSource();
-            CancellationToken cancellation = textEntryCancellation.Token;
-            QuickKeyboardPage? fallbackKeyboard = null;
-            try
-            {
-                if (await OnScreenKeyboard.TryShowAsync(cancellation) || cancellation.IsCancellationRequested)
-                    return;
-                if (!WPFUtils.CanTarget(target) || textEntryTarget != target)
-                {
-                    EndTextEntry(false);
-                    return;
-                }
-
-                QuickKeyboardPage keyboard = new() { Width = Math.Max(320, Math.Min(540, gamepadWindow.ActualWidth - 48)) };
-                fallbackKeyboard = keyboard;
-                StackPanel content = new();
-                content.Children.Add(new TextBlock { Text = Properties.Resources.TextInput_KeyboardFallback, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
-                content.Children.Add(keyboard);
-                Flyout flyout = new() { Content = content };
-                keyboardFlyout = flyout;
-                gamepadWindow.textEntryFlyout = flyout;
-                keyboard.TextInputRequested = (text, scanCode) => ApplyKeyboardInput(target, text, scanCode);
-                TrackFlyout(flyout, target);
-                flyout.Closed += (_, _) =>
-                {
-                    keyboard.Dispose();
-                    _subscribedFlyouts.Remove(flyout);
-                    EndTextEntry(true);
-                };
-                flyout.ShowAt(target);
-            }
-            catch (Exception ex)
-            {
-                LogManager.LogError("Could not start controller text entry: {0}", ex);
-                fallbackKeyboard?.Dispose();
-                EndTextEntry(true);
-            }
+            OnScreenKeyboard.Show();
         }
 
         private bool EndTextEntry(bool restoreFocus)
@@ -2399,81 +2354,12 @@ namespace HandheldCompanion.Managers
                 return false;
 
             textEntryTarget = null;
-            textEntryCancellation?.Cancel();
-            textEntryCancellation?.Dispose();
-            textEntryCancellation = null;
-            Flyout? flyout = keyboardFlyout;
-            keyboardFlyout = null;
-            gamepadWindow.textEntryFlyout = null;
-            if (flyout is not null)
-                _subscribedFlyouts.Remove(flyout);
-            flyout?.Hide();
             OnScreenKeyboard.Hide();
             forcedFocus = null;
             parentFocus = null;
             if (restoreFocus && WPFUtils.CanTarget(target))
                 Focus(target);
             return true;
-        }
-
-        private void ApplyKeyboardInput(Control target, string text, int scanCode)
-        {
-            if (scanCode is 0x01 or 0x0F || (scanCode == 0x1C && target is not RichTextBox && target is not TextBox { AcceptsReturn: true }))
-            {
-                EndTextEntry(true);
-                return;
-            }
-
-            if (scanCode == 0x1C)
-                text = Environment.NewLine;
-
-            ApplyTextInput(target, text, scanCode);
-        }
-
-        private static void ApplyTextInput(Control target, string text, int scanCode)
-        {
-            if (target is TextBoxBase editor)
-            {
-                if (editor.IsReadOnly)
-                    return;
-                RoutedUICommand? command = scanCode switch
-                {
-                    0x0E => EditingCommands.Backspace,
-                    0x53 => EditingCommands.Delete,
-                    0x4B => EditingCommands.MoveLeftByCharacter,
-                    0x4D => EditingCommands.MoveRightByCharacter,
-                    _ => null
-                };
-                if (command is not null)
-                {
-                    if (command.CanExecute(null, editor))
-                        command.Execute(null, editor);
-                }
-                else if (!string.IsNullOrEmpty(text))
-                {
-                    if (editor is TextBox box)
-                    {
-                        if (box.MaxLength > 0 && box.Text.Length - box.SelectionLength + text.Length > box.MaxLength)
-                            return;
-                        int start = box.SelectionStart;
-                        box.SelectedText = text;
-                        box.CaretIndex = start + text.Length;
-                    }
-                    else if (editor is RichTextBox richTextBox)
-                    {
-                        richTextBox.Selection.Text = text;
-                        richTextBox.CaretPosition = richTextBox.Selection.End;
-                    }
-                }
-            }
-            else if (target is PasswordBox password)
-            {
-                // ponytail: password fallback appends only; use the Windows keyboard for caret/selection editing.
-                if (scanCode == 0x0E && password.Password.Length > 0)
-                    password.Password = password.Password[..StringInfo.ParseCombiningCharacters(password.Password)[^1]];
-                else if (!string.IsNullOrEmpty(text) && (password.MaxLength == 0 || password.Password.Length + text.Length <= password.MaxLength))
-                    password.Password += text;
-            }
         }
 
         private void ExecuteSelect(Control focusedElement)

@@ -1,9 +1,5 @@
 ﻿using System;
-using System.Diagnostics;
-using System.IO;
 using System.Runtime.InteropServices;
-using System.Threading;
-using System.Threading.Tasks;
 using HandheldCompanion.Shared;
 using static HandheldCompanion.WinAPI;
 
@@ -55,46 +51,10 @@ namespace HandheldCompanion.Misc
             }
         }
 
-        public static void Show() => _ = TryShowAsync();
-
-        public static async Task<bool> TryShowAsync(CancellationToken cancellationToken = default)
+        public static void Show()
         {
-            try
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (IsOpen())
-                    return true;
-
+            if (!IsOpen())
                 ToggleVisibility();
-                await Task.Delay(200, cancellationToken);
-                if (IsOpen())
-                    return true;
-
-                string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles), "Microsoft Shared", "ink", "TabTip.exe");
-                using Process? process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-                await Task.Delay(200, cancellationToken);
-                if (!IsOpen())
-                    ToggleVisibility();
-
-                Stopwatch timeout = Stopwatch.StartNew();
-                while (timeout.Elapsed < TimeSpan.FromSeconds(2))
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (IsOpen())
-                        return true;
-                    await Task.Delay(100, cancellationToken);
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                return false;
-            }
-            catch (Exception ex)
-            {
-                LogManager.LogError("Could not show Windows touch keyboard: {0}", ex.Message);
-            }
-
-            return false;
         }
 
         public static void Hide()
