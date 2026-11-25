@@ -2,6 +2,7 @@
 using System.Collections.Specialized;
 using System.Configuration;
 using System.IO;
+using System.Linq;
 using System.Xml;
 
 namespace HandheldCompanion
@@ -71,12 +72,15 @@ namespace HandheldCompanion
                 EnsureSkeleton(doc);
 
                 XmlNode settingsNode = doc.DocumentElement!.SelectSingleNode(SettingsNodeName)!;
+                // Rebuild a missing/corrupt file from all cached values, including clean ones.
+                bool writeAll = !settingsNode.HasChildNodes;
+                SettingsPropertyValue[] valuesToSave = collection.Cast<SettingsPropertyValue>()
+                    .Where(value => writeAll || value.IsDirty).ToArray();
+                if (valuesToSave.Length == 0)
+                    return;
 
-                foreach (SettingsPropertyValue spv in collection)
+                foreach (SettingsPropertyValue spv in valuesToSave)
                 {
-                    // Optionally skip unchanged props:
-                    // if (!spv.IsDirty) continue;
-
                     XmlNode? node = doc.SelectSingleNode($"/{RootNodeName}/{SettingsNodeName}/{SettingNodeName}[@{NameAttribute}='{spv.Name}']");
                     if (node is null)
                     {
@@ -100,6 +104,8 @@ namespace HandheldCompanion
                 }
 
                 AtomicSave(doc, UserConfigPath);
+                foreach (SettingsPropertyValue spv in valuesToSave)
+                    spv.IsDirty = false;
             }
         }
 
@@ -210,13 +216,10 @@ namespace HandheldCompanion
             }
             catch
             {
-                // Fallback: best effort
-                try
-                {
-                    File.Copy(tempPath, destinationPath, overwrite: true);
-                    File.Delete(tempPath);
-                }
-                catch { /* ignore */ }
+                // Let a failed fallback reach SettingsManager instead of reporting a successful save.
+                File.Copy(tempPath, destinationPath, overwrite: true);
+                try { File.Delete(tempPath); }
+                catch { /* The destination was saved; leftover temp-file cleanup is best effort. */ }
             }
         }
     }

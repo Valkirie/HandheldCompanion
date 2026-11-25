@@ -2889,11 +2889,7 @@ namespace HandheldCompanion.Managers
             return true;
         }
 
-        // declare a DateTime variable to store the last time the function was called
-        private DateTime lastCallTime;
-
-        // declare a DateTime variable to store the last time the button state changed
-        private DateTime lastChangeTime;
+        private long nextRepeatTimestamp;
 
         private void InputsUpdated(ControllerState controllerState, bool IsMapped)
         {
@@ -2921,44 +2917,23 @@ namespace HandheldCompanion.Managers
             ButtonFlags[] pressedButtons = controllerState.ButtonState.Buttons.ToArray();
             bool IsExclusiveButton(ButtonFlags button) => pressedButtons.Length == 1 && pressedButtons[0] == button;
 
-            // get the current time
-            DateTime currentTime = DateTime.Now;
+            long currentTimestamp = Stopwatch.GetTimestamp();
             bool isNewButtonState = !controllerState.ButtonState.Equals(prevButtonState);
 
-            // check if the button state is equal to the previous button state
             if (!isNewButtonState)
             {
-                if (!controllerState.ButtonState.IsEmpty())
-                {
-                    // check if the button state has been the same for at least 600ms
-                    if ((currentTime - lastChangeTime).TotalMilliseconds >= 600)
-                    {
-                        // check if the function has been called within the last 25ms
-                        if ((currentTime - lastCallTime).TotalMilliseconds >= 25)
-                        {
-                            // update the last call time
-                            lastCallTime = currentTime;
-                        }
-                        else
-                        {
-                            return;
-                        }
-                    }
-                    else
-                    {
-                        return;
-                    }
-                }
-                else
-                {
+                if (controllerState.ButtonState.IsEmpty() || currentTimestamp < nextRepeatTimestamp)
                     return;
-                }
+
+                // Preserve the 25 ms cadence across polling jitter instead of restarting it on each poll.
+                // Missed deadlines are not replayed as a burst after a stall.
+                long repeatInterval = Stopwatch.Frequency / 40;
+                long elapsedIntervals = (currentTimestamp - nextRepeatTimestamp) / repeatInterval;
+                nextRepeatTimestamp += (elapsedIntervals + 1) * repeatInterval;
             }
             else
             {
-                // update the last change time and the last call time
-                lastChangeTime = currentTime;
-                lastCallTime = currentTime;
+                nextRepeatTimestamp = currentTimestamp + Stopwatch.Frequency * 600 / 1000;
                 ButtonState.Overwrite(controllerState.ButtonState, prevButtonState);
 
                 // If a suppress was requested (e.g. window just gained focus mid-press),
@@ -2970,7 +2945,7 @@ namespace HandheldCompanion.Managers
                 }
             }
 
-            // UI thread (non-blocking to avoid deadlocks on high-frequency input events)
+            // Synchronous dispatch preserves input ordering; Input priority lets rendering run first.
             UIHelper.TryInvoke(() =>
             {
                 try
@@ -3494,7 +3469,7 @@ namespace HandheldCompanion.Managers
                     }
                 }
                 catch { }
-            }, DispatcherPriority.Normal);
+            }, DispatcherPriority.Input);
         }
     }
 }
