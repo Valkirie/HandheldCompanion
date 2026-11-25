@@ -145,10 +145,7 @@ public sealed class ControllerSlotHelper
                 continue;
             SetIssue(probe.NeedsFix, probe.Reason);
             if (!probe.NeedsFix)
-            {
-                MarkSuccess();
                 continue;
-            }
             if (mode == ControllerManager.ControllerSlotManagementMode.Automatic)
                 StartWatchdog(false, ControllerManager.SlotFixTrigger.Automatic);
         }
@@ -215,7 +212,7 @@ public sealed class ControllerSlotHelper
 
                 SlotProbeResult probe = await ProbeAsync().ConfigureAwait(false);
                 if (!probe.IsAvailable) { attempt--; await Task.Delay(100).ConfigureAwait(false); continue; }
-                if (!probe.NeedsFix) { MarkSuccess(); return; }
+                if (!probe.NeedsFix) { await MarkSuccess().ConfigureAwait(false); return; }
                 LogManager.LogInformation("Controller slot repair attempt {0}: {1}", attempt, probe.Reason);
                 if (probe.HasInvalidControllers) await FixDuplicates(probe).ConfigureAwait(false);
                 if (probe.EnsureVirtualSlot1 && !probe.VirtualInSlot1 && !await FixVirtualSlot(attempt).ConfigureAwait(false)) break;
@@ -223,15 +220,15 @@ public sealed class ControllerSlotHelper
                 await Task.Delay(1000).ConfigureAwait(false);
 
                 probe = await ProbeAsync().ConfigureAwait(false);
-                if (probe.IsAvailable && !probe.NeedsFix) { MarkSuccess(); return; }
+                if (probe.IsAvailable && !probe.NeedsFix) { await MarkSuccess().ConfigureAwait(false); return; }
             }
 
-            FinalizeFailure();
+            await FinalizeFailure().ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             LogManager.LogError("Controller slot repair failed: {0}", ex);
-            FinalizeFailure();
+            await FinalizeFailure().ConfigureAwait(false);
         }
         finally
         {
@@ -356,21 +353,27 @@ public sealed class ControllerSlotHelper
         return true;
     }
 
-    private void MarkSuccess()
+    private async Task MarkSuccess()
     {
+        if (!await ControllerManager.ResumeControllersAsync().ConfigureAwait(false))
+        {
+            await FinalizeFailure(false).ConfigureAwait(false);
+            return;
+        }
+
         if (watchdogRunning)
             LogManager.LogInformation("Controller slot repair succeeded: mode={0}", VirtualManager.HIDmode);
-        ControllerManager.ResumeControllers();
         SetIssue(false, string.Empty);
         consecutiveFailures = 0;
         updateStatus(ControllerManager.ControllerManagerStatus.Succeeded, 0);
         Interlocked.Exchange(ref attempts, 0);
     }
 
-    private void FinalizeFailure()
+    private async Task FinalizeFailure(bool restoreControllers = true)
     {
         LogManager.LogWarning("Controller slot repair unsuccessful: attempt={0}, mode={1}, status={2}", attempts, VirtualManager.HIDmode, VirtualManager.HIDstatus);
-        ControllerManager.ResumeControllers();
+        if (restoreControllers)
+            await ControllerManager.ResumeControllersAsync().ConfigureAwait(false);
         if (++consecutiveFailures >= MaxConsecutiveFailures && mode == ControllerManager.ControllerSlotManagementMode.Automatic)
         {
             mode = ControllerManager.ControllerSlotManagementMode.Manual;
@@ -378,7 +381,7 @@ public sealed class ControllerSlotHelper
         }
         try
         {
-            SlotProbeResult probe = ProbeAsync().GetAwaiter().GetResult();
+            SlotProbeResult probe = await ProbeAsync().ConfigureAwait(false);
             if (probe.IsAvailable) SetIssue(probe.NeedsFix, probe.Reason);
         }
         catch { }

@@ -1671,15 +1671,31 @@ public static partial class ControllerManager
         return pendingOperations;
     }
 
-    public static void ResumeControllers()
+    public static async Task<bool> ResumeControllersAsync()
     {
+        bool succeeded = true;
+
         // loop through controllers
         foreach (string baseContainerDeviceInstanceId in DriverStoreHelper.GetPaths())
-            ResumeController(baseContainerDeviceInstanceId);
+            succeeded &= ResumeController(baseContainerDeviceInstanceId);
 
-        // edge case
+        // Adaptive controllers restore only after this instance was suspended.
         foreach (XboxAdaptiveController xboxAdaptiveController in GetPhysicalControllers<XboxAdaptiveController>())
-            xboxAdaptiveController.Enable();
+        {
+            try
+            {
+                if (!await xboxAdaptiveController.EnableAsync().ConfigureAwait(false))
+                {
+                    succeeded = false;
+                    LogManager.LogWarning("Adaptive controller restore failed: container={0}", xboxAdaptiveController.GetContainerInstanceId());
+                }
+            }
+            catch (Exception ex)
+            {
+                succeeded = false;
+                LogManager.LogError("Adaptive controller restore failed: {0}", ex);
+            }
+        }
 
         /*
         if (HostRadioDisabled)
@@ -1691,6 +1707,8 @@ public static partial class ControllerManager
             }
         }
         */
+
+        return succeeded;
     }
 
     public static IController? GetTarget()
