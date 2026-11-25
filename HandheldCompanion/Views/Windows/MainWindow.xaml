@@ -18,7 +18,7 @@
     Title="{l:Static resx:Resources.MainWindow_HandheldCompanion}"
     Width="1280"
     Height="720"
-    MinWidth="640"
+    MinWidth="720"
     MinHeight="720"
     d:DataContext="{d:DesignInstance Type=viewmodels:MainWindowViewModel}"
     d:Visibility="Visible"
@@ -439,10 +439,6 @@
             <ui:NavigationView.PaneFooter>
                 <ui:AutoSuggestBox
                     x:Name="ProfileSearchBox"
-                    Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Math}, ConverterParameter=x*0.2}"
-                    MinWidth="100"
-                    MaxWidth="220"
-                    Margin="8,4"
                     AutomationProperties.Name="Search profiles"
                     ItemsSource="{Binding ProfileSearchResults}"
                     PlaceholderText="Search profiles..."
