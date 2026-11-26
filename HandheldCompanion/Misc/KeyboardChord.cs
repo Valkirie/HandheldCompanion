@@ -15,6 +15,7 @@ public class KeyboardChord
 
     public string name;
     public bool silenced;
+    public bool passthrough;
     public short flushInterval;
     public ButtonState state = new();
 

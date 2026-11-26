@@ -54,6 +54,11 @@ public static class InputsManager
 
     private static ButtonState buttonState = new();
     private static ButtonState prevState = new();
+    private static readonly KeyboardChord[] GenericKeyboardChords =
+    [
+        new("VolumeDown", [(KeyCode)Keys.VolumeDown], [(KeyCode)Keys.VolumeDown], button: ButtonFlags.VolumeDown) { passthrough = true },
+        new("VolumeUp", [(KeyCode)Keys.VolumeUp], [(KeyCode)Keys.VolumeUp], button: ButtonFlags.VolumeUp) { passthrough = true }
+    ];
 
     // InputsChord variables
     private static InputsChord currentChord = new();
@@ -132,7 +137,7 @@ public static class InputsManager
             bool existsCheck = false;
 
             List<KeyCode> chord = currentChord.KeyState.Select(key => (KeyCode)key.KeyValue).ToList();
-            foreach (KeyboardChord OEMChord in IDevice.GetCurrent().OEMChords)
+            foreach (KeyboardChord OEMChord in GetKeyboardChords())
             {
                 // compare ordered enumerable
                 List<KeyCode> chord_keys = OEMChord.GetChord(IsKeyDown);
@@ -153,10 +158,6 @@ public static class InputsManager
         if (IsKeyUp)
         {
             InputsChordHoldTimer.Stop();
-
-            // clear buffer(s)
-            lock (KeyboardBufferLock)
-                BufferKeys[true].Clear();
         }
 
         if (!IsListening)
@@ -191,6 +192,10 @@ public static class InputsManager
                         }
                         break;
                 }
+
+                // Discard native fallback only when a gesture actually executes.
+                lock (KeyboardBufferLock)
+                    BufferKeys[true].Clear();
 
                 // execute command
                 hotkey.Execute(IsKeyDown, IsKeyUp, false);
@@ -320,7 +325,7 @@ public static class InputsManager
                 {
                     // check if key is used by OEM chords
                     bool silenced = false;
-                    foreach (KeyboardChord? pair in IDevice.GetCurrent().OEMChords)
+                    foreach (KeyboardChord? pair in GetKeyboardChords(!isInjected))
                     {
                         List<KeyCode> chord = pair.chords[args.IsKeyDown];
                         KeyCode chordKey = chord.FirstOrDefault();
@@ -338,8 +343,10 @@ public static class InputsManager
                 }
             }
 
-            foreach (KeyboardChord? chord in successkeyChords.ToList())
+            foreach (KeyboardChord? chord in successkeyChords.Where(chord => chord.chords[false].Contains(hookKey)).ToList())
             {
+                args.SuppressKeyPress = true;
+
                 foreach (KeyCode keyCode in chord.chords[args.IsKeyUp])
                     BufferKeys[args.IsKeyDown].Add(new KeyEventArgsExt((Keys)keyCode, args.ScanCode, args.Timestamp, args.IsKeyDown, args.IsKeyUp, false, args.Flags));
 
@@ -353,6 +360,14 @@ public static class InputsManager
         }
         else if (args.IsKeyDown)
         {
+            if (successkeyChords.Any(chord => chord.chords[true].Contains(hookKey)))
+            {
+                args.SuppressKeyPress = true;
+                if (BufferKeys[true].Any(key => key.KeyValue == args.KeyValue))
+                    BufferKeys[true].Add(args);
+                return;
+            }
+
             // check if key is already stored, skip rest of the code
             if (BufferKeys[args.IsKeyDown].Any(key => key.KeyValue == args.KeyValue && key.IsKeyUp == args.IsKeyUp && key.IsKeyDown == args.IsKeyDown))
             {
@@ -398,7 +413,7 @@ public static class InputsManager
             bool hotkeyMatched = false;
 
             // check if key is used by OEM chords
-            foreach (KeyboardChord? pair in IDevice.GetCurrent().OEMChords)
+            foreach (KeyboardChord? pair in GetKeyboardChords(!isInjected))
             {
                 List<KeyCode> chord = pair.chords[args.IsKeyDown];
                 if (KeyIndexOEM[args.IsKeyDown] >= chord.Count)
@@ -476,7 +491,7 @@ public static class InputsManager
                 // check if we have matching OEM chords
                 if (KeyIndexOEM[args.IsKeyDown] != 0)
                 {
-                    foreach (KeyboardChord? chord in IDevice.GetCurrent().OEMChords.Where(a => a.chords[args.IsKeyDown].Count == buffer_keys.Count))
+                    foreach (KeyboardChord? chord in GetKeyboardChords(!isInjected).Where(a => a.chords[args.IsKeyDown].Count == buffer_keys.Count))
                     {
                         // compare ordered enumerable
                         List<KeyCode> chord_keys = chord.GetChord(args.IsKeyDown);
@@ -494,8 +509,8 @@ public static class InputsManager
                             // reset index
                             KeyIndexOEM[args.IsKeyDown] = 0;
 
-                            // clear buffer
-                            BufferKeys[args.IsKeyDown].Clear();
+                            if (!chord.passthrough || IsListening)
+                                BufferKeys[args.IsKeyDown].Clear();
 
                             if (!chord.silenced)
                             {
@@ -552,7 +567,7 @@ public static class InputsManager
                 BufferKeys[args.IsKeyDown].Add(args);
             }
         }
-        else if (BufferKeys[true].Count != 0)
+        else if (BufferKeys[true].Count != 0 && !BufferKeys[false].Any(key => key.KeyValue == args.KeyValue))
         {
             BufferKeys[false].Add(args);
         }
@@ -560,6 +575,23 @@ public static class InputsManager
     Done:
         if (BufferKeys[true].Count > 0 || BufferKeys[false].Count > 0)
             BufferFlushTimer.Start();
+    }
+
+    private static IEnumerable<KeyboardChord> GetKeyboardChords(bool includeGeneric = true)
+    {
+        foreach (KeyboardChord chord in IDevice.GetCurrent().OEMChords)
+            yield return chord;
+
+        if (!includeGeneric || ControllerManager.GetTarget() is null)
+            yield break;
+
+        bool recordingInput = IsListening && currentChord.chordTarget == InputsChordTarget.Input;
+        foreach (KeyboardChord chord in GenericKeyboardChords)
+        {
+            bool assigned = !IsListening && ManagerFactory.hotkeysManager.GetHotkeys().Any(hotkey => hotkey.inputsChord.ButtonState.ContainsTrue(chord.state));
+            if (recordingInput || assigned)
+                yield return chord;
+        }
     }
 
     private static void ReleaseReplayedModifier(Keys key)
@@ -935,7 +967,7 @@ public static class InputsManager
             currentChord.KeyState.Add(inputsKey);
 
         // check if we contain OEM buttons
-        foreach (ButtonFlags buttonFlags in IDevice.GetCurrent().OEMButtons)
+        foreach (ButtonFlags buttonFlags in GetKeyboardChords().SelectMany(chord => chord.state.Buttons))
             if (currentChord.ButtonState.Buttons.Contains(buttonFlags))
                 currentChord.KeyState.Clear();
 
