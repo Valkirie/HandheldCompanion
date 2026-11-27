@@ -1312,7 +1312,7 @@ namespace HandheldCompanion.Managers
         private void ContentDialogOpened(ContentDialog contentDialog)
         {
             EndTextEntry(false);
-            FocusTopLeftModalControl();
+            FocusPrimaryDialogButton(contentDialog);
         }
 
         private void ContentDialogClosed(ContentDialog contentDialog)
@@ -1339,7 +1339,24 @@ namespace HandheldCompanion.Managers
             {
                 Control? control = GetTopLeftNavigableControl();
                 if (control is not null)
-                    Focus(control);
+                    Focus(control, force: true);
+            }, DispatcherPriority.Loaded);
+        }
+
+        private void FocusPrimaryDialogButton(ContentDialog contentDialog)
+        {
+            gamepadWindow.Dispatcher.BeginInvoke(() =>
+            {
+                List<Button> dialogButtons = gamepadWindow.controlElements
+                    .OfType<Button>()
+                    .Where(button => WPFUtils.CanTarget(button))
+                    .ToList();
+
+                Control? primaryButton = dialogButtons.FirstOrDefault(button => button.Name.Contains("PrimaryButton", StringComparison.OrdinalIgnoreCase));
+                Control? control = primaryButton ?? GetTopLeftNavigableControl();
+
+                if (control is not null)
+                    Focus(control, force: true);
             }, DispatcherPriority.Loaded);
         }
 
@@ -1677,6 +1694,10 @@ namespace HandheldCompanion.Managers
             if (control is null || IsTransientContainerControl(control) || !HasFocus())
                 return false;
 
+            if ((gamepadWindow.currentDialog is not null || gamepadWindow.currentMessageBox is not null)
+                && !gamepadWindow.controlElements.Contains(control))
+                return false;
+
             if (force)
             {
                 forcedFocus = control;
@@ -2000,6 +2021,19 @@ namespace HandheldCompanion.Managers
             // so the FindCommonAncestor check below would incorrectly reset focus.
             if (HasFlyoutOpen && focusedFlyoutItem is not null)
                 return focusedFlyoutItem;
+
+            if (gamepadWindow.currentDialog is not null || gamepadWindow.currentMessageBox is not null)
+            {
+                List<Control> modalControls = gamepadWindow.controlElements;
+                Control? focusedModalControl = forcedFocus;
+                if (focusedModalControl is null || !modalControls.Contains(focusedModalControl))
+                    focusedModalControl = gamepadWindow.GetFocusedElement() as Control;
+
+                if (focusedModalControl is not null && modalControls.Contains(focusedModalControl) && WPFUtils.CanTarget(focusedModalControl))
+                    return focusedModalControl;
+
+                return WPFUtils.GetTopLeftControl<Control>(modalControls);
+            }
 
             if (parentFocus is AutoSuggestBox autoSuggestBox && forcedFocus is ListViewItem suggestion
                 && ItemsControl.ItemsControlFromItemContainer(suggestion) == autoSuggestBox.Template?.FindName("SuggestionsList", autoSuggestBox))
