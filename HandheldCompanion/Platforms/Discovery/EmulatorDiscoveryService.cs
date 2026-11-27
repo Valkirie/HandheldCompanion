@@ -1,4 +1,5 @@
 using HandheldCompanion.Managers;
+using HandheldCompanion.Shared;
 using IWshRuntimeLibrary;
 using Microsoft.Win32;
 using Newtonsoft.Json.Linq;
@@ -7,6 +8,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using File = System.IO.File;
@@ -18,22 +20,56 @@ public static class EmulatorDiscoveryService
     // Discovers installations and ROMs for all definitions belonging to the requested platform.
     public static IEnumerable<DiscoveredGame> Discover(GamePlatform platform = GamePlatform.All)
     {
-        return Discover(EmulatorDefinitions.All.Where(definition => platform.HasFlag(definition.PlatformType)));
+        return Discover(EmulatorDefinitions.All.Where(definition =>
+            EmulatorDefinitions.IsConcretePlatform(definition.PlatformType) && platform.HasFlag(definition.PlatformType)));
     }
 
     // Discovers only the installation and ROMs described by one emulator definition.
     public static IEnumerable<DiscoveredGame> DiscoverByDefinition(string id)
     {
         return Discover(EmulatorDefinitions.All.Where(definition =>
+            EmulatorDefinitions.IsConcretePlatform(definition.PlatformType) &&
             string.Equals(definition.Id, id, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    public static string[] DiscoverRomDirectories(EmulatorDefinition definition, string executablePath)
+    {
+        if (!TryNormalizeExistingExecutable(executablePath, out string normalizedPath))
+            throw new ArgumentException("ROM folder detection requires an existing emulator executable.", nameof(executablePath));
+
+        string[] configFiles = FindConfigurationFiles(definition, normalizedPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        return DiscoverConfiguredRomDirectories(configFiles, definition);
+    }
+
+    private static string[] DiscoverConfiguredRomDirectories(IEnumerable<string> configFiles, EmulatorDefinition definition)
+    {
+        return configFiles
+            .SelectMany(file => ReadContentPaths(file, definition))
+            .Where(Directory.Exists)
+            .Select(Path.GetFullPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
     }
 
     // Converts discovered emulator installations and their content folders into library games.
     private static IEnumerable<DiscoveredGame> Discover(IEnumerable<EmulatorDefinition> definitions)
     {
+        List<EmulatorInstallationRegistration> registrations;
+        try
+        {
+            registrations = EmulatorInstallationRegistry.Load();
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            LogManager.LogError("Could not load emulator installation registrations: {0}", ex.Message);
+            registrations = [];
+        }
+
         foreach (EmulatorDefinition definition in definitions)
         {
-            foreach (EmulatorInstallation installation in DiscoverInstallations(definition))
+            foreach (EmulatorInstallation installation in DiscoverInstallations(definition, registrations))
             {
                 yield return new DiscoveredGame(definition.Name, installation.ExecutablePath, installation.ExecutablePath, string.Empty, definition.PlatformType, true, installation.ExecutablePaths);
 
@@ -52,38 +88,78 @@ public static class EmulatorDiscoveryService
     }
 
     // Finds executable instances, then resolves their configuration files and ROM content paths.
-    private static IEnumerable<EmulatorInstallation> DiscoverInstallations(EmulatorDefinition definition)
+    private static IEnumerable<EmulatorInstallation> DiscoverInstallations(
+        EmulatorDefinition definition,
+        IReadOnlyCollection<EmulatorInstallationRegistration> allRegistrations)
     {
+        List<EmulatorInstallationRegistration> registrations = allRegistrations
+            .Where(registration => string.Equals(registration.DefinitionId, definition.Id, StringComparison.OrdinalIgnoreCase))
+            .ToList();
         HashSet<string> executablePaths = new(StringComparer.OrdinalIgnoreCase);
-        List<string> discoveredExecutables = [];
+        List<string> candidates = [];
+
+        candidates.AddRange(registrations.Select(registration => registration.ExecutablePath));
 
         foreach (string executable in definition.Executables)
         {
             // Existing non-default profiles are useful candidates because the user may have launched the emulator from a custom location.
-            foreach (string candidate in ManagerFactory.profileManager.GetProfiles()
+            candidates.AddRange(ManagerFactory.profileManager.GetProfiles()
                 .Where(profile => !profile.Default && string.Equals(Path.GetFileName(profile.Path), executable, StringComparison.OrdinalIgnoreCase))
-                .Select(profile => profile.Path)
-                .Concat(FindExecutableCandidates(definition, executable)))
-            {
-                if (File.Exists(candidate) && executablePaths.Add(candidate))
-                    discoveredExecutables.Add(candidate);
-            }
+                .Select(profile => profile.Path));
+            candidates.AddRange(FindExecutableCandidates(definition, executable));
         }
 
-        if (discoveredExecutables.Count == 0)
-            yield break;
-
-        IEnumerable<string> configFiles = discoveredExecutables.SelectMany(candidate => FindConfigurationFiles(definition, candidate)).Distinct(StringComparer.OrdinalIgnoreCase);
-        IEnumerable<string> contentPaths = configFiles.SelectMany(file => ReadContentPaths(file, definition)).Distinct(StringComparer.OrdinalIgnoreCase);
-
-        yield return new EmulatorInstallation
+        foreach (string candidate in candidates)
         {
-            Definition = definition,
-            ExecutablePath = discoveredExecutables[0],
-            ExecutablePaths = discoveredExecutables,
-            ConfigFiles = configFiles,
-            ContentPaths = contentPaths
-        };
+            if (!TryNormalizeExistingExecutable(candidate, out string executablePath) || !executablePaths.Add(executablePath))
+                continue;
+
+            IEnumerable<string> configFiles = FindConfigurationFiles(definition, executablePath)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            IEnumerable<string> contentPaths = registrations
+                .Where(registration => EmulatorInstallationRegistry.PathsEqual(registration.ExecutablePath, executablePath))
+                .SelectMany(registration => registration.RomDirectories)
+                .Concat(DiscoverConfiguredRomDirectories(configFiles, definition))
+                .Where(Directory.Exists)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            yield return new EmulatorInstallation
+            {
+                Definition = definition,
+                ExecutablePath = executablePath,
+                ExecutablePaths = [executablePath],
+                ConfigFiles = configFiles,
+                ContentPaths = contentPaths
+            };
+        }
+    }
+
+    private static bool TryNormalizeExistingExecutable(string path, out string normalizedPath)
+    {
+        normalizedPath = string.Empty;
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+
+        try
+        {
+            normalizedPath = Path.GetFullPath(path);
+            return string.Equals(Path.GetExtension(normalizedPath), ".exe", StringComparison.OrdinalIgnoreCase) &&
+                File.Exists(normalizedPath);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (NotSupportedException)
+        {
+            return false;
+        }
+        catch (PathTooLongException)
+        {
+            return false;
+        }
     }
 
     // Searches Windows activity data, PATH, registry entries, known roots, and shortcuts for an executable.

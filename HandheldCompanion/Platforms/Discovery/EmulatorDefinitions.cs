@@ -1,5 +1,6 @@
 using HandheldCompanion.Shared;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -15,11 +16,22 @@ public static class EmulatorDefinitions
         Converters = { new JsonStringEnumConverter() }
     };
 
-    public static string ConfigsDirectory { get; } = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources", "Emulators");
+    private static readonly string BundledConfigsDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources", "Emulators");
+    public static string ConfigsDirectory { get; } = Path.Combine(App.SettingsPath, "emulators", "definitions");
 
-    public static GamePlatform AllPlatforms => All.Aggregate(GamePlatform.Generic, (platform, definition) => platform | definition.PlatformType);
+    public static GamePlatform AllPlatforms => All
+        .Where(definition => IsConcretePlatform(definition.PlatformType))
+        .Aggregate(GamePlatform.Generic, (platform, definition) => platform | definition.PlatformType);
+
+    public static bool IsConcretePlatform(GamePlatform platform)
+    {
+        long value = (long)platform;
+        return Enum.IsDefined(typeof(GamePlatform), platform) && value > 0 &&
+            (value & (value - 1)) == 0 && GamePlatform.Emulators.HasFlag(platform);
+    }
 
     public static EmulatorDefinition[] All = Array.Empty<EmulatorDefinition>();
+    private static HashSet<string> bundledIds = new(StringComparer.OrdinalIgnoreCase);
     public static event Action<EmulatorDefinition>? DefinitionAdded;
     public static event Action<EmulatorDefinition>? DefinitionRemoved;
     public static event Action<EmulatorDefinition>? DefinitionUpdated;
@@ -50,23 +62,76 @@ public static class EmulatorDefinitions
         }
     }
 
+    public static string GetUserDefinitionPath(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id) || id is "." or ".." || Path.GetFileName(id) != id)
+            throw new ArgumentException("Definition ID must be a valid filename.", nameof(id));
+        if (id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            throw new ArgumentException("Definition ID contains invalid filename characters.", nameof(id));
+
+        return Path.Combine(ConfigsDirectory, $"{id}.json");
+    }
+
+    public static bool IsBundledDefinition(string id) => bundledIds.Contains(id);
+
+    public static bool HasUserOverride(string id) => File.Exists(GetUserDefinitionPath(id));
+
     private static EmulatorDefinition[] LoadDefinitions()
     {
-        if (!Directory.Exists(ConfigsDirectory))
-            throw new DirectoryNotFoundException($"Emulator definition directory was not found: {ConfigsDirectory}");
+        if (!Directory.Exists(BundledConfigsDirectory))
+            throw new DirectoryNotFoundException($"Bundled emulator definitions were not found: {BundledConfigsDirectory}");
 
-        EmulatorDefinition[] definitions = Directory
-            .EnumerateFiles(ConfigsDirectory, "*.json", SearchOption.TopDirectoryOnly)
-            .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
-            .Select(LoadDefinition)
-            .Where(definition => definition is not null)
-            .Select(definition => definition!)
-            .ToArray();
+        Directory.CreateDirectory(ConfigsDirectory);
+        Dictionary<string, EmulatorDefinition> definitions = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> bundled = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> userIds = new(StringComparer.OrdinalIgnoreCase);
 
-        if (definitions.Length == 0)
-            throw new InvalidOperationException($"No emulator definitions were found in: {ConfigsDirectory}");
+        LoadDirectory(BundledConfigsDirectory, definitions, bundled, userIds, replaceExisting: false);
+        LoadDirectory(ConfigsDirectory, definitions, bundled, userIds, replaceExisting: true);
 
-        return definitions;
+        if (definitions.Count == 0)
+            throw new InvalidOperationException($"No emulator definitions were found in: {BundledConfigsDirectory}");
+
+        bundledIds = bundled;
+        return definitions.Values.OrderBy(definition => definition.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private static void LoadDirectory(
+        string directory,
+        Dictionary<string, EmulatorDefinition> definitions,
+        HashSet<string> bundled,
+        HashSet<string> userIds,
+        bool replaceExisting)
+    {
+        foreach (string filePath in Directory.EnumerateFiles(directory, "*.json", SearchOption.TopDirectoryOnly)
+            .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
+        {
+            EmulatorDefinition? definition = LoadDefinition(filePath);
+            if (definition is null)
+                continue;
+
+            if (!replaceExisting && definitions.ContainsKey(definition.Id))
+                throw new InvalidDataException($"Duplicate bundled emulator definition ID: {definition.Id}");
+
+            if (replaceExisting && !string.Equals(
+                Path.GetFullPath(filePath),
+                Path.GetFullPath(GetUserDefinitionPath(definition.Id)),
+                StringComparison.OrdinalIgnoreCase))
+            {
+                LogManager.LogError("User emulator definition file must be named after its ID: {0}", filePath);
+                continue;
+            }
+
+            if (replaceExisting && !userIds.Add(definition.Id))
+            {
+                LogManager.LogError("Duplicate user emulator definition ID ignored: {0}", definition.Id);
+                continue;
+            }
+
+            definitions[definition.Id] = definition;
+            if (!replaceExisting)
+                bundled.Add(definition.Id);
+        }
     }
 
     private static EmulatorDefinition? LoadDefinition(string filePath)
@@ -77,6 +142,8 @@ public static class EmulatorDefinitions
             EmulatorDefinition? definition = JsonSerializer.Deserialize<EmulatorDefinition>(json, SerializerOptions);
             if (definition is null || string.IsNullOrWhiteSpace(definition.Id) || string.IsNullOrWhiteSpace(definition.Name))
                 throw new JsonException("The definition must contain non-empty Id and Name values.");
+
+            _ = GetUserDefinitionPath(definition.Id);
 
             return definition;
         }

@@ -6,7 +6,9 @@
     xmlns:colorpicker="clr-namespace:ColorPicker;assembly=ColorPicker"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:ikw="http://schemas.inkore.net/lib/ui/wpf"
+    xmlns:l="clr-namespace:HandheldCompanion.Localization"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:HandheldCompanion.Properties"
     xmlns:sys="clr-namespace:System;assembly=mscorlib"
     xmlns:ui="http://schemas.inkore.net/lib/ui/wpf/modern"
     xmlns:viewmodels="clr-namespace:HandheldCompanion.ViewModels"
@@ -55,6 +57,38 @@
                             </ui:SettingsCard>
                         </ikw:SimpleStackPanel>
                     </Grid>
+                </ui:SettingsCard.Content>
+            </ui:SettingsCard>
+        </DataTemplate>
+        <DataTemplate x:Key="InstallationTemplate" DataType="{x:Type viewmodels:EmulatorInstallationViewModel}">
+            <ui:SettingsCard Description="{Binding ExecutablePath}" Header="Emulator installation">
+                <ui:SettingsCard.Content>
+                    <StackPanel>
+                        <Button
+                            HorizontalAlignment="Right"
+                            Command="{Binding DataContext.RemoveInstallationCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                            CommandParameter="{Binding}"
+                            Content="Remove installation" />
+                        <TextBlock Margin="0,6" Text="ROM folders" />
+                        <ItemsControl ItemsSource="{Binding RomDirectories}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <Button
+                                            DockPanel.Dock="Right"
+                                            Command="{Binding DataContext.RemoveRomDirectoryCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"
+                                            Content="Remove" />
+                                        <TextBlock Margin="0,4,8,4" Text="{Binding}" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button
+                            HorizontalAlignment="Left"
+                            Command="{Binding AddRomDirectoryCommand}"
+                            Content="Add ROM folder" />
+                    </StackPanel>
                 </ui:SettingsCard.Content>
             </ui:SettingsCard>
         </DataTemplate>
@@ -131,6 +165,26 @@
                 behaviors:TextBlockUpperCase.IsUpperCase="True"
                 Style="{StaticResource CapitalAccentTextBlockStyle}"
                 Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Page}}" />
+            <ItemsControl ItemsSource="{Binding GuidanceNotices, Mode=OneWay}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <ui:InfoBar
+                            Margin="0,0,0,8"
+                            IsClosable="False"
+                            IsOpen="True"
+                            Message="{Binding Message, Mode=OneWay}"
+                            Severity="{Binding Severity, Mode=OneWay}"
+                            Title="{Binding Title, Mode=OneWay}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ui:InfoBar
+                Margin="0,0,0,8"
+                IsClosable="False"
+                IsOpen="{Binding IsStatusInfoBarOpen, Mode=OneWay}"
+                Message="{Binding StatusText, Mode=OneWay}"
+                Severity="{Binding StatusSeverity, Mode=OneWay}"
+                Title="{Binding StatusTitle, Mode=OneWay}" />
 
             <ikw:SimpleStackPanel Name="StackPanel_Profiles" Spacing="28">
 
@@ -191,7 +245,7 @@
                                     Margin="6,0,0,0"
                                     VerticalAlignment="Center"
                                     Command="{Binding DeleteCommand}"
-                                    IsEnabled="{Binding IsFileManagementEnabled, Mode=OneWay}">
+                                    IsEnabled="{Binding CanDeleteSelectedFile, Mode=OneWay}">
                                     <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe738;" />
                                 </Button>
                             </Grid>
@@ -207,7 +261,7 @@
                     <ui:SettingsExpander Header="Identity" IsExpanded="True">
                         <ui:SettingsExpander.Items>
                             <ui:SettingsCard Header="Id">
-                                <TextBox Text="{Binding Definition.Id, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBox IsReadOnly="True" Text="{Binding Definition.Id}" />
                             </ui:SettingsCard>
                             <ui:SettingsCard Header="Name">
                                 <TextBox Text="{Binding Definition.Name, UpdateSourceTrigger=PropertyChanged}" />
@@ -217,6 +271,30 @@
                             </ui:SettingsCard>
                         </ui:SettingsExpander.Items>
                     </ui:SettingsExpander>
+
+                    <ui:SettingsExpander
+                        Header="Installed emulators"
+                        ItemTemplate="{StaticResource InstallationTemplate}"
+                        ItemsSource="{Binding Installations}">
+                        <Button
+                            Grid.Column="2"
+                            Margin="6,0,12,0"
+                            AutomationProperties.Name="Add emulator installation"
+                            Command="{Binding AddInstallationCommand}"
+                            IsEnabled="{Binding IsFileManagementEnabled, Mode=OneWay}"
+                            Style="{DynamicResource AccentButtonStyle}"
+                            ToolTip="Add emulator executable">
+                            <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe710;" />
+                        </Button>
+                    </ui:SettingsExpander>
+
+                    <ui:SettingsCard Description="{Binding Definition.Name}" Header="Library scan">
+                        <Button
+                            Command="{Binding ScanEmulatorCommand}"
+                            Content="{l:Static resx:Resources.Library_ScanUpdateGameLibrary}"
+                            IsEnabled="{Binding CanScanSelectedEmulator, Mode=OneWay}"
+                            Style="{DynamicResource AccentButtonStyle}" />
+                    </ui:SettingsCard>
 
                     <!--  Appearance  -->
                     <ui:SettingsExpander Header="Platform appearance" IsExpanded="True">
