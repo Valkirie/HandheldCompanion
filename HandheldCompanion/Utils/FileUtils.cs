@@ -132,6 +132,21 @@ namespace HandheldCompanion.Utils
             return errorCode;
         }
 
+        public static CommonFileDialogResult CommonFolderDialog(out string? path, string? initialPath = null)
+        {
+            path = string.Empty;
+            CommonOpenFileDialog openFolderDialog = new CommonOpenFileDialog { IsFolderPicker = true };
+
+            if (!string.IsNullOrWhiteSpace(initialPath) && Directory.Exists(initialPath))
+                openFolderDialog.InitialDirectory = initialPath;
+
+            CommonFileDialogResult result = openFolderDialog.ShowDialog();
+            if (result == CommonFileDialogResult.Ok)
+                path = openFolderDialog.FileName;
+
+            return result;
+        }
+
         public static bool IsFileWritable(string fileName)
         {
             try
