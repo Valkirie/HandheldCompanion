@@ -2918,7 +2918,7 @@ namespace HandheldCompanion.ViewModels
         public bool IsProfileProcessRunning => CurrentProcessViewModel?.IsRunning == true;
         public bool IsProfileProcessSuspended => CurrentProcessViewModel?.IsSuspended == true;
         public bool CanToggleProfileProcess => CanLaunchProcess || CanKillProcess;
-        public bool CanLaunchProcess => SelectedProfile != null && !string.IsNullOrEmpty(SelectedProfile.Path) && CurrentProcessViewModel?.IsRunning != true;
+        public bool CanLaunchProcess => SelectedProfile != null && SelectedProfile.CanExecute && !string.IsNullOrEmpty(SelectedProfile.Path) && CurrentProcessViewModel?.IsRunning != true;
         public bool CanSuspendProcess => CurrentProcessViewModel?.CanSuspend == true;
         public bool CanResumeProcess => CurrentProcessViewModel?.CanResume == true;
         public bool CanKillProcess => CurrentProcessViewModel?.IsRunning == true;

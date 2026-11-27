@@ -311,7 +311,7 @@ public partial class Profile : ICloneable, IComparable, INotifyPropertyChanged
         Enabled = true;
     }
 
-    public bool CanExecute => !(ErrorCode.HasFlag(ProfileErrorCode.MissingExecutable) || ErrorCode.HasFlag(ProfileErrorCode.MissingPath) || ErrorCode.HasFlag(ProfileErrorCode.Running));
+    public bool CanExecute => !(ErrorCode.HasFlag(ProfileErrorCode.MissingExecutable) || ErrorCode.HasFlag(ProfileErrorCode.MissingPath) || ErrorCode.HasFlag(ProfileErrorCode.Default) || ErrorCode.HasFlag(ProfileErrorCode.Running));
 
     public object Clone()
     {

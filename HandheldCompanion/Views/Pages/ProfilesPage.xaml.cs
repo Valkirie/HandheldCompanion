@@ -88,6 +88,37 @@ public partial class ProfilesPage : Page
         e.Handled = true;
     }
 
+    private void ArtworkFlipView_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FlipView flipView)
+            return;
+
+        flipView.ApplyTemplate();
+        foreach (string part in new[] { "PART_BackButton", "PART_ForwardButton", "PART_UpButton", "PART_DownButton" })
+        {
+            if (flipView.Template.FindName(part, flipView) is System.Windows.Controls.Button button)
+            {
+                // FlipView resets Visibility on input, and its template ignores NavigationButtonStyle.
+                button.Template = null;
+                button.Focusable = false;
+                button.IsTabStop = false;
+                button.IsHitTestVisible = false;
+            }
+        }
+    }
+
+    private void ArtworkPrevious_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: FlipView flipView })
+            flipView.GoBack();
+    }
+
+    private void ArtworkNext_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: FlipView flipView })
+            flipView.GoForward();
+    }
+
     private void LibrarySearchField_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter)
@@ -198,7 +229,8 @@ public partial class ProfilesPage : Page
             Title = string.Format(Properties.Resources.ProfilesPage_AreYouSureDelete1, viewModel.SelectedMainProfile.Name),
             Content = Properties.Resources.ProfilesPage_AreYouSureDelete2,
             CloseButtonText = Properties.Resources.ProfilesPage_Cancel,
-            PrimaryButtonText = Properties.Resources.ProfilesPage_Delete
+            PrimaryButtonText = Properties.Resources.ProfilesPage_Delete,
+            DefaultButton = ContentDialogButton.Primary
         }.ShowAsync();
 
         await dialogTask;
@@ -256,7 +288,8 @@ public partial class ProfilesPage : Page
             Title = string.Format(Properties.Resources.ProfilesPage_AreYouSureDelete1, subProfile.Name),
             Content = Properties.Resources.ProfilesPage_AreYouSureDelete2,
             CloseButtonText = Properties.Resources.ProfilesPage_Cancel,
-            PrimaryButtonText = Properties.Resources.ProfilesPage_Delete
+            PrimaryButtonText = Properties.Resources.ProfilesPage_Delete,
+            DefaultButton = ContentDialogButton.Primary
         }.ShowAsync();
 
         await dialogTask;

@@ -1514,6 +1514,7 @@ namespace HandheldCompanion.Managers
 
                     // store current Page
                     gamepadPage = newPage;
+                    _lastWindowNavigationItem = GetCurrentPageNavigationViewItem();
 
                     // pull embedded navigation view from page
                     UpdateEmbeddedNavigationFrame();

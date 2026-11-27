@@ -37,6 +37,19 @@
                 PrimaryButtonCommand="{Binding DownloadLibrary}"
                 PrimaryButtonText="Apply"
                 Style="{StaticResource ScrollableContentDialogStyle}">
+                <ui:ContentDialog.Resources>
+                    <Style x:Key="ArtworkFlipViewStyle" BasedOn="{StaticResource {x:Type ui:FlipView}}" TargetType="ui:FlipView">
+                        <Setter Property="IsNavigationEnabled" Value="False" />
+                    </Style>
+                    <Style x:Key="ArtworkNavigationButtonStyle" BasedOn="{StaticResource {x:Type Button}}" TargetType="Button">
+                        <Setter Property="Width" Value="32" />
+                        <Setter Property="Height" Value="40" />
+                        <Setter Property="Margin" Value="6" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                        <Setter Property="IsEnabled" Value="{Binding Tag.HasItems, RelativeSource={RelativeSource Self}}" />
+                    </Style>
+                </ui:ContentDialog.Resources>
                 <Grid>
                     <ui:ProgressRing
                         Panel.ZIndex="1"
@@ -66,6 +79,7 @@
                                     Margin="6,0,0,0"
                                     HorizontalAlignment="Stretch"
                                     Command="{Binding RefreshLibrary}"
+                                    IsEnabled="{Binding HasArtworkTypeSelection}"
                                     Content="Search" />
                             </Grid>
 
@@ -125,8 +139,10 @@
                                                     Height="180"
                                                     HorizontalAlignment="Stretch"
                                                     ItemsSource="{Binding LibraryCovers, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                                                    Loaded="ArtworkFlipView_Loaded"
                                                     PreviewMouseWheel="FlipView_PreviewMouseWheel"
-                                                    SelectedIndex="{Binding LibraryCoversIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    SelectedIndex="{Binding LibraryCoversIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                    Style="{StaticResource ArtworkFlipViewStyle}">
                                                     <ui:FlipView.ItemTemplate>
                                                         <DataTemplate>
                                                             <Image
@@ -136,6 +152,23 @@
                                                         </DataTemplate>
                                                     </ui:FlipView.ItemTemplate>
                                                 </ui:FlipView>
+
+                                                <Button
+                                                    HorizontalAlignment="Left"
+                                                    AutomationProperties.Name="Previous cover"
+                                                    Click="ArtworkPrevious_Click"
+                                                    Style="{StaticResource ArtworkNavigationButtonStyle}"
+                                                    Tag="{Binding ElementName=FlipViewCovers}">
+                                                    <ui:FontIcon Glyph="&#xE76B;" />
+                                                </Button>
+                                                <Button
+                                                    HorizontalAlignment="Right"
+                                                    AutomationProperties.Name="Next cover"
+                                                    Click="ArtworkNext_Click"
+                                                    Style="{StaticResource ArtworkNavigationButtonStyle}"
+                                                    Tag="{Binding ElementName=FlipViewCovers}">
+                                                    <ui:FontIcon Glyph="&#xE76C;" />
+                                                </Button>
 
                                                 <Button
                                                     Margin="6"
@@ -164,8 +197,10 @@
                                                     x:Name="FlipViewLogos"
                                                     Height="180"
                                                     ItemsSource="{Binding LibraryLogos, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                                                    Loaded="ArtworkFlipView_Loaded"
                                                     PreviewMouseWheel="FlipView_PreviewMouseWheel"
-                                                    SelectedIndex="{Binding LibraryLogosIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    SelectedIndex="{Binding LibraryLogosIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                    Style="{StaticResource ArtworkFlipViewStyle}">
                                                     <ui:FlipView.ItemTemplate>
                                                         <DataTemplate>
                                                             <Image
@@ -176,6 +211,23 @@
                                                         </DataTemplate>
                                                     </ui:FlipView.ItemTemplate>
                                                 </ui:FlipView>
+
+                                                <Button
+                                                    HorizontalAlignment="Left"
+                                                    AutomationProperties.Name="Previous logo"
+                                                    Click="ArtworkPrevious_Click"
+                                                    Style="{StaticResource ArtworkNavigationButtonStyle}"
+                                                    Tag="{Binding ElementName=FlipViewLogos}">
+                                                    <ui:FontIcon Glyph="&#xE76B;" />
+                                                </Button>
+                                                <Button
+                                                    HorizontalAlignment="Right"
+                                                    AutomationProperties.Name="Next logo"
+                                                    Click="ArtworkNext_Click"
+                                                    Style="{StaticResource ArtworkNavigationButtonStyle}"
+                                                    Tag="{Binding ElementName=FlipViewLogos}">
+                                                    <ui:FontIcon Glyph="&#xE76C;" />
+                                                </Button>
 
                                                 <Button
                                                     Margin="6"
@@ -205,8 +257,10 @@
                                                 x:Name="FlipViewArtworks"
                                                 Height="180"
                                                 ItemsSource="{Binding LibraryArtworks, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                                                Loaded="ArtworkFlipView_Loaded"
                                                 PreviewMouseWheel="FlipView_PreviewMouseWheel"
-                                                SelectedIndex="{Binding LibraryArtworksIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                SelectedIndex="{Binding LibraryArtworksIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                Style="{StaticResource ArtworkFlipViewStyle}">
                                                 <ui:FlipView.ItemTemplate>
                                                     <DataTemplate>
                                                         <Image
@@ -216,6 +270,23 @@
                                                     </DataTemplate>
                                                 </ui:FlipView.ItemTemplate>
                                             </ui:FlipView>
+
+                                            <Button
+                                                HorizontalAlignment="Left"
+                                                AutomationProperties.Name="Previous artwork"
+                                                Click="ArtworkPrevious_Click"
+                                                Style="{StaticResource ArtworkNavigationButtonStyle}"
+                                                Tag="{Binding ElementName=FlipViewArtworks}">
+                                                <ui:FontIcon Glyph="&#xE76B;" />
+                                            </Button>
+                                            <Button
+                                                HorizontalAlignment="Right"
+                                                AutomationProperties.Name="Next artwork"
+                                                Click="ArtworkNext_Click"
+                                                Style="{StaticResource ArtworkNavigationButtonStyle}"
+                                                Tag="{Binding ElementName=FlipViewArtworks}">
+                                                <ui:FontIcon Glyph="&#xE76C;" />
+                                            </Button>
 
                                             <Button
                                                 Margin="6"
@@ -435,6 +506,7 @@
                                 <ui:DropDownButton
                                     Height="48"
                                     MinWidth="150"
+                                    IsEnabled="{Binding CanToggleProfileProcess, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
                                     Style="{DynamicResource AccentButtonStyle}">
                                     <ui:DropDownButton.Content>
                                         <ikw:SimpleStackPanel Orientation="Horizontal" Spacing="6">

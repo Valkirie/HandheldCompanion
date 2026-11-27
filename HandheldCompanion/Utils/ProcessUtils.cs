@@ -60,27 +60,32 @@ public static class ProcessUtils
         return null;
     }
 
-    public static Dictionary<string, string> GetAppProperties(string filePath)
+    public static Dictionary<string, string> GetAppProperties(string filePath, params string[] propertyNames)
     {
         Dictionary<string, string> AppProperties = [];
 
         try
         {
-            ShellObject? shellFile = ShellObject.FromParsingName(filePath);
+            using ShellObject? shellFile = ShellObject.FromParsingName(filePath);
             if (shellFile is null)
                 return AppProperties;
 
             foreach (PropertyInfo property in typeof(ShellProperties.PropertySystem).GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
+                // Each value can open a Shell property store; skip metadata the caller does not need.
+                if (propertyNames is { Length: > 0 } && !propertyNames.Contains(property.Name))
+                    continue;
+
                 IShellProperty? shellProperty = property.GetValue(shellFile.Properties?.System, null) as IShellProperty;
-                if (shellProperty?.ValueAsObject is null) continue;
+                object? value = shellProperty?.ValueAsObject;
+                if (value is null) continue;
                 if (AppProperties.ContainsKey(property.Name)) continue;
 
-                if (shellProperty.ValueAsObject is string[] shellPropertyValues && shellPropertyValues.Length > 0)
+                if (value is string[] shellPropertyValues && shellPropertyValues.Length > 0)
                     foreach (var shellPropertyValue in shellPropertyValues)
                         AppProperties[property.Name] = shellPropertyValue;
                 else
-                    AppProperties[property.Name] = shellProperty.ValueAsObject?.ToString() ?? string.Empty;
+                    AppProperties[property.Name] = value.ToString() ?? string.Empty;
             }
         }
         catch { }

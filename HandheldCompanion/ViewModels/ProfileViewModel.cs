@@ -803,7 +803,8 @@ namespace HandheldCompanion.ViewModels
                     Title = string.Format(Properties.Resources.ProfilesPage_AreYouSureDelete1, Profile.Name),
                     Content = Properties.Resources.ProfilesPage_AreYouSureDelete2,
                     CloseButtonText = Properties.Resources.ProfilesPage_Cancel,
-                    PrimaryButtonText = Properties.Resources.ProfilesPage_Delete
+                    PrimaryButtonText = Properties.Resources.ProfilesPage_Delete,
+                    DefaultButton = ContentDialogButton.Primary
                 }.ShowAsync();
 
                 if (result == ContentDialogResult.Primary)

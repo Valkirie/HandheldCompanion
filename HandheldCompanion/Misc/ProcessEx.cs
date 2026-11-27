@@ -275,7 +275,7 @@ public class ProcessEx : IDisposable, ICloneable
             ProcessIcon = icon?.ToImageSource();
 
             // get details
-            AppProperties = ProcessUtils.GetAppProperties(path);
+            AppProperties = ProcessUtils.GetAppProperties(path, "FileDescription", "Copyright");
         }
     }
 

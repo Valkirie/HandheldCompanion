@@ -1151,7 +1151,8 @@ namespace HandheldCompanion.ViewModels
                     Title = string.Format(Resources.ProfilesPage_AreYouSureDelete1, SelectedPreset.Name),
                     Content = Resources.ProfilesPage_AreYouSureDelete2,
                     CloseButtonText = Resources.ProfilesPage_Cancel,
-                    PrimaryButtonText = Resources.ProfilesPage_Delete
+                    PrimaryButtonText = Resources.ProfilesPage_Delete,
+                    DefaultButton = ContentDialogButton.Primary
                 };
 
                 ContentDialogResult result = await dialog.ShowAsync();
