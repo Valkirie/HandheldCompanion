@@ -156,7 +156,7 @@ public class PlatformManager : IManager
 
     public static string GetPlatformColor(GamePlatform platform)
     {
-        IPlatform? registeredPlatform = AllPlatforms?.FirstOrDefault(candidate => candidate.PlatformType == platform);
+        IPlatform? registeredPlatform = GamingPlatforms?.FirstOrDefault(candidate => candidate.PlatformType == platform);
         if (registeredPlatform is not null)
             return registeredPlatform.PlatformColor;
 
@@ -165,7 +165,7 @@ public class PlatformManager : IManager
 
     public static string GetPlatformGlyph(GamePlatform platform)
     {
-        IPlatform? registeredPlatform = AllPlatforms?.FirstOrDefault(candidate => candidate.PlatformType == platform);
+        IPlatform? registeredPlatform = GamingPlatforms?.FirstOrDefault(candidate => candidate.PlatformType == platform);
         if (registeredPlatform is not null)
             return registeredPlatform.PlatformGlyph;
 
@@ -174,7 +174,7 @@ public class PlatformManager : IManager
 
     public static string GetPlatformFont(GamePlatform platform)
     {
-        IPlatform? registeredPlatform = AllPlatforms?.FirstOrDefault(candidate => candidate.PlatformType == platform);
+        IPlatform? registeredPlatform = GamingPlatforms?.FirstOrDefault(candidate => candidate.PlatformType == platform);
         if (registeredPlatform is not null)
             return registeredPlatform.PlatformFont;
 
@@ -183,7 +183,7 @@ public class PlatformManager : IManager
 
     public static double GetPlatformFontSize(GamePlatform platform)
     {
-        IPlatform? registeredPlatform = AllPlatforms?.FirstOrDefault(candidate => candidate.PlatformType == platform);
+        IPlatform? registeredPlatform = GamingPlatforms?.FirstOrDefault(candidate => candidate.PlatformType == platform);
         if (registeredPlatform is not null)
             return registeredPlatform.PlatformFontSize;
 
@@ -192,7 +192,7 @@ public class PlatformManager : IManager
 
     public static string GetPlatformName(GamePlatform platform)
     {
-        IPlatform? registeredPlatform = AllPlatforms?.FirstOrDefault(candidate => candidate.PlatformType == platform);
+        IPlatform? registeredPlatform = GamingPlatforms?.FirstOrDefault(candidate => candidate.PlatformType == platform);
         if (registeredPlatform is not null && !string.IsNullOrWhiteSpace(registeredPlatform.Name))
             return registeredPlatform.Name;
 
@@ -222,7 +222,7 @@ public class PlatformManager : IManager
 
     public static Image? GetPlatformLogo(GamePlatform platform)
     {
-        Image? logo = AllPlatforms?.FirstOrDefault(candidate => candidate.PlatformType == platform)?.GetLogo();
+        Image? logo = GamingPlatforms?.FirstOrDefault(candidate => candidate.PlatformType == platform)?.GetLogo();
         if (logo is not null)
             return logo;
 
