@@ -25,7 +25,7 @@ public static class WPFUtils
             && control.IsLoaded
             && control.IsVisible
             && control.IsEnabled
-            && control.Focusable
+            && control.Focusable && control is not InfoBar
             && control.Opacity > 0
             && control.ActualWidth > 0
             && control.ActualHeight > 0

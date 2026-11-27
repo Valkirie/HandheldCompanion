@@ -1203,6 +1203,7 @@ namespace HandheldCompanion.Managers
             return control is null
                 || control is MessageBox
                 || control is ContentDialog
+                || control is InfoBar
                 || control is SplitView
                 || control is ScrollViewer
                 || control.GetType().Name is "TouchScrollViewer"
