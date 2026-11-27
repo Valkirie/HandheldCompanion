@@ -131,7 +131,7 @@
                                             AreOpenCloseAnimationsEnabled="True"
                                             Placement="Bottom">
                                             <ikw:SimpleStackPanel Width="350" Spacing="8">
-                                                <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="Create New Power Profile" />
+                                                <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="Create new power profile" />
 
                                                 <ikw:SimpleStackPanel Spacing="3">
                                                     <TextBox
@@ -139,7 +139,7 @@
                                                         HorizontalAlignment="Stretch"
                                                         Text="{Binding CreateProfileName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-                                                    <CheckBox Content="Copy default profile settings (including fan curves)" IsChecked="{Binding CopyDefaultProfileSettings, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                    <CheckBox Content="Copy default profile settings" IsChecked="{Binding CopyDefaultProfileSettings, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                                                     <!--  Separator  -->
                                                     <Separator
