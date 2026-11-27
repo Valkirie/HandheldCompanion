@@ -33,12 +33,11 @@ namespace HandheldCompanion.ViewModels
                 foreach ((GamePlatform platform, string title) in SupportedLaunchers)
                     NavigationItems.Add(new LibraryNavigationItemViewModel($"platform:{platform}", title, platform));
 
-                foreach (EmulatorDefinition definition in SupportedEmulators.GroupBy(definition => definition.PlatformType).Select(group => group.First()))
-                    NavigationItems.Add(new LibraryNavigationItemViewModel($"platform:{definition.PlatformType}", definition.Name, definition.PlatformType));
-
                 NavigationItems.Add(new LibraryNavigationItemViewModel(CollectionsNavigationKey, "Collections", LibraryNavigationItemKind.CollectionsRoot));
                 NavigationItems.Add(_navR2);
             }
+
+            SynchronizeEmulatorPlatformNavigationItems();
 
             var activeCollections = ManagerFactory.profileManager
                 .GetCollections()
@@ -95,6 +94,44 @@ namespace HandheldCompanion.ViewModels
             OnPropertyChanged(nameof(AvailablePlatforms));
 
             BackAvailabilityChanged?.Invoke(CanGoBack);
+        }
+
+        private void SynchronizeEmulatorPlatformNavigationItems()
+        {
+            List<EmulatorDefinition> definitions = SupportedEmulators
+                .GroupBy(definition => definition.PlatformType)
+                .Select(group => group.First())
+                .ToList();
+            HashSet<GamePlatform> platforms = definitions.Select(definition => definition.PlatformType).ToHashSet();
+
+            for (int index = NavigationItems.Count - 1; index >= 0; index--)
+            {
+                LibraryNavigationItemViewModel item = NavigationItems[index];
+                if (item.Kind == LibraryNavigationItemKind.Platform &&
+                    (item.Platform & GamePlatform.Emulators) != 0 && !platforms.Contains(item.Platform))
+                    NavigationItems.RemoveAt(index);
+            }
+
+            int insertIndex = NavigationItems.ToList().FindIndex(item => item.Key == CollectionsNavigationKey);
+            if (insertIndex < 0)
+                insertIndex = NavigationItems.Count;
+
+            foreach (EmulatorDefinition definition in definitions)
+            {
+                LibraryNavigationItemViewModel? item = NavigationItems.FirstOrDefault(candidate =>
+                    candidate.Kind == LibraryNavigationItemKind.Platform && candidate.Platform == definition.PlatformType);
+                if (item is null)
+                {
+                    item = new LibraryNavigationItemViewModel(
+                        $"platform:{definition.PlatformType}", definition.Name, definition.PlatformType);
+                    NavigationItems.Insert(insertIndex++, item);
+                }
+                else
+                {
+                    item.RefreshTitle(definition.Name);
+                    item.RefreshPlatformGlyph();
+                }
+            }
         }
 
         public LibraryNavigationItemViewModel? FindNavigationItemByKey(string? key)

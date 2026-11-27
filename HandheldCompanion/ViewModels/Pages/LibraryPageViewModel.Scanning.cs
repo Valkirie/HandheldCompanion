@@ -17,7 +17,6 @@ using iNKORE.UI.WPF.Modern.Controls;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -96,12 +95,16 @@ namespace HandheldCompanion.ViewModels
             { typeof(global::HandheldCompanion.Platforms.Games.MicrosoftStoreGame), GamePlatform.MicrosoftStore },
         };
 
-        public IReadOnlyList<EmulatorDefinition> SupportedEmulators { get; } = EmulatorDefinitions.All;
+        public IReadOnlyList<EmulatorDefinition> SupportedEmulators => EmulatorDefinitions.All
+            .Where(definition => EmulatorDefinitions.IsConcretePlatform(definition.PlatformType))
+            .ToArray();
         public ObservableCollection<LibraryScanTarget> EmulatorScanTargets { get; } = [];
 
         private void AddEmulatorScanTarget(EmulatorDefinition definition)
         {
-            EmulatorScanTargets.Add(new(definition.Id, definition.Name));
+            if (EmulatorDefinitions.IsConcretePlatform(definition.PlatformType))
+                EmulatorScanTargets.Add(new(definition.Id, definition.Name));
+            RebuildNavigationItems();
         }
 
         private void RemoveEmulatorScanTarget(EmulatorDefinition definition)
@@ -111,6 +114,7 @@ namespace HandheldCompanion.ViewModels
                 if (EmulatorScanTargets[index].Target == definition.Id)
                 {
                     EmulatorScanTargets.RemoveAt(index);
+                    RebuildNavigationItems();
                     return;
                 }
             }
@@ -118,14 +122,22 @@ namespace HandheldCompanion.ViewModels
 
         private void UpdateEmulatorScanTarget(EmulatorDefinition definition)
         {
+            bool isConcretePlatform = EmulatorDefinitions.IsConcretePlatform(definition.PlatformType);
             for (int index = 1; index < EmulatorScanTargets.Count; index++)
             {
                 if (EmulatorScanTargets[index].Target == definition.Id)
                 {
-                    EmulatorScanTargets[index] = new(definition.Id, definition.Name);
+                    if (isConcretePlatform)
+                        EmulatorScanTargets[index] = new(definition.Id, definition.Name);
+                    else
+                        EmulatorScanTargets.RemoveAt(index);
+                    RebuildNavigationItems();
                     return;
                 }
             }
+
+            if (isConcretePlatform)
+                AddEmulatorScanTarget(definition);
         }
 
         private ICommand CreateScanLibraryCommand()
@@ -225,16 +237,23 @@ namespace HandheldCompanion.ViewModels
 
         private void ProcessGame(IGame game)
         {
-            Profile? profile = FindExistingProfile(game);
-
-            bool isCreation = profile is null || profile.Default;
-            if (isCreation)
+            Profile profile;
+            bool isCreation;
+            if (FindExistingProfile(game) is { Default: false } existingProfile)
+            {
+                profile = existingProfile;
+                isCreation = false;
+            }
+            else
+            {
                 profile = new Profile(game.Executable);
+                isCreation = true;
+            }
 
             if (game is DiscoveredGame childGame && !childGame.IsEmulator)
             {
-                Profile parentProfile = ManagerFactory.profileManager.GetProfileFromPath(childGame.Executable, true, true);
-                if (!parentProfile.Default)
+                Profile? parentProfile = FindEmulatorProfileByPath(childGame.Executable);
+                if (parentProfile is not null)
                 {
                     profile.IsSubProfile = true;
                     profile.ParentGuid = parentProfile.Guid;
@@ -296,27 +315,57 @@ namespace HandheldCompanion.ViewModels
 
         private static Profile? FindEmulatorProfile(DiscoveredGame game)
         {
+            return game.Executables.Select(FindEmulatorProfileByPath).FirstOrDefault(profile => profile is not null);
+        }
+
+        private static Profile? FindEmulatorProfileByPath(string executablePath)
+        {
             return ManagerFactory.profileManager.GetProfiles()
                 .FirstOrDefault(profile => !profile.Default && !profile.IsSubProfile &&
-                    ProfileContainsAnyPath(profile, game.Executables));
+                    ProfileContainsPath(profile, executablePath));
         }
 
         private static Profile? FindRomProfile(DiscoveredGame game)
         {
-            Profile parentProfile = ManagerFactory.profileManager.GetProfileFromPath(game.Executable, true, true);
-            return ManagerFactory.profileManager.GetSubProfilesFromProfile(parentProfile)
-                .FirstOrDefault(profile => string.Equals(profile.Arguments, game.Arguments, StringComparison.OrdinalIgnoreCase));
-        }
+            Profile? parentProfile = FindEmulatorProfileByPath(game.Executable);
+            if (parentProfile is null)
+                return null;
 
-        private static bool ProfileContainsAnyPath(Profile profile, IEnumerable<string> paths)
-        {
-            return paths.Any(path => ProfileContainsPath(profile, path));
+            Profile[] profiles = ManagerFactory.profileManager.GetProfiles(addSub: true).ToArray();
+            HashSet<Guid> emulatorParentGuids = profiles
+                .Where(profile => !profile.Default && !profile.IsSubProfile &&
+                    ProfileContainsPath(profile, game.Executable))
+                .Select(profile => profile.Guid)
+                .ToHashSet();
+            Profile[] candidates = profiles
+                .Where(profile => !profile.Default && profile.Guid != parentProfile.Guid &&
+                    (ProfileContainsPath(profile, game.Executable) ||
+                        (profile.IsSubProfile && emulatorParentGuids.Contains(profile.ParentGuid))))
+                .ToArray();
+
+            Profile? romPathMatch = candidates.FirstOrDefault(profile =>
+                !string.IsNullOrWhiteSpace(profile.Arguments) &&
+                profile.Arguments.Contains(game.RomPath, StringComparison.OrdinalIgnoreCase));
+            if (romPathMatch is not null)
+                return romPathMatch;
+
+            if (!string.IsNullOrWhiteSpace(game.Arguments))
+            {
+                Profile? argumentMatch = candidates.FirstOrDefault(profile =>
+                    string.Equals(profile.Arguments, game.Arguments, StringComparison.OrdinalIgnoreCase));
+                if (argumentMatch is not null)
+                    return argumentMatch;
+            }
+
+            Profile[] nameMatches = candidates.Where(profile =>
+                string.Equals(profile.Name, game.Name, StringComparison.OrdinalIgnoreCase)).ToArray();
+            return nameMatches.Length == 1 ? nameMatches[0] : null;
         }
 
         private static bool ProfileContainsPath(Profile profile, string path)
         {
-            return PathsEqual(profile.Path, path) ||
-                profile.Executables.Any(executable => PathsEqual(executable, path));
+            return EmulatorInstallationRegistry.PathsEqual(profile.Path, path) ||
+                profile.Executables.Any(executable => EmulatorInstallationRegistry.PathsEqual(executable, path));
         }
 
         private static string GetScanTargetDisplayName(string target)
@@ -327,24 +376,9 @@ namespace HandheldCompanion.ViewModels
                 return Properties.Resources.Library_ScanAllLaunchers;
             if (string.Equals(target, "Emulators", StringComparison.OrdinalIgnoreCase))
                 return Properties.Resources.Library_ScanAllEmulators;
-            return target;
+            return EmulatorDefinitions.All.FirstOrDefault(definition =>
+                string.Equals(definition.Id, target, StringComparison.OrdinalIgnoreCase))?.Name ?? target;
         }
 
-        private static bool PathsEqual(string first, string second)
-        {
-            if (string.IsNullOrWhiteSpace(first) || string.IsNullOrWhiteSpace(second))
-                return false;
-
-            try
-            {
-                string firstFullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(first));
-                string secondFullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(second));
-                return string.Equals(firstFullPath, secondFullPath, StringComparison.OrdinalIgnoreCase);
-            }
-            catch (ArgumentException)
-            {
-                return false;
-            }
-        }
     }
 }
