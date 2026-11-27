@@ -1,6 +1,11 @@
 using HandheldCompanion.Platforms;
 using HandheldCompanion.Platforms.Discovery;
+using HandheldCompanion.Managers;
 using HandheldCompanion.Shared;
+using HandheldCompanion.Utils;
+using HandheldCompanion.Views;
+using HandheldCompanion.Views.Pages;
+using iNKORE.UI.WPF.Modern.Controls;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -10,22 +15,91 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Windows.Threading;
 
 namespace HandheldCompanion.ViewModels;
 
 public sealed class EmulatorSettingsFileViewModel : BaseViewModel
 {
-    public string FilePath { get; }
-    public string FileName => Path.GetFileName(FilePath);
-    public string Name { get; }
+    public string Id { get; }
+    public string Name { get; private set; }
+    public bool CanDelete => EmulatorDefinitions.HasUserOverride(Id) || !EmulatorDefinitions.IsBundledDefinition(Id);
 
-    public EmulatorSettingsFileViewModel(string filePath, string name)
+    public EmulatorSettingsFileViewModel(string id, string name)
     {
-        FilePath = filePath;
+        Id = id;
         Name = name;
     }
+
+    public void UpdateName(string name)
+    {
+        if (Name == name)
+            return;
+
+        Name = name;
+        OnPropertyChanged(nameof(Name));
+    }
+
+    public void RefreshCanDelete() => OnPropertyChanged(nameof(CanDelete));
+
     public override string ToString() => Name;
 }
+
+public sealed class EmulatorInstallationViewModel : BaseViewModel
+{
+    private readonly Action<EmulatorInstallationViewModel> _changed;
+
+    public string Id { get; }
+    public string DefinitionId { get; }
+    public string ExecutablePath { get; }
+    public ObservableCollection<string> RomDirectories { get; } = [];
+    public DelegateCommand AddRomDirectoryCommand { get; }
+    public DelegateCommand<string> RemoveRomDirectoryCommand { get; }
+
+    public EmulatorInstallationViewModel(EmulatorInstallationRegistration registration, Action<EmulatorInstallationViewModel> changed)
+    {
+        Id = registration.Id;
+        DefinitionId = registration.DefinitionId;
+        ExecutablePath = registration.ExecutablePath;
+        _changed = changed;
+
+        foreach (string directory in registration.RomDirectories)
+            RomDirectories.Add(directory);
+
+        RomDirectories.CollectionChanged += (_, _) => _changed(this);
+        AddRomDirectoryCommand = new DelegateCommand(AddRomDirectory);
+        RemoveRomDirectoryCommand = new DelegateCommand<string>(directory =>
+        {
+            if (directory is not null)
+                RomDirectories.Remove(directory);
+        });
+    }
+
+    public EmulatorInstallationRegistration ToModel() => new()
+    {
+        Id = Id,
+        DefinitionId = DefinitionId,
+        ExecutablePath = ExecutablePath,
+        RomDirectories = RomDirectories.ToArray()
+    };
+
+    private void AddRomDirectory()
+    {
+        FileUtils.CommonFolderDialog(out string? path, RomDirectories.LastOrDefault());
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        string normalizedPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (RomDirectories.Any(directory => string.Equals(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)), normalizedPath, StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        RomDirectories.Add(normalizedPath);
+    }
+}
+
+public sealed record EmulatorSettingsNotice(string Title, string Message, InfoBarSeverity Severity);
+
 public sealed class StringListViewModel : BaseViewModel
 {
     private string _text = string.Empty;
@@ -186,12 +260,35 @@ public sealed class EmulatorSettingsPageViewModel : BaseViewModel
     private EmulatorSettingsFileViewModel? _selectedFile;
     private EmulatorDefinitionViewModel? _definition;
     private string _statusText = string.Empty;
+    private string _statusTitle = string.Empty;
+    private InfoBarSeverity _statusSeverity = InfoBarSeverity.Informational;
 
     public ObservableCollection<EmulatorSettingsFileViewModel> Files { get; } = [];
-    public Array PlatformTypes => Enum.GetValues<GamePlatform>();
+    public Array PlatformTypes => Enum.GetValues<GamePlatform>().Where(EmulatorDefinitions.IsConcretePlatform).ToArray();
     public Array ConfigRoots => Enum.GetValues<ConfigRoot>();
     public Array LaunchArgumentModes => Enum.GetValues<LaunchArgumentMode>();
     public EmulatorDefinitionViewModel? Definition { get => _definition; private set => SetProperty(ref _definition, value); }
+    public string StatusText
+    {
+        get => _statusText;
+        private set
+        {
+            if (SetProperty(ref _statusText, value))
+                OnPropertyChanged(nameof(IsStatusInfoBarOpen));
+        }
+    }
+    public string StatusTitle { get => _statusTitle; private set => SetProperty(ref _statusTitle, value); }
+    public InfoBarSeverity StatusSeverity { get => _statusSeverity; private set => SetProperty(ref _statusSeverity, value); }
+    public bool IsStatusInfoBarOpen => !string.IsNullOrWhiteSpace(StatusText);
+    public ObservableCollection<EmulatorSettingsNotice> GuidanceNotices { get; } = [];
+    public ObservableCollection<EmulatorInstallationViewModel> Installations { get; } = [];
+    public bool CanScanSelectedEmulator => Definition is not null &&
+        EmulatorDefinitions.IsConcretePlatform(Definition.PlatformType) &&
+        Definition.LaunchArgumentMode != LaunchArgumentMode.Unsupported &&
+        Installations.Any(installation =>
+            File.Exists(installation.ExecutablePath) &&
+            string.Equals(Path.GetExtension(installation.ExecutablePath), ".exe", StringComparison.OrdinalIgnoreCase) &&
+            installation.RomDirectories.Any(Directory.Exists));
     public EmulatorSettingsFileViewModel? SelectedFile
     {
         get => _selectedFile;
@@ -201,11 +298,26 @@ public sealed class EmulatorSettingsPageViewModel : BaseViewModel
                 return;
 
             OnPropertyChanged(nameof(IsFileManagementEnabled));
+            OnPropertyChanged(nameof(CanDeleteSelectedFile));
+            OnPropertyChanged(nameof(CanScanSelectedEmulator));
+            ClearStatus();
+            ClearGuidance();
             if (value is not null)
-                LoadDefinition(value.FilePath);
+            {
+                LoadDefinition(value.Id);
+                LoadInstallations(value.Id);
+            }
+            else
+            {
+                UnsubscribeDefinition();
+                Definition = null;
+                Installations.Clear();
+                ClearStatus();
+            }
         }
     }
     public bool IsFileManagementEnabled => SelectedFile is not null;
+    public bool CanDeleteSelectedFile => SelectedFile?.CanDelete == true;
     public DelegateCommand NewCommand { get; }
     public DelegateCommand DeleteCommand { get; }
     public DelegateCommand SaveCommand { get; }
@@ -215,6 +327,9 @@ public sealed class EmulatorSettingsPageViewModel : BaseViewModel
     public DelegateCommand<PortableLocationViewModel> RemovePortableLocationCommand { get; }
     public DelegateCommand AddRomMetadataCommand { get; }
     public DelegateCommand<RomMetadataViewModel> RemoveRomMetadataCommand { get; }
+    public DelegateCommand AddInstallationCommand { get; }
+    public DelegateCommand<EmulatorInstallationViewModel> RemoveInstallationCommand { get; }
+    public DelegateCommand ScanEmulatorCommand { get; }
 
     /// <summary>
     /// Initializes the emulator settings view model and loads the available definitions.
@@ -231,44 +346,149 @@ public sealed class EmulatorSettingsPageViewModel : BaseViewModel
         RemovePortableLocationCommand = new DelegateCommand<PortableLocationViewModel>(item => Definition?.PortableLocations.Remove(item));
         AddRomMetadataCommand = new DelegateCommand(() => { if (Definition is not null && Definition.RomMetadata.Count == 0) Definition.RomMetadata.Add(new RomMetadataViewModel()); });
         RemoveRomMetadataCommand = new DelegateCommand<RomMetadataViewModel>(item => Definition?.RomMetadata.Remove(item));
+        AddInstallationCommand = new DelegateCommand(AddInstallation);
+        RemoveInstallationCommand = new DelegateCommand<EmulatorInstallationViewModel>(RemoveInstallation);
+        ScanEmulatorCommand = new DelegateCommand(ScanSelectedEmulator);
 
         LoadFiles();
     }
 
-    private void LoadFiles()
+    private void LoadFiles(string? selectedId = null)
     {
         Files.Clear();
-        Directory.CreateDirectory(_directory);
+        foreach (EmulatorDefinition definition in EmulatorDefinitions.All)
+            Files.Add(new(definition.Id, definition.Name));
 
-        foreach (string filePath in Directory.EnumerateFiles(_directory, "*.json").OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
-        {
-            string name = Path.GetFileNameWithoutExtension(filePath);
-            try
-            {
-                using JsonDocument document = JsonDocument.Parse(File.ReadAllText(filePath));
-                if (document.RootElement.TryGetProperty("Name", out JsonElement nameElement))
-                    name = nameElement.GetString() ?? name;
-            }
-            catch (JsonException) { }
-            Files.Add(new(filePath, name));
-        }
-
-        SelectedFile = Files.FirstOrDefault();
+        SelectedFile = Files.FirstOrDefault(file => string.Equals(file.Id, selectedId, StringComparison.OrdinalIgnoreCase))
+            ?? Files.FirstOrDefault();
     }
 
-    private void LoadDefinition(string filePath)
+    private void LoadDefinition(string id)
     {
-        try
+        EmulatorDefinition? definition = EmulatorDefinitions.All.FirstOrDefault(item =>
+            string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (definition is null)
+            throw new InvalidOperationException($"Emulator definition '{id}' was not found after reload.");
+
+        UnsubscribeDefinition();
+        Definition = EmulatorDefinitionViewModel.FromModel(definition);
+        SubscribeDefinition();
+    }
+
+    private void RefreshGuidance()
+    {
+        OnPropertyChanged(nameof(CanScanSelectedEmulator));
+        if (SelectedFile is null || Definition is null)
         {
-            UnsubscribeDefinition();
-            Definition = EmulatorDefinitionViewModel.FromModel(JsonSerializer.Deserialize<EmulatorDefinition>(File.ReadAllText(filePath), SerializerOptions) ?? throw new JsonException("The file is empty."));
-            SubscribeDefinition();
+            ClearGuidance();
+            return;
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+
+        bool hasMissingSteps = false;
+        if (string.IsNullOrWhiteSpace(Definition.Name))
         {
-            UnsubscribeDefinition();
-            Definition = null;
+            GuidanceNotices.Add(new("Name required", "Enter a name before saving this definition.", InfoBarSeverity.Warning));
+            hasMissingSteps = true;
         }
+        if (!EmulatorDefinitions.IsConcretePlatform(Definition.PlatformType))
+        {
+            GuidanceNotices.Add(new("Platform required", "Choose an emulator platform before registering its profile.", InfoBarSeverity.Warning));
+            hasMissingSteps = true;
+        }
+
+        if (Installations.Count == 0)
+        {
+            GuidanceNotices.Add(new("Installation required", "Add the emulator executable to create its parent profile.", InfoBarSeverity.Warning));
+            hasMissingSteps = true;
+        }
+        else
+        {
+            EmulatorInstallationViewModel[] validInstallations = Installations
+                .Where(installation => File.Exists(installation.ExecutablePath) &&
+                    string.Equals(Path.GetExtension(installation.ExecutablePath), ".exe", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            int unavailableInstallations = Installations.Count - validInstallations.Length;
+            if (unavailableInstallations > 0)
+            {
+                GuidanceNotices.Add(new("Executable unavailable", $"{unavailableInstallations} registered executable(s) are missing. Remove and add their current paths.", InfoBarSeverity.Warning));
+                hasMissingSteps = true;
+            }
+
+            if (Definition.LaunchArgumentMode != LaunchArgumentMode.Unsupported && validInstallations.Length > 0)
+            {
+                int existingRomDirectories = validInstallations
+                    .SelectMany(installation => installation.RomDirectories)
+                    .Count(Directory.Exists);
+                int configuredRomDirectories = validInstallations.Sum(installation => installation.RomDirectories.Count);
+                if (existingRomDirectories == 0)
+                {
+                    GuidanceNotices.Add(new("ROM folder required", "Add a ROM folder or correct emulator settings before scanning the Library.", InfoBarSeverity.Warning));
+                    hasMissingSteps = true;
+                }
+                else if (existingRomDirectories < configuredRomDirectories)
+                {
+                    GuidanceNotices.Add(new("ROM folder unavailable", $"{configuredRomDirectories - existingRomDirectories} configured ROM folder(s) are missing. Remove or update their paths.", InfoBarSeverity.Warning));
+                    hasMissingSteps = true;
+                }
+            }
+        }
+
+        if (hasMissingSteps)
+            return;
+
+        int installationCount = Installations.Count;
+        if (Definition.LaunchArgumentMode == LaunchArgumentMode.Unsupported)
+        {
+            GuidanceNotices.Add(new(
+                "Installation ready",
+                $"{installationCount} installation(s) registered. ROM scanning is unsupported for this definition.",
+                InfoBarSeverity.Success));
+            return;
+        }
+
+        int romDirectoryCount = Installations
+            .SelectMany(installation => installation.RomDirectories)
+            .Count(Directory.Exists);
+        GuidanceNotices.Add(new(
+            "Ready to scan",
+            $"{installationCount} installation(s) and {romDirectoryCount} ROM folder(s) ready. Scan from the Library page.",
+            InfoBarSeverity.Success));
+    }
+
+    private void ClearGuidance() => GuidanceNotices.Clear();
+
+    private void SetStatus(string title, string message, InfoBarSeverity severity)
+    {
+        StatusTitle = title;
+        StatusSeverity = severity;
+        StatusText = message;
+    }
+
+    private void ClearStatus() => SetStatus(string.Empty, string.Empty, InfoBarSeverity.Informational);
+
+    private void ScanSelectedEmulator()
+    {
+        if (SelectedFile is null || Definition is null)
+            return;
+
+        if (!CanScanSelectedEmulator)
+        {
+            SetStatus("Emulator is not ready to scan", "Register a valid emulator executable and an existing ROM folder first.", InfoBarSeverity.Warning);
+            return;
+        }
+
+        LibraryPage? libraryPage = MainWindow.libraryPage;
+        if (libraryPage?.DataContext is not LibraryPageViewModel libraryViewModel)
+        {
+            SetStatus("Library unavailable", "The Library page is not available to scan this emulator.", InfoBarSeverity.Error);
+            return;
+        }
+
+        string targetId = SelectedFile.Id;
+        MainWindow.NavView_Navigate(libraryPage);
+        libraryPage.Dispatcher.BeginInvoke(
+            DispatcherPriority.ApplicationIdle,
+            new Action(() => libraryViewModel.ScanLibraryCommand.Execute(targetId)));
     }
 
     private void SubscribeDefinition()
@@ -362,18 +582,25 @@ public sealed class EmulatorSettingsPageViewModel : BaseViewModel
         SaveFile();
     }
 
-    private void Definition_PropertyChanged(object? sender, PropertyChangedEventArgs e) => SaveFile();
+    private void Definition_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(CanScanSelectedEmulator));
+        SaveFile();
+    }
 
     private void NewFile()
     {
-        string filePath = Path.Combine(_directory, "new-emulator.json");
+        string id = "new-emulator";
         int suffix = 1;
 
-        while (File.Exists(filePath))
-            filePath = Path.Combine(_directory, $"new-emulator-{suffix++}.json");
+        while (File.Exists(EmulatorDefinitions.GetUserDefinitionPath(id)) ||
+            EmulatorDefinitions.All.Any(definition => string.Equals(definition.Id, id, StringComparison.OrdinalIgnoreCase)))
+            id = $"new-emulator-{suffix++}";
 
-        File.WriteAllText(filePath, JsonSerializer.Serialize(new EmulatorDefinition { Id = "new-emulator", Name = "New Emulator", PlatformType = GamePlatform.Generic }, SerializerOptions));
-        EmulatorDefinitions.Reload(); LoadFiles(); SelectedFile = Files.FirstOrDefault(x => x.FilePath == filePath);
+        string filePath = EmulatorDefinitions.GetUserDefinitionPath(id);
+        File.WriteAllText(filePath, JsonSerializer.Serialize(new EmulatorDefinition { Id = id, Name = "New Emulator", PlatformType = GamePlatform.Generic }, SerializerOptions));
+        EmulatorDefinitions.Reload();
+        LoadFiles(id);
     }
 
     private void SaveFile()
@@ -384,38 +611,251 @@ public sealed class EmulatorSettingsPageViewModel : BaseViewModel
         try
         {
             EmulatorDefinition model = Definition.ToModel();
-            if (string.IsNullOrWhiteSpace(model.Id) || string.IsNullOrWhiteSpace(model.Name))
+            if (!string.Equals(model.Id, SelectedFile.Id, StringComparison.OrdinalIgnoreCase))
             {
-                // Id and Name are required
+                SetStatus("Definition ID cannot be changed", "Definition IDs are fixed to keep installations and scan targets linked.", InfoBarSeverity.Warning);
                 return;
             }
 
-            string temporaryPath = SelectedFile.FilePath + ".tmp";
+            if (string.IsNullOrWhiteSpace(model.Name))
+            {
+                SetStatus("Name required", "Enter a name before saving this definition.", InfoBarSeverity.Warning);
+                RefreshGuidance();
+                return;
+            }
+
+            if (!EmulatorDefinitions.IsConcretePlatform(model.PlatformType))
+            {
+                SetStatus("Platform required", "Choose one concrete emulator platform before saving.", InfoBarSeverity.Warning);
+                RefreshGuidance();
+                return;
+            }
+
+            string temporaryPath = EmulatorDefinitions.GetUserDefinitionPath(SelectedFile.Id) + ".tmp";
+            string userPath = EmulatorDefinitions.GetUserDefinitionPath(SelectedFile.Id);
+            Directory.CreateDirectory(_directory);
             File.WriteAllText(temporaryPath, JsonSerializer.Serialize(model, SerializerOptions));
-            File.Move(temporaryPath, SelectedFile.FilePath, true);
+            File.Move(temporaryPath, userPath, true);
 
             EmulatorDefinitions.Reload();
+            EnsureEmulatorProfiles(model);
+            SelectedFile.UpdateName(model.Name);
+            SelectedFile.RefreshCanDelete();
+            OnPropertyChanged(nameof(CanDeleteSelectedFile));
+            SetStatus("Definition saved", "Changes were saved to your user settings.", InfoBarSeverity.Success);
+            RefreshGuidance();
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
             LogManager.LogError("Could not save: {0}", ex.Message);
+            SetStatus("Could not save definition", ex.Message, InfoBarSeverity.Error);
         }
     }
 
     private void DeleteFile()
     {
-        if (SelectedFile is null)
+        if (SelectedFile is null || !SelectedFile.CanDelete)
             return;
 
         try
         {
-            File.Delete(SelectedFile.FilePath);
+            string id = SelectedFile.Id;
+            string userPath = EmulatorDefinitions.GetUserDefinitionPath(id);
+            bool isBundled = EmulatorDefinitions.IsBundledDefinition(id);
+
+            if (File.Exists(userPath))
+                File.Delete(userPath);
+
             EmulatorDefinitions.Reload();
-            LoadFiles();
+            string? cleanupError = null;
+            if (!isBundled)
+            {
+                try
+                {
+                    List<EmulatorInstallationRegistration> remainingInstallations = EmulatorInstallationRegistry.Load()
+                        .Where(registration => !string.Equals(registration.DefinitionId, id, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+                    EmulatorInstallationRegistry.Save(remainingInstallations);
+                }
+                catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+                {
+                    LogManager.LogError("Could not clean up emulator installations: {0}", ex.Message);
+                    cleanupError = ex.Message;
+                }
+            }
+
+            LoadFiles(id);
+            if (cleanupError is not null)
+                SetStatus("Definition removed; installations need cleanup", $"Definition removed, but installation registrations could not be cleaned up: {cleanupError}", InfoBarSeverity.Warning);
+            else if (isBundled)
+                SetStatus("Built-in definition restored", "The user override was removed.", InfoBarSeverity.Success);
+            else
+                SetStatus("Definition removed", "The custom definition and its installation registrations were removed.", InfoBarSeverity.Success);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
             LogManager.LogError("Could not delete: {0}", ex.Message);
+            SetStatus("Could not remove definition", ex.Message, InfoBarSeverity.Error);
         }
     }
+
+    private void LoadInstallations(string definitionId)
+    {
+        Installations.Clear();
+        try
+        {
+            foreach (EmulatorInstallationRegistration registration in EmulatorInstallationRegistry.Load()
+                .Where(registration => string.Equals(registration.DefinitionId, definitionId, StringComparison.OrdinalIgnoreCase)))
+                Installations.Add(new(registration, SaveInstallationChanges));
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            LogManager.LogError("Could not load emulator installations: {0}", ex.Message);
+            SetStatus("Could not load installations", ex.Message, InfoBarSeverity.Error);
+            return;
+        }
+
+        RefreshGuidance();
+    }
+
+    private void AddInstallation()
+    {
+        if (SelectedFile is null)
+            return;
+
+        FileUtils.CommonFileDialog(out string? path, out _, out _);
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        string normalizedPath = Path.GetFullPath(path);
+        if (!File.Exists(normalizedPath) || !string.Equals(Path.GetExtension(normalizedPath), ".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            SetStatus("Invalid emulator executable", "Select an existing emulator executable or a shortcut that resolves to one.", InfoBarSeverity.Warning);
+            return;
+        }
+
+        if (Installations.Any(installation => string.Equals(installation.ExecutablePath, normalizedPath, StringComparison.OrdinalIgnoreCase)))
+        {
+            SetStatus("Installation already registered", "That executable is already registered for this emulator.", InfoBarSeverity.Informational);
+            return;
+        }
+
+        string[] romDirectories = [];
+        string? detectionError = null;
+        bool supportsRomLaunching = Definition?.LaunchArgumentMode != LaunchArgumentMode.Unsupported;
+        if (Definition is not null && supportsRomLaunching)
+        {
+            try
+            {
+                romDirectories = EmulatorDiscoveryService.DiscoverRomDirectories(Definition.ToModel(), normalizedPath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+            {
+                LogManager.LogError("Could not detect emulator ROM folders: {0}", ex.Message);
+                detectionError = ex.Message;
+            }
+        }
+
+        EmulatorInstallationRegistration registration = new()
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            DefinitionId = SelectedFile.Id,
+            ExecutablePath = normalizedPath,
+            RomDirectories = romDirectories
+        };
+        EmulatorInstallationViewModel installationViewModel = new(registration, SaveInstallationChanges);
+        Installations.Add(installationViewModel);
+        if (!SaveInstallations(SelectedFile.Id))
+        {
+            Installations.Remove(installationViewModel);
+            return;
+        }
+
+        if (Definition is not null)
+            EnsureEmulatorProfiles(Definition.ToModel());
+
+        RefreshGuidance();
+        if (!supportsRomLaunching)
+            SetStatus("Installation saved", "This definition does not support ROM launching, so ROM folders are not required.", InfoBarSeverity.Success);
+        else if (detectionError is not null)
+            SetStatus("ROM folder detection failed", $"The installation was saved, but its settings could not be read: {detectionError}", InfoBarSeverity.Warning);
+        else
+        {
+            string detectionMessage = romDirectories.Length == 0
+                ? "The installation was saved, but no ROM folders were found in its settings. Add a ROM folder if needed."
+                : $"The installation was saved with {romDirectories.Length} ROM folder(s) detected from its settings.";
+            SetStatus("Installation saved", detectionMessage, romDirectories.Length == 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
+        }
+    }
+
+    private void RemoveInstallation(EmulatorInstallationViewModel? installation)
+    {
+        if (installation is null || !Installations.Remove(installation))
+            return;
+
+        if (!SaveInstallations(installation.DefinitionId))
+            Installations.Add(installation);
+        else
+            RefreshGuidance();
+    }
+
+    private void SaveInstallationChanges(EmulatorInstallationViewModel installation)
+    {
+        if (SaveInstallations(installation.DefinitionId))
+            RefreshGuidance();
+    }
+
+    private bool SaveInstallations(string definitionId)
+    {
+        OnPropertyChanged(nameof(CanScanSelectedEmulator));
+        try
+        {
+            List<EmulatorInstallationRegistration> registrations = EmulatorInstallationRegistry.Load()
+                .Where(registration => !string.Equals(registration.DefinitionId, definitionId, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            registrations.AddRange(Installations
+                .Where(installation => string.Equals(installation.DefinitionId, definitionId, StringComparison.OrdinalIgnoreCase))
+                .Select(installation => installation.ToModel()));
+            EmulatorInstallationRegistry.Save(registrations);
+            SetStatus("Installations saved", "Installation and ROM folder changes were saved to your user settings.", InfoBarSeverity.Success);
+            return true;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            LogManager.LogError("Could not save emulator installations: {0}", ex.Message);
+            SetStatus("Could not save installations", ex.Message, InfoBarSeverity.Error);
+            return false;
+        }
+    }
+
+    private void EnsureEmulatorProfiles(EmulatorDefinition definition)
+    {
+        if (!EmulatorDefinitions.IsConcretePlatform(definition.PlatformType))
+            return;
+
+        foreach (EmulatorInstallationViewModel installation in Installations)
+        {
+            string executablePath = installation.ExecutablePath;
+            if (!File.Exists(executablePath) ||
+                !string.Equals(Path.GetExtension(executablePath), ".exe", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            bool profileExists = ManagerFactory.profileManager.GetProfiles().Any(profile =>
+                !profile.Default && !profile.IsSubProfile &&
+                (EmulatorInstallationRegistry.PathsEqual(profile.Path, executablePath) ||
+                    profile.Executables.Any(executable => EmulatorInstallationRegistry.PathsEqual(executable, executablePath))));
+            if (profileExists)
+                continue;
+
+            Profile profile = new(executablePath)
+            {
+                Name = definition.Name,
+                PlatformType = definition.PlatformType,
+                LaunchString = executablePath,
+                Executables = [executablePath]
+            };
+            ManagerFactory.profileManager.UpdateOrCreateProfile(profile, UpdateSource.Creation);
+        }
+    }
+
 }
