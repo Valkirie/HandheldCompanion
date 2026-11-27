@@ -92,17 +92,16 @@
                     </Grid.RowDefinitions>
 
                     <WrapPanel>
-                        <Border
-                            Margin="0,0,12,0"
-                            Padding="10,4"
-                            Background="{Binding PlatformColor}"
-                            CornerRadius="12"
-                            Visibility="{Binding HasPlatform, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock
-                                FontWeight="SemiBold"
-                                Foreground="{DynamicResource SystemControlForegroundChromeWhiteBrush}"
-                                Text="{Binding PlatformName}" />
-                        </Border>
+                        <Grid Margin="0,0,12,0" Visibility="{Binding HasPlatform, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Border
+                                Background="{Binding PlatformColor}"
+                                CornerRadius="12"
+                                IsHitTestVisible="False"
+                                Opacity="0.45" />
+                            <Border MinHeight="28" Padding="10,4">
+                                <TextBlock Foreground="{DynamicResource SystemControlForegroundChromeWhiteBrush}" Text="{Binding PlatformName}" />
+                            </Border>
+                        </Grid>
 
                         <TextBlock
                             Margin="0,0,12,0"
@@ -111,29 +110,52 @@
                             Text="{Binding LastPlayedText}"
                             TextWrapping="Wrap" />
 
-                        <StackPanel Orientation="Horizontal">
-                            <Ellipse
-                                Width="8"
-                                Height="8"
-                                Margin="0,0,6,0"
-                                VerticalAlignment="Center">
-                                <Ellipse.Style>
-                                    <Style TargetType="Ellipse">
-                                        <Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                        <Grid Margin="0,0,12,0">
+                            <Border
+                                CornerRadius="12"
+                                IsHitTestVisible="False"
+                                Opacity="0.45">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{DynamicResource SystemFillColorSuccessBrush}" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding StatusSeverity}" Value="{x:Static ui:InfoBarSeverity.Warning}">
-                                                <Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBrush}" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding StatusSeverity}" Value="{x:Static ui:InfoBarSeverity.Error}">
-                                                <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBrush}" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
-                                </Ellipse.Style>
-                            </Ellipse>
+                                </Border.Style>
+                            </Border>
 
-                            <TextBlock VerticalAlignment="Center" Text="{Binding StatusText}" />
-                        </StackPanel>
+                            <Border MinHeight="28" Padding="10,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse
+                                        Width="8"
+                                        Height="8"
+                                        Margin="0,0,6,0"
+                                        VerticalAlignment="Center">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding StatusSeverity}" Value="{x:Static ui:InfoBarSeverity.Warning}">
+                                                        <Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding StatusSeverity}" Value="{x:Static ui:InfoBarSeverity.Error}">
+                                                        <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+
+                                    <TextBlock VerticalAlignment="Center" Text="{Binding StatusText}" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                     </WrapPanel>
 
                     <TextBlock
@@ -162,32 +184,79 @@
                     <StackPanel Grid.Row="2" Orientation="Horizontal">
                         <Button
                             x:Name="HeroPlayButton"
-                            MinWidth="112"
-                            MinHeight="44"
+                            Height="48"
+                            MinWidth="150"
                             Command="{Binding ToggleProcessCommand}"
                             IsEnabled="{Binding CanToggleProcess}"
-                            Style="{StaticResource AccentButtonStyle}">
-                            <TextBlock>
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="Play" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                                                <Setter Property="Text" Value="Stop" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                            Style="{DynamicResource AccentButtonStyle}">
+                            <ikw:SimpleStackPanel Orientation="Horizontal" Spacing="6">
+                                <ui:FontIcon FontSize="16">
+                                    <ui:FontIcon.Style>
+                                        <Style TargetType="ui:FontIcon">
+                                            <Setter Property="Glyph" Value="&#xF5B0;" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                    <Setter Property="Glyph" Value="&#xE15B;" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ui:FontIcon.Style>
+                                </ui:FontIcon>
+                                <TextBlock>
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{l:Static resx:Resources.ProfilesPage_Play}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                    <Setter Property="Text" Value="{l:Static resx:Resources.ProfilesPage_StopProcess}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </ikw:SimpleStackPanel>
                         </Button>
 
                         <ui:DropDownButton
-                            MinWidth="44"
-                            MinHeight="44"
+                            Height="48"
+                            MinWidth="48"
                             Margin="8,0,0,0"
-                            AutomationProperties.Name="Game options"
-                            Flyout="{StaticResource LibraryActionMenuFlyout}">
+                            AutomationProperties.Name="Game options">
                             <ui:FontIcon Glyph="&#xE712;" />
+                            <ui:DropDownButton.Flyout>
+                                <ui:MenuFlyout Placement="Bottom">
+                                    <MenuItem Header="Collection" ItemsSource="{Binding CollectionMenuItems}">
+                                        <MenuItem.ItemContainerStyle>
+                                            <Style BasedOn="{StaticResource {x:Type MenuItem}}" TargetType="MenuItem">
+                                                <Setter Property="Header" Value="{Binding Name}" />
+                                                <Setter Property="IsCheckable" Value="{Binding IsCheckable}" />
+                                                <Setter Property="IsChecked" Value="{Binding IsChecked, Mode=OneWay}" />
+                                                <Setter Property="Command" Value="{Binding ToggleCommand}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSeparator}" Value="True">
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="MenuItem">
+                                                                    <Separator Style="{StaticResource {x:Static MenuItem.SeparatorStyleKey}}" />
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </MenuItem.ItemContainerStyle>
+                                    </MenuItem>
+                                    <MenuItem Header="Manage">
+                                        <MenuItem Command="{Binding OpenLayout}" Header="Edit controller layout" />
+                                        <MenuItem Command="{Binding DownloadMetadataAndArtworks}" Header="Download metadata and artworks" />
+                                        <MenuItem
+                                            Command="{Binding OpenExecutableLocation}"
+                                            Header="Open executable location"
+                                            IsEnabled="{Binding CanOpenExecutableLocation}" />
+                                        <MenuItem Command="{Binding DeleteProfileCommand}" Header="Delete profile" />
+                                    </MenuItem>
+                                </ui:MenuFlyout>
+                            </ui:DropDownButton.Flyout>
                         </ui:DropDownButton>
                     </StackPanel>
                 </Grid>

@@ -85,14 +85,14 @@
                         Visibility="{Binding Artwork, Converter={StaticResource HasArtworkConverter}}">
                         <Border.OpacityMask>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Offset="0.1" Color="{DynamicResource MaskGradientStartColor}" />
-                                <GradientStop Offset="0.90" Color="{DynamicResource MaskGradientEndColor}" />
+                                <GradientStop Offset="0.0" Color="{DynamicResource MaskGradientStartColor}" />
+                                <GradientStop Offset="0.95" Color="{DynamicResource MaskGradientEndColor}" />
                             </LinearGradientBrush>
                         </Border.OpacityMask>
                         <Grid Background="Transparent" ClipToBounds="True">
                             <Grid.OpacityMask>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <GradientStop Offset="0.1" Color="{DynamicResource MaskGradientEndColor}" />
+                                    <GradientStop Offset="0.0" Color="{DynamicResource MaskGradientEndColor}" />
                                     <GradientStop Offset="0.50" Color="{DynamicResource MaskGradientStartColor}" />
                                 </LinearGradientBrush>
                             </Grid.OpacityMask>
@@ -243,7 +243,10 @@
             Visibility="{Binding IsInitializing, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
         <ui:ContentDialog Name="ContentDialog" DefaultButton="None" />
-        <ui:ContentDialog x:Name="LaunchProfileDialog" Title="" DefaultButton="None">
+        <ui:ContentDialog
+            x:Name="LaunchProfileDialog"
+            Title=""
+            DefaultButton="None">
             <ui:ContentDialog.Resources>
                 <SolidColorBrush x:Key="ContentDialogBackground" Color="Transparent" />
                 <SolidColorBrush x:Key="ContentDialogSmokeFill" Color="Transparent" />
