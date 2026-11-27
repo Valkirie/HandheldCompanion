@@ -85,7 +85,8 @@ public partial class QuickProfilesPage : Page
             {
                 Title = "Power preset",
                 Content = "Power preset was created",
-                PrimaryButtonText = Properties.Resources.ProfilesPage_OK
+                PrimaryButtonText = Properties.Resources.ProfilesPage_OK,
+                DefaultButton = ContentDialogButton.Primary
             }.ShowAsync();
         };
 

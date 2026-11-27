@@ -429,7 +429,8 @@ public partial class LayoutPage : Page
             {
                 Title = "Layout template name cannot be empty",
                 Content = "Layout was not exported.",
-                PrimaryButtonText = Properties.Resources.ProfilesPage_OK
+                PrimaryButtonText = Properties.Resources.ProfilesPage_OK,
+                DefaultButton = ContentDialogButton.Primary
             }.ShowAsync();
 
             return;
@@ -449,7 +450,8 @@ public partial class LayoutPage : Page
         {
             Title = "Layout template exported",
             Content = $"{newLayout.Name} was exported.",
-            PrimaryButtonText = Properties.Resources.ProfilesPage_OK
+            PrimaryButtonText = Properties.Resources.ProfilesPage_OK,
+            DefaultButton = ContentDialogButton.Primary
         }.ShowAsync();
     }
 

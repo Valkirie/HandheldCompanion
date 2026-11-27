@@ -145,7 +145,8 @@ namespace HandheldCompanion.ViewModels
                 Title = string.Format(Properties.Resources.LibraryScanTitle, targetName),
                 Content = string.Format(Properties.Resources.LibraryScanContent, targetName),
                 CloseButtonText = Properties.Resources.ProfilesPage_Cancel,
-                PrimaryButtonText = Properties.Resources.ProfilesPage_Yes
+                PrimaryButtonText = Properties.Resources.ProfilesPage_Yes,
+                DefaultButton = ContentDialogButton.Primary
             }.ShowAsync();
 
             if (result != ContentDialogResult.Primary)

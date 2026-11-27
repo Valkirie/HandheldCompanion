@@ -158,6 +158,7 @@ public partial class ProfilesPage : Page
                     CloseButtonText = Properties.Resources.ProfilesPage_Cancel,
                     PrimaryButtonText = Properties.Resources.ProfilesPage_Yes,
                     SecondaryButtonText = Properties.Resources.ProfilesPage_AreYouSureOverwriteSecondary,
+                    DefaultButton = ContentDialogButton.Close
                 }.ShowAsync();
 
                 await dialogTask;

@@ -50,7 +50,8 @@ public partial class QuickDevicePage : Page
             Title = "Warning",
             Content = "To reactivate the lower screen, press the dual screen button on your device.",
             CloseButtonText = Properties.Resources.ProfilesPage_Cancel,
-            PrimaryButtonText = Properties.Resources.ProfilesPage_OK
+            PrimaryButtonText = Properties.Resources.ProfilesPage_OK,
+            DefaultButton = ContentDialogButton.Primary
         }.ShowAsync();
 
         await dialogTask; // sync call

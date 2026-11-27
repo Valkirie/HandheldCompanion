@@ -96,7 +96,8 @@
                             Margin="0,0,12,0"
                             Padding="10,4"
                             Background="{Binding PlatformColor}"
-                            CornerRadius="12">
+                            CornerRadius="12"
+                            Visibility="{Binding HasPlatform, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <TextBlock
                                 FontWeight="SemiBold"
                                 Foreground="{DynamicResource SystemControlForegroundChromeWhiteBrush}"

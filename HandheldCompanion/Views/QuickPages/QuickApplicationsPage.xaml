@@ -29,6 +29,7 @@
             Name="SnapDialog"
             d:Visibility="Collapsed"
             CloseButtonText="{l:Static resx:Resources.ProfilesPage_Dialogue_Cancel}"
+            DefaultButton="Primary"
             PrimaryButtonStyle="{DynamicResource AccentButtonStyle}"
             PrimaryButtonText="Snap">
 

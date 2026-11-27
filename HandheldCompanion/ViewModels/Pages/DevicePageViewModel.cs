@@ -1027,7 +1027,8 @@ namespace HandheldCompanion.ViewModels
                     Title = "Warning",
                     Content = "Altering CPU power or voltage values might cause instabilities. Product warranties may not apply if the processor is operated beyond its specifications. Use at your own risk.",
                     CloseButtonText = Properties.Resources.ProfilesPage_Cancel,
-                    PrimaryButtonText = Properties.Resources.ProfilesPage_OK
+                    PrimaryButtonText = Properties.Resources.ProfilesPage_OK,
+                    DefaultButton = ContentDialogButton.Primary
                 }.ShowAsync();
 
                 if (result != ContentDialogResult.Primary)

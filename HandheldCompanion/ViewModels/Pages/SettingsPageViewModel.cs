@@ -6,6 +6,7 @@ using HandheldCompanion.Misc;
 using HandheldCompanion.Utils;
 using HandheldCompanion.ViewModels.Misc;
 using HandheldCompanion.Views;
+using iNKORE.UI.WPF.Modern.Controls;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -423,7 +424,8 @@ namespace HandheldCompanion.ViewModels
             {
                 Title = Properties.Resources.SettingsPage_UpdateWarning,
                 Content = Properties.Resources.SettingsPage_UpdateFailedInstall,
-                PrimaryButtonText = Properties.Resources.ProfilesPage_OK
+                PrimaryButtonText = Properties.Resources.ProfilesPage_OK,
+                DefaultButton = ContentDialogButton.Primary
             }.ShowAsync();
         }
 

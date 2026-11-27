@@ -4,6 +4,7 @@ using HandheldCompanion.Misc;
 using HandheldCompanion.Sensors;
 using HandheldCompanion.Shared;
 using HandheldCompanion.Views;
+using iNKORE.UI.WPF.Modern.Controls;
 using Nefarius.Utilities.DeviceManagement.PnP;
 using System;
 using System.Collections.Generic;
@@ -427,6 +428,7 @@ namespace HandheldCompanion.Managers
             {
                 Title = "Please place the controller on a stable and level surface.",
                 Content = string.Empty,
+                DefaultButton = ContentDialogButton.None,
                 CanClose = false
             };
 

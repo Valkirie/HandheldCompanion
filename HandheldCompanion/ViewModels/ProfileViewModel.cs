@@ -450,6 +450,7 @@ namespace HandheldCompanion.ViewModels
                             Content = textBox,
                             PrimaryButtonText = Properties.Resources.ProfilesPage_Yes,
                             CloseButtonText = Properties.Resources.ProfilesPage_Cancel,
+                            DefaultButton = ContentDialogButton.Primary
                         }.ShowAsync();
                         if (result != ContentDialogResult.Primary || string.IsNullOrWhiteSpace(textBox.Text))
                             return;
@@ -621,6 +622,7 @@ namespace HandheldCompanion.ViewModels
                     Title = string.Empty,
                     Content = "The system cannot find the file specified.",
                     PrimaryButtonText = Properties.Resources.ProfilesPage_OK,
+                    DefaultButton = ContentDialogButton.Primary,
                     CanClose = true,
                 };
 
@@ -642,6 +644,7 @@ namespace HandheldCompanion.ViewModels
                 dialog.PrimaryButtonText = string.Empty;
                 dialog.SecondaryButtonText = string.Empty;
                 dialog.CloseButtonText = string.Empty;
+                dialog.DefaultButton = ContentDialogButton.None;
                 dialog.CanClose = false;
 
                 // display dialog

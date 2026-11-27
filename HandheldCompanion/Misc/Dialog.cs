@@ -17,7 +17,7 @@ namespace HandheldCompanion.Misc
 
         public string Title { get; set; }
         public object Content { get; set; }
-        public ContentDialogButton DefaultButton { get; set; } = ContentDialogButton.Primary;
+        public ContentDialogButton DefaultButton { get; set; } = ContentDialogButton.None;
         public string PrimaryButtonText { get; set; } = string.Empty;
         public string SecondaryButtonText { get; set; } = string.Empty;
         public string CloseButtonText { get; set; } = string.Empty;

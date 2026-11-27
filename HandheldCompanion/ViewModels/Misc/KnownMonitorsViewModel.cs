@@ -131,7 +131,8 @@ namespace HandheldCompanion.ViewModels.Misc
                 Title = Properties.Resources.DevicePage_KnownMonitorForgetTitle,
                 Content = string.Format(Properties.Resources.DevicePage_KnownMonitorForgetContent, item.Name),
                 CloseButtonText = Properties.Resources.ProfilesPage_Cancel,
-                PrimaryButtonText = Properties.Resources.DevicePage_KnownMonitorForget
+                PrimaryButtonText = Properties.Resources.DevicePage_KnownMonitorForget,
+                DefaultButton = ContentDialogButton.Primary
             }.ShowAsync();
 
             if (result != ContentDialogResult.Primary)

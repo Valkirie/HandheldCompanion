@@ -980,7 +980,8 @@ public class ProfileManager : IManager
                         Title = $"Importing profile for {profile.Name}",
                         Content = $"Would you like to import this profile to your database ?",
                         PrimaryButtonText = Resources.ProfilesPage_OK,
-                        CloseButtonText = Resources.ProfilesPage_Cancel
+                        CloseButtonText = Resources.ProfilesPage_Cancel,
+                        DefaultButton = ContentDialogButton.Primary
                     }.ShowAsync();
 
                     ContentDialogResult result = await dialogTask; // await the task

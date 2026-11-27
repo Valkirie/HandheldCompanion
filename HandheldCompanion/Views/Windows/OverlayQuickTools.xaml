@@ -317,8 +317,8 @@
                     </ui:CommandBar.PrimaryCommands>
                 </ui:CommandBar>
 
-                <ui:ContentDialog Name="ContentDialog" />
-                <ui:ContentDialog x:Name="LaunchProfileDialog" Title="">
+                <ui:ContentDialog Name="ContentDialog" DefaultButton="None" />
+                <ui:ContentDialog x:Name="LaunchProfileDialog" Title="" DefaultButton="None">
                     <ui:ContentDialog.Resources>
                         <SolidColorBrush x:Key="ContentDialogBackground" Color="Transparent" />
                         <SolidColorBrush x:Key="ContentDialogSmokeFill" Color="Transparent" />

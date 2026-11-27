@@ -38,6 +38,7 @@
             <ui:ContentDialog
                 Name="PowerProfileSettingsDialog"
                 CloseButtonText="{l:Static resx:Resources.PerformangePage_Preset_Cancel}"
+                DefaultButton="Primary"
                 PrimaryButtonCommand="{Binding ConfirmModifyCommand}"
                 PrimaryButtonText="{l:Static resx:Resources.PerformangePage_Preset_Rename}">
                 <ikw:SimpleStackPanel Spacing="3">

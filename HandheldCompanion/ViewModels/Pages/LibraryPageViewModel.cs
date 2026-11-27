@@ -355,7 +355,8 @@ namespace HandheldCompanion.ViewModels
                     Title = Properties.Resources.LibraryDiscoverTitle,
                     Content = Properties.Resources.LibraryDiscoverContent,
                     CloseButtonText = Properties.Resources.ProfilesPage_Cancel,
-                    PrimaryButtonText = Properties.Resources.ProfilesPage_Yes
+                    PrimaryButtonText = Properties.Resources.ProfilesPage_Yes,
+                    DefaultButton = ContentDialogButton.Primary
                 }.ShowAsync();
 
                 await dialogTask; // sync call
@@ -377,7 +378,8 @@ namespace HandheldCompanion.ViewModels
                     Title = "Clear unused library cache?",
                     Content = "Cached artwork that is not used by any current library profile will be permanently deleted.",
                     CloseButtonText = Properties.Resources.ProfilesPage_Cancel,
-                    PrimaryButtonText = Properties.Resources.ProfilesPage_Yes
+                    PrimaryButtonText = Properties.Resources.ProfilesPage_Yes,
+                    DefaultButton = ContentDialogButton.Primary
                 }.ShowAsync();
 
                 if (confirmation != ContentDialogResult.Primary)
