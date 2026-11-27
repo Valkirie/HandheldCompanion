@@ -42,7 +42,7 @@
 #define PawnIOName             "PawnIO"
 #define USBipName              "USBip"
 
-#define NewDotNetVersion       "10.0.9"
+#define NewDotNetVersion       "11.0.0"
 #define NewDirectXVersion      "9.29.1974"
 #define NewHidHideVersion      "1.5.230"
 #define NewRtssVersion         "7.3.5.28314"
@@ -61,7 +61,7 @@
 #define SoftwareUninstallKey    "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
 
 #ifdef UseDotNet10
-  #define MyConfigurationExt   "net10.0"
+  #define MyConfigurationExt   "net11.0"
   #define DotNetX64DownloadLink "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/" + NewDotNetVersion + "/windowsdesktop-runtime-" + NewDotNetVersion + "-win-x64.exe"
   #define DotNetX86DownloadLink "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/" + NewDotNetVersion + "/windowsdesktop-runtime-" + NewDotNetVersion + "-win-x86.exe"
 #endif
