@@ -57,7 +57,7 @@ public partial class MainWindow : GamepadWindow
 
     public static ControllerPage controllerPage = null!;
     public static DevicePage devicePage = null!;
-    public static PerformancePage? performancePage = null;
+    public static PerformancePage? performancePage;
     public static ProfilesPage profilesPage = null!;
     public static SettingsPage settingsPage = null!;
     public static AboutPage aboutPage = null!;
@@ -65,7 +65,7 @@ public partial class MainWindow : GamepadWindow
     public static HotkeysPage hotkeysPage = null!;
     public static LayoutPage layoutPage = null!;
     public static NotificationsPage notificationsPage = null!;
-    public static LibraryPage? libraryPage = null;
+    public static LibraryPage? libraryPage;
     public static LayoutItemPage layoutItemPage = null!;
 
     // overlay(s) vars
@@ -1453,6 +1453,7 @@ public partial class MainWindow : GamepadWindow
 
                 // stop pages
                 controllerPage.Dispose();
+                devicePage.Dispose();
                 profilesPage.Dispose();
                 settingsPage.Dispose();
                 overlayPage.Dispose();
