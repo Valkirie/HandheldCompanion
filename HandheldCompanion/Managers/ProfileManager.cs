@@ -11,7 +11,6 @@ using HandheldCompanion.Views;
 using iNKORE.UI.WPF.Modern.Controls;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Stfu.Linq;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -337,7 +336,7 @@ public class ProfileManager : IManager
     {
         // get subprofile corresponding to path
         IEnumerable<Profile> filteredSubProfiles = profiles.Values.Where(pr => pr.IsSubProfile && pr.ParentGuid == mainProfile.Guid).OrderBy(pr => pr.Name);
-        if (addMain) filteredSubProfiles = filteredSubProfiles.InsertAt(mainProfile, 0);
+        if (addMain) filteredSubProfiles = filteredSubProfiles.Prepend(mainProfile);
         return filteredSubProfiles;
     }
 
@@ -348,7 +347,7 @@ public class ProfileManager : IManager
         if (addMain)
         {
             Profile mainProfile = GetProfileFromGuid(guid, true);
-            filteredSubProfiles = filteredSubProfiles.InsertAt(mainProfile, 0);
+            filteredSubProfiles = filteredSubProfiles.Prepend(mainProfile);
         }
 
         return filteredSubProfiles;
