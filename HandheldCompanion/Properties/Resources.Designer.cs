@@ -8360,7 +8360,7 @@ namespace HandheldCompanion.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to This will scan {0} library and create profiles for each of your games. It may take several seconds to a few seconds. Do you want to proceed?.
+        ///   Looks up a localized string similar to This will scan {0} library and create profiles for each of your games. It may take several seconds to a few minutes. Do you want to proceed?.
         /// </summary>
         public static string LibraryScanContent {
             get {

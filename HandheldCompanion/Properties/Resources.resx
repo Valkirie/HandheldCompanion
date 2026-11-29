@@ -4168,7 +4168,7 @@ Motion input toggle: press selected button(s) to switch motion state.</value>
     <value>Update {0} library ?</value>
   </data>
   <data name="LibraryScanContent" xml:space="preserve">
-    <value>This will scan {0} library and create profiles for each of your games. It may take several seconds to a few seconds. Do you want to proceed?</value>
+    <value>This will scan {0} library and create profiles for each of your games. It may take several seconds to a few minutes. Do you want to proceed?</value>
   </data>
   <data name="ProfilesPage_OpenProfilePage" xml:space="preserve">
     <value>Open profile page</value>
