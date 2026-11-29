@@ -1,6 +1,7 @@
 using HandheldCompanion.Platforms;
 using HandheldCompanion.Utils;
 using HandheldCompanion.ViewModels;
+using HandheldCompanion.Views.Classes;
 using HandheldCompanion.Views.Pages.Library;
 using iNKORE.UI.WPF.Modern.Controls;
 using System.ComponentModel;
@@ -91,6 +92,16 @@ public partial class LibraryPage : Page
     private void HostScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         UpdateViewportHeight();
+        QueueFocusedGameReveal();
+    }
+
+    private void QueueFocusedGameReveal()
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (IsLoaded && Window.GetWindow(this) is GamepadWindow window)
+                window.RevealFocusedControl(this);
+        }, DispatcherPriority.Loaded);
     }
 
     private void LibraryPage_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
@@ -158,7 +169,7 @@ public partial class LibraryPage : Page
         if (e.PropertyName == nameof(LibraryPageViewModel.FocusedProfile))
             SynchronizeRecentPager();
         if (e.PropertyName == nameof(LibraryPageViewModel.HeroHeight) && IsLoaded && ViewModel is { } vm)
-            AnimateHeroHeight(GameHero, vm.HeroHeight, SystemParameters.ClientAreaAnimation);
+            AnimateHeroHeight(GameHero, vm.HeroHeight, SystemParameters.ClientAreaAnimation, QueueFocusedGameReveal);
 
         if (e.PropertyName == nameof(LibraryPageViewModel.SelectedNavigationItem) ||
             e.PropertyName == nameof(LibraryPageViewModel.NavigationViewSelectedItem))
@@ -239,11 +250,12 @@ public partial class LibraryPage : Page
         e.Handled = true;
     }
 
-    internal static void AnimateHeroHeight(FrameworkElement hero, double targetHeight, bool animationsEnabled)
+    internal static void AnimateHeroHeight(FrameworkElement hero, double targetHeight, bool animationsEnabled, System.Action? completed = null)
     {
         if (!animationsEnabled)
         {
             hero.BeginAnimation(HeightProperty, null);
+            completed?.Invoke();
             return;
         }
 
@@ -252,6 +264,8 @@ public partial class LibraryPage : Page
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
             FillBehavior = FillBehavior.Stop
         };
+        if (completed is not null)
+            animation.Completed += (_, _) => completed();
         hero.BeginAnimation(HeightProperty, animation, HandoffBehavior.SnapshotAndReplace);
     }
 

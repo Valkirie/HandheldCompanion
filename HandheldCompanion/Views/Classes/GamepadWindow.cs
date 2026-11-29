@@ -93,6 +93,8 @@ namespace HandheldCompanion.Views.Classes
         /// </summary>
         public void SuppressNextGamepadInput() => gamepadFocusManager?.SuppressNextInput();
 
+        public void RevealFocusedControl(FrameworkElement scope) => gamepadFocusManager?.RevealFocusedControl(scope);
+
         public HwndSource hwndSource = null!;
 
         public bool HasForeground() => this is OverlayQuickTools || (WinAPI.GetForegroundWindow() == this.hwndSource.Handle);

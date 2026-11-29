@@ -91,6 +91,7 @@ namespace HandheldCompanion.Managers
         private GamepadWindow gamepadWindow;
         private string windowName = string.Empty;
         private Control? textEntryTarget;
+        private Control? modalReturnFocus;
 
         // NavigationViews
         // - windowNavigationView: the NavigationView hosted by the Window (e.g. MainWindow)
@@ -128,8 +129,7 @@ namespace HandheldCompanion.Managers
         private readonly Dictionary<Page, PageFocusState> _pageFocusStates = [];
         private readonly Dictionary<ScrollViewer, ScrollAnimationState> _scrollAnimations = [];
         private bool _isScrollAnimationRenderingSubscribed;
-        private Control? _scrollTarget;
-        private Dictionary<ScrollViewer, (double Top, double Margin, double ViewportHeight)>? _scrollTargetGeometry;
+        private Control? _scrollRevealTarget;
 
         private sealed class ScrollAnimationState
         {
@@ -208,6 +208,7 @@ namespace HandheldCompanion.Managers
             // set current window
             this.gamepadWindow = gamepadWindow;
             this.gamepadWindow.AddHandler(FocusManager.GotFocusEvent, new RoutedEventHandler(GamepadWindow_GotFocus));
+            this.gamepadWindow.PreviewMouseWheel += GamepadWindow_PreviewMouseWheel;
             this.gamepadWindow.ContentDialogOpened += ContentDialogOpened;
             this.gamepadWindow.ContentDialogClosed += ContentDialogClosed;
             this.gamepadWindow.Closed += (_, _) => EndTextEntry(false);
@@ -322,6 +323,10 @@ namespace HandheldCompanion.Managers
                 gamepadWindow.currentFlyoutButton = null;
                 flyoutMenuItems.Clear();
                 focusedFlyoutItem = null;
+
+                if (gamepadWindow.currentDialog is not null || gamepadWindow.currentMessageBox is not null)
+                    return;
+
                 forcedFocus = null;
                 parentFocus = null;
                 UIHelper.TryInvoke(() =>
@@ -776,13 +781,16 @@ namespace HandheldCompanion.Managers
             DependencyObject? contentRoot = GetNavigationViewContentRoot(navigationView, page);
             string? viewKey = GetActivePageViewKey(page, navigationView);
 
-            // A Recent Games card lives on LibraryPage, outside the embedded frame. Restore it
-            // before view-specific recovery, which may otherwise resolve the same profile in a collection.
-            if (state.LastContentControl is not null
-                && IsRecentGameControl(page, state.LastContentControl)
-                && WPFUtils.CanTarget(state.LastContentControl, gamepadWindow, includeContentRules: true))
+            // Library hero and toolbar controls live outside the embedded view. Keep their exact
+            // focus before view-specific recovery can replace it with a game card.
+            if (page is LibraryPage
+                && state.LastContentControl is Control pageControl
+                && pageControl.IsDescendantOf(page)
+                && page.FindName("ContentFrame") is FrameworkElement embeddedFrame
+                && !pageControl.IsDescendantOf(embeddedFrame)
+                && WPFUtils.CanTarget(pageControl, gamepadWindow, includeContentRules: true))
             {
-                return state.LastContentControl;
+                return pageControl;
             }
 
             if (page is LibraryPage
@@ -1311,8 +1319,9 @@ namespace HandheldCompanion.Managers
 
         private void ContentDialogOpened(ContentDialog contentDialog)
         {
+            modalReturnFocus = gamepadWindow.currentFlyoutButton ?? gamepadWindow.GetFocusedElement();
             EndTextEntry(false);
-            FocusPrimaryDialogButton(contentDialog);
+            FocusDefaultDialogButton(contentDialog);
         }
 
         private void ContentDialogClosed(ContentDialog contentDialog)
@@ -1323,6 +1332,7 @@ namespace HandheldCompanion.Managers
 
         private void MessageBoxOpened(MessageBox messageBox)
         {
+            modalReturnFocus = gamepadWindow.currentFlyoutButton ?? gamepadWindow.GetFocusedElement();
             FocusTopLeftModalControl();
         }
 
@@ -1343,30 +1353,65 @@ namespace HandheldCompanion.Managers
             }, DispatcherPriority.Loaded);
         }
 
-        private void FocusPrimaryDialogButton(ContentDialog contentDialog)
+        private void FocusDefaultDialogButton(ContentDialog contentDialog)
         {
             gamepadWindow.Dispatcher.BeginInvoke(() =>
             {
-                List<Button> dialogButtons = gamepadWindow.controlElements
+                if (!ReferenceEquals(gamepadWindow.currentDialog, contentDialog))
+                    return;
+
+                string? defaultButtonName = contentDialog.DefaultButton switch
+                {
+                    ContentDialogButton.Primary => "PrimaryButton",
+                    ContentDialogButton.Secondary => "SecondaryButton",
+                    ContentDialogButton.Close => "CloseButton",
+                    _ => null
+                };
+
+                List<Control> modalControls = gamepadWindow.controlElements;
+                List<Button> dialogButtons = modalControls
                     .OfType<Button>()
                     .Where(button => WPFUtils.CanTarget(button))
                     .ToList();
 
-                Control? primaryButton = dialogButtons.FirstOrDefault(button => button.Name.Contains("PrimaryButton", StringComparison.OrdinalIgnoreCase));
-                Control? control = primaryButton ?? GetTopLeftNavigableControl();
+                Control? defaultButton = dialogButtons.FirstOrDefault(button => button.Name == defaultButtonName);
+                Control? control = defaultButton ?? GetTopLeftNavigableControl();
 
                 if (control is not null)
-                    Focus(control, force: true);
+                    FocusForModalTransition(control, force: true);
             }, DispatcherPriority.Loaded);
+        }
+
+        private void FocusForModalTransition(Control control, bool force = false)
+        {
+            if (!Focus(control, force: force))
+            {
+                // Modal keyboard focus must not depend on the gamepad activation registry.
+                if (control.Focus())
+                    gamepadWindow.SetFocusedElement(control);
+                else
+                    LogManager.LogWarning("Unable to focus control {0} during a modal transition", control.Name);
+            }
         }
 
         private void RestoreFocusAfterModalClosed()
         {
+            Control? returnControl = modalReturnFocus;
+            modalReturnFocus = null;
+            forcedFocus = null;
+            parentFocus = null;
+
+            if (returnControl is not null && WPFUtils.CanTarget(returnControl, gamepadWindow, includeContentRules: true))
+            {
+                FocusForModalTransition(returnControl);
+                return;
+            }
+
             if (gamepadPage is not null)
             {
                 Control? control = ResolveStoredContentControl(gamepadPage, pageNavigationView ?? windowNavigationView) ?? ResolveStoredContentControl(gamepadPage, windowNavigationView);
                 if (control is not null)
-                    Focus(control);
+                    FocusForModalTransition(control);
             }
         }
 
@@ -1640,7 +1685,7 @@ namespace HandheldCompanion.Managers
 
         private void RestoreFocusForCurrentPage(NavigationView? activeNavView, Page page, bool justNavigated = false)
         {
-            if (page != gamepadPage)
+            if (page != gamepadPage || gamepadWindow.currentDialog is not null || gamepadWindow.currentMessageBox is not null)
                 return;
 
             if (!TryRestoreLastFocusedControl(page))
@@ -1808,12 +1853,7 @@ namespace HandheldCompanion.Managers
 
         private bool SmoothBringIntoView(Control control, WPFUtils.Direction direction, Control? previousControl)
         {
-            StopTrackingScrollTarget();
-            if (GetVerticalScrollAlignment(control) == GamepadScrollAlignment.Top)
-            {
-                _scrollTarget = control;
-                _scrollTargetGeometry ??= [];
-            }
+            _scrollRevealTarget = control;
             bool foundScrollableAncestor = false;
 
             for (DependencyObject? ancestor = VisualTreeHelper.GetParent(control);
@@ -1825,7 +1865,6 @@ namespace HandheldCompanion.Managers
 
                 if (scrollViewer.CanContentScroll)
                 {
-                    StopTrackingScrollTarget();
                     control.BringIntoView();
                     return false;
                 }
@@ -1836,57 +1875,27 @@ namespace HandheldCompanion.Managers
 
             if (!foundScrollableAncestor)
             {
-                StopTrackingScrollTarget();
                 control.BringIntoView();
-            }
-            else if (_scrollTarget is not null)
-            {
-                control.LayoutUpdated += ScrollTarget_LayoutUpdated;
-                control.LostKeyboardFocus += ScrollTarget_Detached;
-                control.Unloaded += ScrollTarget_Detached;
             }
             return foundScrollableAncestor;
         }
 
-        private void StopTrackingScrollTarget()
+        private void GamepadWindow_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
-            if (_scrollTarget is not null)
-            {
-                _scrollTarget.LayoutUpdated -= ScrollTarget_LayoutUpdated;
-                _scrollTarget.LostKeyboardFocus -= ScrollTarget_Detached;
-                _scrollTarget.Unloaded -= ScrollTarget_Detached;
-                _scrollTarget = null;
-            }
-            _scrollTargetGeometry?.Clear();
+            // Pointer scrolling takes over, including any reveal queued by a layout transition.
+            _scrollRevealTarget = null;
+            _scrollAnimations.Clear();
+            CompositionTarget.Rendering -= ScrollAnimation_Rendering;
+            _isScrollAnimationRenderingSubscribed = false;
         }
 
-        private void ScrollTarget_Detached(object sender, RoutedEventArgs e)
+        public void RevealFocusedControl(FrameworkElement scope)
         {
-            StopTrackingScrollTarget();
-        }
-
-        private void ScrollTarget_LayoutUpdated(object? sender, EventArgs e)
-        {
-            if (_scrollTarget is not Control control || !control.IsKeyboardFocusWithin)
-            {
-                StopTrackingScrollTarget();
+            if (_scrollRevealTarget is not Control control || !control.IsLoaded ||
+                !control.IsKeyboardFocusWithin || !scope.IsAncestorOf(control))
                 return;
-            }
 
-            foreach (var (viewer, geometry) in _scrollTargetGeometry!.ToArray())
-            {
-                if (!viewer.IsLoaded || !control.IsDescendantOf(viewer))
-                    continue;
-
-                // Content coordinates stay unchanged during scrolling, but move when surrounding layout resizes.
-                double top = control.TransformToAncestor(viewer).TransformBounds(new Rect(control.RenderSize)).Top + viewer.VerticalOffset;
-                if (Math.Abs(top - geometry.Top) >= 0.5 ||
-                    Math.Abs(GetVerticalScrollMargin(control) - geometry.Margin) >= 0.5 ||
-                    Math.Abs(viewer.ViewportHeight - geometry.ViewportHeight) >= 0.5)
-                {
-                    AnimateControlIntoView(control, viewer, WPFUtils.Direction.None, null);
-                }
-            }
+            SmoothBringIntoView(control, WPFUtils.Direction.None, null);
         }
 
         private void AnimateControlIntoView(Control control, ScrollViewer scrollViewer, WPFUtils.Direction direction, Control? previousControl)
@@ -1913,8 +1922,6 @@ namespace HandheldCompanion.Managers
             double verticalMargin = GetVerticalScrollMargin(control);
             double viewportWidth = scrollViewer.ViewportWidth > 0.0 ? scrollViewer.ViewportWidth : scrollViewer.ActualWidth;
             double viewportHeight = scrollViewer.ViewportHeight > 0.0 ? scrollViewer.ViewportHeight : scrollViewer.ActualHeight;
-            if (ReferenceEquals(control, _scrollTarget))
-                _scrollTargetGeometry![scrollViewer] = (bounds.Top + scrollViewer.VerticalOffset, verticalMargin, scrollViewer.ViewportHeight);
             double targetHorizontalOffset = scrollViewer.HorizontalOffset;
             double targetVerticalOffset = scrollViewer.VerticalOffset;
             if (sameRow && _scrollAnimations.TryGetValue(scrollViewer, out ScrollAnimationState? pendingAnimation))
@@ -2016,24 +2023,23 @@ namespace HandheldCompanion.Managers
 
         public Control? GetFocusedElement()
         {
-            // When a MenuFlyout is open, return the tracked popup item directly.
-            // Popup elements have no common visual ancestor with gamepadWindow,
-            // so the FindCommonAncestor check below would incorrectly reset focus.
-            if (HasFlyoutOpen && focusedFlyoutItem is not null)
-                return focusedFlyoutItem;
-
+            // A dialog takes precedence even while its launching flyout finishes closing.
             if (gamepadWindow.currentDialog is not null || gamepadWindow.currentMessageBox is not null)
             {
                 List<Control> modalControls = gamepadWindow.controlElements;
-                Control? focusedModalControl = forcedFocus;
+                Control? focusedModalControl = Keyboard.FocusedElement as Control;
                 if (focusedModalControl is null || !modalControls.Contains(focusedModalControl))
-                    focusedModalControl = gamepadWindow.GetFocusedElement() as Control;
+                    focusedModalControl = gamepadWindow.GetFocusedElement();
 
                 if (focusedModalControl is not null && modalControls.Contains(focusedModalControl) && WPFUtils.CanTarget(focusedModalControl))
                     return focusedModalControl;
 
                 return WPFUtils.GetTopLeftControl<Control>(modalControls);
             }
+
+            // Popup elements have no common visual ancestor with gamepadWindow.
+            if (HasFlyoutOpen && focusedFlyoutItem is not null)
+                return focusedFlyoutItem;
 
             if (parentFocus is AutoSuggestBox autoSuggestBox && forcedFocus is ListViewItem suggestion
                 && ItemsControl.ItemsControlFromItemContainer(suggestion) == autoSuggestBox.Template?.FindName("SuggestionsList", autoSuggestBox))
