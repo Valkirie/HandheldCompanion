@@ -15,7 +15,9 @@ using System.Windows.Threading;
 
 using Control = System.Windows.Controls.Control;
 using Page = System.Windows.Controls.Page;
+using ScrollChangedEventArgs = System.Windows.Controls.ScrollChangedEventArgs;
 using ScrollViewer = System.Windows.Controls.ScrollViewer;
+using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace HandheldCompanion.Views.Pages;
 
@@ -81,11 +83,14 @@ public partial class LibraryPage : Page
         hostScrollViewer.SizeChanged += HostScrollViewer_SizeChanged;
         UpdateViewportHeight();
         SynchronizeRecentPager();
+        UpdateHeroForScrollPosition();
     }
 
     private void LibraryPage_Unloaded(object sender, RoutedEventArgs e)
     {
         GameHero.BeginAnimation(HeightProperty, null);
+        HeroTitle.BeginAnimation(TextBlock.FontSizeProperty, null);
+        HeroLogoImage.BeginAnimation(MaxHeightProperty, null);
         DetachHostScrollViewer();
     }
 
@@ -115,6 +120,30 @@ public partial class LibraryPage : Page
     {
         if (ViewModel is { } vm && hostScrollViewer is not null)
             vm.ViewportHeight = hostScrollViewer.ActualHeight;
+    }
+
+    private void LibraryScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, LibraryScrollViewer))
+            UpdateHeroForScrollPosition();
+    }
+
+    private void UpdateHeroForScrollPosition()
+    {
+        if (!IsLoaded || ViewModel is not { } vm || LibraryScrollViewer.ViewportHeight <= 0)
+            return;
+
+        vm.IsCompactHero = ShouldUseCompactHero(vm.HasRecentGames, LibraryScrollViewer.VerticalOffset,
+            LibraryScrollViewer.ViewportHeight, GameHero.ActualHeight, vm.ExpandedHeroHeight, RecentGamesSection.MaxHeight);
+    }
+
+    internal static bool ShouldUseCompactHero(bool hasRecentGames, double verticalOffset, double viewportHeight,
+        double currentHeroHeight, double expandedHeroHeight, double recentMaxHeight)
+    {
+        // Use the expanded viewport so the hero animation cannot move its own scroll threshold.
+        double expandedViewport = viewportHeight + currentHeroHeight - expandedHeroHeight;
+        double recentHeight = System.Math.Min(recentMaxHeight, System.Math.Max(0, expandedViewport));
+        return !hasRecentGames || (verticalOffset > 0 && verticalOffset >= recentHeight / 2);
     }
 
     private void DetachHostScrollViewer()
@@ -169,7 +198,12 @@ public partial class LibraryPage : Page
         if (e.PropertyName == nameof(LibraryPageViewModel.FocusedProfile))
             SynchronizeRecentPager();
         if (e.PropertyName == nameof(LibraryPageViewModel.HeroHeight) && IsLoaded && ViewModel is { } vm)
-            AnimateHeroHeight(GameHero, vm.HeroHeight, SystemParameters.ClientAreaAnimation, QueueFocusedGameReveal);
+        {
+            bool animationsEnabled = SystemParameters.ClientAreaAnimation;
+            AnimateHeroHeight(GameHero, vm.HeroHeight, animationsEnabled);
+            AnimateHeroValue(HeroTitle, TextBlock.FontSizeProperty, HeroTitle.FontSize, vm.IsCompactHero ? 22 : 42, animationsEnabled);
+            AnimateHeroValue(HeroLogoImage, MaxHeightProperty, HeroLogoImage.MaxHeight, vm.IsCompactHero ? 120 : 220, animationsEnabled);
+        }
 
         if (e.PropertyName == nameof(LibraryPageViewModel.SelectedNavigationItem) ||
             e.PropertyName == nameof(LibraryPageViewModel.NavigationViewSelectedItem))
@@ -180,7 +214,11 @@ public partial class LibraryPage : Page
 
     private void RecentGames_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        Dispatcher.InvokeAsync(SynchronizeRecentPager, DispatcherPriority.Loaded);
+        Dispatcher.InvokeAsync(() =>
+        {
+            SynchronizeRecentPager();
+            UpdateHeroForScrollPosition();
+        }, DispatcherPriority.Loaded);
     }
 
     private void SynchronizeRecentPager()
@@ -209,7 +247,6 @@ public partial class LibraryPage : Page
             RecentGamesPager.SelectedPageIndex < 0 || RecentGamesPager.SelectedPageIndex >= vm.RecentGames.Count)
             return;
 
-        vm.IsCompactHero = false;
         vm.UpdateFocusedProfile(vm.RecentGames[RecentGamesPager.SelectedPageIndex]);
         RevealRecentGame(RecentGamesPager.SelectedPageIndex);
     }
@@ -252,21 +289,26 @@ public partial class LibraryPage : Page
 
     internal static void AnimateHeroHeight(FrameworkElement hero, double targetHeight, bool animationsEnabled, System.Action? completed = null)
     {
+        AnimateHeroValue(hero, HeightProperty, hero.ActualHeight, targetHeight, animationsEnabled, completed);
+    }
+
+    private static void AnimateHeroValue(FrameworkElement element, DependencyProperty property, double from, double target, bool animationsEnabled, System.Action? completed = null)
+    {
         if (!animationsEnabled)
         {
-            hero.BeginAnimation(HeightProperty, null);
+            element.BeginAnimation(property, null);
             completed?.Invoke();
             return;
         }
 
-        DoubleAnimation animation = new(hero.ActualHeight, targetHeight, new Duration(System.TimeSpan.FromMilliseconds(220)))
+        DoubleAnimation animation = new(from, target, new Duration(System.TimeSpan.FromMilliseconds(220)))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
             FillBehavior = FillBehavior.Stop
         };
         if (completed is not null)
             animation.Completed += (_, _) => completed();
-        hero.BeginAnimation(HeightProperty, animation, HandoffBehavior.SnapshotAndReplace);
+        element.BeginAnimation(property, animation, HandoffBehavior.SnapshotAndReplace);
     }
 
     private void NavigateToSelectedPage()
@@ -308,14 +350,11 @@ public partial class LibraryPage : Page
 
         if (RecentGamesItems.IsAncestorOf(source))
         {
-            vm.IsCompactHero = false;
             int index = vm.RecentGames.IndexOf(profile);
             if (index >= 0 && source.IsKeyboardFocusWithin)
                 RevealRecentGame(index);
         }
-        else if (ContentFrame.IsAncestorOf(source))
-            vm.IsCompactHero = true;
-        else
+        else if (!ContentFrame.IsAncestorOf(source))
             return;
 
         vm.UpdateFocusedProfile(profile);

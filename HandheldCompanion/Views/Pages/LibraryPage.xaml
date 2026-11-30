@@ -159,6 +159,7 @@
                     </WrapPanel>
 
                     <TextBlock
+                        x:Name="HeroTitle"
                         Grid.Row="1"
                         MaxHeight="132"
                         VerticalAlignment="Center"
@@ -262,6 +263,7 @@
                 </Grid>
 
                 <Image
+                    x:Name="HeroLogoImage"
                     Grid.Column="1"
                     MaxWidth="520"
                     Margin="12"
@@ -288,6 +290,7 @@
                 Margin="0,12,0,0"
                 HorizontalScrollBarVisibility="Disabled"
                 PanningMode="VerticalFirst"
+                ScrollChanged="LibraryScrollViewer_ScrollChanged"
                 VerticalScrollBarVisibility="Auto">
                 <ui:ScrollViewerEx.Resources>
                     <Style TargetType="ScrollContentPresenter">

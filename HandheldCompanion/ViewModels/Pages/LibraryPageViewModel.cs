@@ -279,7 +279,8 @@ namespace HandheldCompanion.ViewModels
             set => SetProperty(ref _viewportHeight, value, () => OnPropertyChanged(nameof(HeroHeight)));
         }
 
-        public double HeroHeight => IsCompactHero ? 140.0 : Math.Clamp(ViewportHeight * 0.40, 240.0, 320.0);
+        public double ExpandedHeroHeight => Math.Clamp(ViewportHeight * 0.40, 240.0, 320.0);
+        public double HeroHeight => IsCompactHero ? 140.0 : ExpandedHeroHeight;
 
         public bool IsLibraryConnected => ManagerFactory.libraryManager.IsConnected;
 
