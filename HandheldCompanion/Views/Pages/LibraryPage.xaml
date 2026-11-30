@@ -74,7 +74,7 @@
                     </ColumnDefinition>
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Grid DataContext="{Binding FocusedProfile}">
+                <Grid x:Name="HeroDetails" DataContext="{Binding FocusedProfile}">
                     <Grid.Style>
                         <Style TargetType="Grid">
                             <Setter Property="Margin" Value="0,12,16,12" />

@@ -23,6 +23,7 @@ namespace HandheldCompanion.Views.Pages;
 
 public partial class LibraryPage : Page
 {
+    private static readonly Duration HeroTransitionDuration = new(System.TimeSpan.FromMilliseconds(200));
     private LibraryPageViewModel? ViewModel => DataContext as LibraryPageViewModel;
     private ScrollViewer? hostScrollViewer;
     private bool updatingRecentPager;
@@ -91,6 +92,7 @@ public partial class LibraryPage : Page
         GameHero.BeginAnimation(HeightProperty, null);
         HeroTitle.BeginAnimation(TextBlock.FontSizeProperty, null);
         HeroLogoImage.BeginAnimation(MaxHeightProperty, null);
+        HeroDetails.BeginAnimation(MarginProperty, null);
         DetachHostScrollViewer();
     }
 
@@ -199,10 +201,7 @@ public partial class LibraryPage : Page
             SynchronizeRecentPager();
         if (e.PropertyName == nameof(LibraryPageViewModel.HeroHeight) && IsLoaded && ViewModel is { } vm)
         {
-            bool animationsEnabled = SystemParameters.ClientAreaAnimation;
-            AnimateHeroHeight(GameHero, vm.HeroHeight, animationsEnabled);
-            AnimateHeroValue(HeroTitle, TextBlock.FontSizeProperty, HeroTitle.FontSize, vm.IsCompactHero ? 22 : 42, animationsEnabled);
-            AnimateHeroValue(HeroLogoImage, MaxHeightProperty, HeroLogoImage.MaxHeight, vm.IsCompactHero ? 120 : 220, animationsEnabled);
+            AnimateHeroTransition(GameHero, HeroTitle, HeroLogoImage, HeroDetails, vm.HeroHeight, vm.IsCompactHero);
         }
 
         if (e.PropertyName == nameof(LibraryPageViewModel.SelectedNavigationItem) ||
@@ -287,27 +286,28 @@ public partial class LibraryPage : Page
         e.Handled = true;
     }
 
-    internal static void AnimateHeroHeight(FrameworkElement hero, double targetHeight, bool animationsEnabled, System.Action? completed = null)
+    internal static void AnimateHeroTransition(FrameworkElement hero, TextBlock title, FrameworkElement logo,
+        FrameworkElement details, double targetHeight, bool compact)
     {
-        AnimateHeroValue(hero, HeightProperty, hero.ActualHeight, targetHeight, animationsEnabled, completed);
-    }
-
-    private static void AnimateHeroValue(FrameworkElement element, DependencyProperty property, double from, double target, bool animationsEnabled, System.Action? completed = null)
-    {
-        if (!animationsEnabled)
-        {
-            element.BeginAnimation(property, null);
-            completed?.Invoke();
-            return;
-        }
-
-        DoubleAnimation animation = new(from, target, new Duration(System.TimeSpan.FromMilliseconds(220)))
+        AnimateHeroValue(hero, HeightProperty, hero.ActualHeight, targetHeight);
+        AnimateHeroValue(title, TextBlock.FontSizeProperty, title.FontSize, compact ? 22 : 42);
+        AnimateHeroValue(logo, MaxHeightProperty, logo.MaxHeight, compact ? 120 : 220);
+        Thickness targetMargin = compact ? new Thickness(0, 0, 16, 0) : new Thickness(0, 12, 16, 12);
+        ThicknessAnimation animation = new(details.Margin, targetMargin, HeroTransitionDuration)
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
             FillBehavior = FillBehavior.Stop
         };
-        if (completed is not null)
-            animation.Completed += (_, _) => completed();
+        details.BeginAnimation(MarginProperty, animation, HandoffBehavior.SnapshotAndReplace);
+    }
+
+    private static void AnimateHeroValue(FrameworkElement element, DependencyProperty property, double from, double target)
+    {
+        DoubleAnimation animation = new(from, target, HeroTransitionDuration)
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
+            FillBehavior = FillBehavior.Stop
+        };
         element.BeginAnimation(property, animation, HandoffBehavior.SnapshotAndReplace);
     }
 
