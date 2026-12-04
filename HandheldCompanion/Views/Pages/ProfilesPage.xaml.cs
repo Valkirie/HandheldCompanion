@@ -130,7 +130,7 @@ public partial class ProfilesPage : Page
     private void ProfileHeader_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         viewModel.HeroHeight = e.NewSize.Height;
-        if (!viewModel.IsCompactHero)
+        if (!viewModel.IsCompactHero || viewModel.SelectedProfile?.Default == true)
             expandedHeaderHeight = e.NewSize.Height;
 
         // Preserve the scroll range when the header shrinks, including near the bottom.

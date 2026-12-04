@@ -386,7 +386,19 @@
 
                             <Grid Grid.Column="1" Margin="12,0,0,0">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="8*" MinWidth="140" />
+                                    <ColumnDefinition Width="*" MinWidth="140" />
+                                    <ColumnDefinition>
+                                        <ColumnDefinition.Style>
+                                            <Style TargetType="ColumnDefinition">
+                                                <Setter Property="Width" Value="*" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsProfileDetailsExpanderEnabled}" Value="False">
+                                                        <Setter Property="Width" Value="0" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ColumnDefinition.Style>
+                                    </ColumnDefinition>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
@@ -397,6 +409,7 @@
                                     Grid.Column="0"
                                     HorizontalAlignment="Stretch"
                                     VerticalAlignment="Center"
+                                    AutomationProperties.Name="{l:Static resx:Resources.ProfilesPage_ProfileSelection}"
                                     DisplayMemberPath="Name"
                                     ItemsSource="{Binding MainProfilesView, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
                                     ScrollViewer.CanContentScroll="True"
@@ -410,102 +423,73 @@
                                     </ComboBox.ItemsPanel>
                                 </ComboBox>
 
-                                <!--  Rename profile  -->
+                                <ComboBox
+                                    Name="SelectSubProfileComboBox"
+                                    Grid.Column="1"
+                                    MinWidth="140"
+                                    Margin="12,0,0,0"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="{l:Static resx:Resources.ProfilesPage_SubProfiles}"
+                                    DisplayMemberPath="Name"
+                                    ItemsSource="{Binding SubProfilesView, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                                    ScrollViewer.CanContentScroll="True"
+                                    SelectedItem="{Binding SelectedSubProfileViewModel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    VirtualizingPanel.IsVirtualizing="True"
+                                    VirtualizingPanel.VirtualizationMode="Recycling"
+                                    Visibility="{Binding IsProfileDetailsExpanderEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <ComboBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel />
+                                        </ItemsPanelTemplate>
+                                    </ComboBox.ItemsPanel>
+                                </ComboBox>
+
+                                <!--  Rename selected profile or subprofile  -->
                                 <Button
                                     Name="RenameProfileButton"
-                                    Grid.Column="1"
+                                    Grid.Column="2"
                                     Margin="6,0,0,0"
                                     VerticalAlignment="Center"
+                                    AutomationProperties.Name="{l:Static resx:Resources.ProfilesPage_Dialogue_Rename}"
                                     Command="{Binding RenameProfileCommand}"
                                     IsEnabled="{Binding IsProfileManagementEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
                                     <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe712;" />
                                 </Button>
 
-                                <!--  Create new profile  -->
-                                <Button
-                                    Grid.Column="2"
-                                    Margin="6,0,0,0"
-                                    VerticalAlignment="Center"
-                                    Command="{Binding CreateProfileCommand}"
-                                    Style="{DynamicResource AccentButtonStyle}">
-                                    <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe710;" />
-                                </Button>
-
-                                <!--  Delete profile  -->
-                                <Button
-                                    Name="DeleteProfileButton"
+                                <ui:DropDownButton
+                                    Name="CreateProfileButton"
                                     Grid.Column="3"
                                     Margin="6,0,0,0"
                                     VerticalAlignment="Center"
+                                    AutomationProperties.Name="{l:Static resx:Resources.QuickProfilesPage_Create}"
+                                    Style="{DynamicResource AccentButtonStyle}">
+                                    <ui:DropDownButton.Flyout>
+                                        <ui:MenuFlyout Placement="Bottom">
+                                            <MenuItem
+                                                Command="{Binding CreateProfileCommand}"
+                                                Header="{l:Static resx:Resources.ProfilesPage_CreateNewProfile}" />
+                                            <MenuItem
+                                                Command="{Binding CreateSubProfileCommand}"
+                                                Header="{l:Static resx:Resources.ProfilesPage_AreYouSureOverwriteSecondary}"
+                                                IsEnabled="{Binding IsProfileManagementEnabled}" />
+                                        </ui:MenuFlyout>
+                                    </ui:DropDownButton.Flyout>
+                                    <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe710;" />
+                                </ui:DropDownButton>
+
+                                <!--  Delete selected profile or subprofile  -->
+                                <Button
+                                    Name="DeleteProfileButton"
+                                    Grid.Column="4"
+                                    Margin="6,0,0,0"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="{l:Static resx:Resources.ProfilesPage_Delete}"
                                     Command="{Binding DeleteProfileCommand}"
                                     IsEnabled="{Binding IsProfileManagementEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
                                     <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe738;" />
                                 </Button>
                             </Grid>
-                        </Grid>
-                    </Border>
-
-                    <!--  Subprofile selection  -->
-                    <Border
-                        Padding="15,12,12,12"
-                        Background="{DynamicResource ExpanderHeaderBackground}"
-                        CornerRadius="{DynamicResource ControlCornerRadius}"
-                        Visibility="{Binding IsProfileDetailsExpanderEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="20" />
-                                <ColumnDefinition Width="*" MinWidth="140" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <DockPanel VerticalAlignment="Center">
-                                <ui:FontIcon Glyph="&#xE81E;" />
-                            </DockPanel>
-                            <ComboBox
-                                Name="SelectSubProfileComboBox"
-                                Grid.Column="1"
-                                Margin="12,0,0,0"
-                                HorizontalAlignment="Stretch"
-                                VerticalAlignment="Center"
-                                AutomationProperties.Name="{l:Static resx:Resources.ProfilesPage_SubProfiles}"
-                                DisplayMemberPath="Name"
-                                ItemsSource="{Binding SubProfilesView, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                                ScrollViewer.CanContentScroll="True"
-                                SelectedItem="{Binding SelectedSubProfileViewModel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                VirtualizingPanel.IsVirtualizing="True"
-                                VirtualizingPanel.VirtualizationMode="Recycling">
-                                <ComboBox.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <VirtualizingStackPanel />
-                                    </ItemsPanelTemplate>
-                                </ComboBox.ItemsPanel>
-                            </ComboBox>
-                            <Button
-                                Name="RenameSubProfileButton"
-                                Grid.Column="2"
-                                Margin="6,0,0,0"
-                                VerticalAlignment="Center"
-                                Command="{Binding RenameSubProfileCommand}">
-                                <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe712;" />
-                            </Button>
-                            <Button
-                                Name="CreateSubProfileButton"
-                                Grid.Column="3"
-                                Margin="6,0,0,0"
-                                VerticalAlignment="Center"
-                                Command="{Binding CreateSubProfileCommand}"
-                                Style="{DynamicResource AccentButtonStyle}">
-                                <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe710;" />
-                            </Button>
-                            <Button
-                                Name="DeleteSubProfileButton"
-                                Grid.Column="4"
-                                Margin="6,0,0,0"
-                                VerticalAlignment="Center"
-                                Command="{Binding DeleteSubProfileCommand}">
-                                <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe738;" />
-                            </Button>
                         </Grid>
                     </Border>
 
@@ -1414,7 +1398,17 @@
                                 </ui:SettingsCard>
                             </ikw:SimpleStackPanel>
                         </ikw:SimpleStackPanel>
-                        <Border Name="CompactHeaderSpacer" IsHitTestVisible="False" />
+                        <Border Name="CompactHeaderSpacer" IsHitTestVisible="False">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedProfile.Default}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                        </Border>
                     </ikw:SimpleStackPanel>
                 </ui:ScrollViewerEx>
             </Grid>

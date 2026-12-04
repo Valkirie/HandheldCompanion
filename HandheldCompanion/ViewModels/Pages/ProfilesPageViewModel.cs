@@ -96,7 +96,7 @@ namespace HandheldCompanion.ViewModels
         private bool _isCompactHero;
         public bool IsCompactHero
         {
-            get => _isCompactHero;
+            get => SelectedProfile?.Default == true || _isCompactHero;
             set => SetProperty(ref _isCompactHero, value);
         }
 
@@ -1386,6 +1386,9 @@ namespace HandheldCompanion.ViewModels
         {
             get
             {
+                if (SelectedProfile?.Default == true)
+                    return null;
+
                 if (SelectedProfile?.LibraryEntry == null)
                     return LibraryResources.MissingArtwork;
 
@@ -1401,7 +1404,7 @@ namespace HandheldCompanion.ViewModels
         {
             get
             {
-                if (SelectedProfile?.LibraryEntry == null)
+                if (SelectedProfile?.Default == true || SelectedProfile?.LibraryEntry == null)
                     return null;
 
                 long id = SelectedProfile.LibraryEntry.Id;
@@ -3059,6 +3062,7 @@ namespace HandheldCompanion.ViewModels
             _selectedProfile = value;
 
             OnPropertyChanged(nameof(SelectedProfile));
+            OnPropertyChanged(nameof(IsCompactHero));
             OnPropertyChanged(nameof(HasSelectedProfile));
             OnPropertyChanged(nameof(CanLaunchProcess));
             OnPropertyChanged(nameof(CanKillProcess));
@@ -3454,13 +3458,17 @@ namespace HandheldCompanion.ViewModels
 
             DeleteProfileCommand = new DelegateCommand(() =>
             {
-                if (SelectedMainProfile != null)
+                if (SelectedProfile?.IsSubProfile == true)
+                    RequestDeleteSubProfile?.Invoke(this, SelectedProfile);
+                else if (IsProfileManagementEnabled)
                     RequestDeleteProfile?.Invoke(this, SelectedMainProfile);
             });
 
             RenameProfileCommand = new DelegateCommand(() =>
             {
-                if (SelectedMainProfile != null)
+                if (SelectedProfile?.IsSubProfile == true)
+                    RequestRenameSubProfile?.Invoke(this, SelectedProfile);
+                else if (IsProfileManagementEnabled)
                     RequestRenameProfile?.Invoke(this, SelectedMainProfile);
             });
 
@@ -3475,7 +3483,8 @@ namespace HandheldCompanion.ViewModels
 
             CreateSubProfileCommand = new DelegateCommand(() =>
             {
-                RequestCreateSubProfile?.Invoke(this, EventArgs.Empty);
+                if (IsProfileManagementEnabled)
+                    RequestCreateSubProfile?.Invoke(this, EventArgs.Empty);
             });
 
             DeleteSubProfileCommand = new DelegateCommand(() =>
@@ -4209,6 +4218,15 @@ namespace HandheldCompanion.ViewModels
 
                     existingVm.Profile = profile;
                     MainProfilesView.Refresh();
+
+                    // The subprofile picker has a separate entry for the main profile; notify it too after a rename.
+                    var mainProfileEntry = SubProfiles.FirstOrDefault(p => p.Profile.Guid == profile.Guid);
+                    if (mainProfileEntry is not null)
+                    {
+                        mainProfileEntry.Profile = profile;
+                        SubProfilesView.Refresh();
+                    }
+
                     if (SelectedMainProfile?.Guid == profile.Guid)
                         SetSelectedMainProfile(profile, false, true);
                 }
