@@ -466,9 +466,7 @@
                                     Style="{DynamicResource AccentButtonStyle}">
                                     <ui:DropDownButton.Flyout>
                                         <ui:MenuFlyout Placement="Bottom">
-                                            <MenuItem
-                                                Command="{Binding CreateProfileCommand}"
-                                                Header="{l:Static resx:Resources.ProfilesPage_CreateNewProfile}" />
+                                            <MenuItem Command="{Binding CreateProfileCommand}" Header="{l:Static resx:Resources.ProfilesPage_CreateNewProfile}" />
                                             <MenuItem
                                                 Command="{Binding CreateSubProfileCommand}"
                                                 Header="{l:Static resx:Resources.ProfilesPage_AreYouSureOverwriteSecondary}"
