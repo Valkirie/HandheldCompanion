@@ -93,6 +93,34 @@ namespace HandheldCompanion.ViewModels
         // True if a profile is selected (not null) - used to enable/disable the entire page
         public bool HasSelectedProfile => SelectedProfile != null;
 
+        private bool _isCompactHero;
+        public bool IsCompactHero
+        {
+            get => _isCompactHero;
+            set => SetProperty(ref _isCompactHero, value);
+        }
+
+        private double _viewportHeight;
+        public double ViewportHeight
+        {
+            get => _viewportHeight;
+            set => SetProperty(ref _viewportHeight, value, () =>
+            {
+                OnPropertyChanged(nameof(ExpandedHeroHeight));
+                OnPropertyChanged(nameof(DetailsMaxHeight));
+            });
+        }
+
+        public double ExpandedHeroHeight => Math.Clamp(ViewportHeight * 0.22, 100.0, 160.0);
+        public double DetailsMaxHeight => Math.Clamp(ViewportHeight * 0.28, 100.0, 200.0);
+
+        private double _heroHeight;
+        public double HeroHeight
+        {
+            get => _heroHeight;
+            set => SetProperty(ref _heroHeight, value);
+        }
+
         // True if the selected profile can be renamed/deleted (not Default)
         public bool IsProfileManagementEnabled => SelectedMainProfile != null && !SelectedMainProfile.Default;
 

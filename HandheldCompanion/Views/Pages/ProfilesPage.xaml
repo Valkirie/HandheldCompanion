@@ -17,7 +17,6 @@
     xmlns:viewmodels="clr-namespace:HandheldCompanion.ViewModels"
     Name="Profiles"
     Title="{l:Static resx:Resources.ProfilesPage_Profiles}"
-    Margin="20,0,20,20"
     d:Background="White"
     d:DataContext="{d:DesignInstance Type=viewmodels:ProfilesPageViewModel}"
     d:DesignHeight="4000"
@@ -25,7 +24,7 @@
     KeepAlive="True"
     mc:Ignorable="d">
 
-    <Grid Name="MainGrid">
+    <Grid Name="MainGrid" Height="{Binding ViewportHeight}">
         <!--  ContentDialog(s)  -->
         <StackPanel>
             <ui:ContentDialog
@@ -38,10 +37,16 @@
                 PrimaryButtonText="Apply"
                 Style="{StaticResource ScrollableContentDialogStyle}">
                 <ui:ContentDialog.Resources>
-                    <Style x:Key="ArtworkFlipViewStyle" BasedOn="{StaticResource {x:Type ui:FlipView}}" TargetType="ui:FlipView">
+                    <Style
+                        x:Key="ArtworkFlipViewStyle"
+                        BasedOn="{StaticResource {x:Type ui:FlipView}}"
+                        TargetType="ui:FlipView">
                         <Setter Property="IsNavigationEnabled" Value="False" />
                     </Style>
-                    <Style x:Key="ArtworkNavigationButtonStyle" BasedOn="{StaticResource {x:Type Button}}" TargetType="Button">
+                    <Style
+                        x:Key="ArtworkNavigationButtonStyle"
+                        BasedOn="{StaticResource {x:Type Button}}"
+                        TargetType="Button">
                         <Setter Property="Width" Value="32" />
                         <Setter Property="Height" Value="40" />
                         <Setter Property="Margin" Value="6" />
@@ -79,8 +84,8 @@
                                     Margin="6,0,0,0"
                                     HorizontalAlignment="Stretch"
                                     Command="{Binding RefreshLibrary}"
-                                    IsEnabled="{Binding HasArtworkTypeSelection}"
-                                    Content="Search" />
+                                    Content="Search"
+                                    IsEnabled="{Binding HasArtworkTypeSelection}" />
                             </Grid>
 
                             <ComboBox
@@ -348,20 +353,19 @@
             </ui:ContentDialog>
         </StackPanel>
 
-        <StackPanel>
-            <TextBlock
-                Margin="0,0,0,8"
-                behaviors:TextBlockUpperCase.IsUpperCase="True"
-                Style="{StaticResource CapitalAccentTextBlockStyle}"
-                Text="{Binding Name, RelativeSource={RelativeSource AncestorType=Page}}" />
-
-            <ikw:SimpleStackPanel
-                Name="StackPanel_Profiles"
-                IsEnabled="{Binding HasSelectedProfile, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                Spacing="28">
+        <Grid Margin="20,0,20,20">
+            <Grid Name="StackPanel_Profiles" IsEnabled="{Binding HasSelectedProfile, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
 
                 <!--  Profile picker  -->
-                <ikw:SimpleStackPanel Spacing="3">
+                <ikw:SimpleStackPanel
+                    Name="ProfileHeader"
+                    Margin="0,0,0,12"
+                    SizeChanged="ProfileHeader_SizeChanged"
+                    Spacing="3">
                     <Border
                         Padding="15,12,12,12"
                         Background="{DynamicResource ExpanderHeaderBackground}"
@@ -442,46 +446,38 @@
                     </Border>
 
                     <Grid
-                        Name="ArtworkBanner"
-                        Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource WidthToAspectHeightConverter}, ConverterParameter=0.22}"
-                        MinHeight="245"
-                        MaxHeight="320"
+                        Name="ProfileHero"
                         HorizontalAlignment="Stretch"
-                        ClipToBounds="True"
-                        RenderOptions.BitmapScalingMode="HighQuality"
-                        Visibility="{Binding Artwork, Converter={StaticResource HasArtworkConverter}}">
-                        <Rectangle>
-                            <Rectangle.Fill>
-                                <ImageBrush
-                                    AlignmentX="Center"
-                                    AlignmentY="Center"
-                                    ImageSource="{Binding Artwork, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, NotifyOnTargetUpdated=True}"
-                                    Stretch="UniformToFill" />
-                            </Rectangle.Fill>
-                            <Rectangle.Triggers>
-                                <EventTrigger RoutedEvent="Binding.TargetUpdated">
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <!--  fade in from 0->1 in 300ms  -->
-                                            <DoubleAnimation
-                                                Storyboard.TargetProperty="Opacity"
-                                                From="0"
-                                                To="1.0"
-                                                Duration="0:0:0.3" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </EventTrigger>
-                            </Rectangle.Triggers>
-                        </Rectangle>
+                        ClipToBounds="True">
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Setter Property="Height" Value="{Binding ExpandedHeroHeight}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsCompactHero}" Value="True">
+                                        <Setter Property="Height" Value="72" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
 
                         <Image
                             MaxWidth="420"
-                            MaxHeight="128"
+                            MaxHeight="96"
+                            Margin="12,0,12,60"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch"
                             RenderOptions.BitmapScalingMode="HighQuality"
                             Source="{Binding Logo, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, NotifyOnTargetUpdated=True}"
                             Stretch="Uniform">
+                            <Image.Style>
+                                <Style TargetType="Image">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCompactHero}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Image.Style>
                             <Image.Triggers>
                                 <EventTrigger RoutedEvent="Binding.TargetUpdated">
                                     <BeginStoryboard>
@@ -497,10 +493,7 @@
                             </Image.Triggers>
                         </Image>
 
-                        <Grid
-                            Margin="12"
-                            HorizontalAlignment="Stretch"
-                            VerticalAlignment="Bottom">
+                        <Grid HorizontalAlignment="Stretch" VerticalAlignment="Bottom">
 
                             <ikw:SimpleStackPanel Spacing="8">
                                 <ui:DropDownButton
@@ -613,811 +606,839 @@
                     <ikw:SimpleStackPanel Spacing="8" Visibility="{Binding IsProfileDetailsExpanderEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Expander
                             Name="ProfileDetailsExpander"
-                            d:IsExpanded="True"
                             Header="Profile details"
-                            IsEnabled="{Binding IsProfileDetailsExpanderEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                            <ikw:SimpleStackPanel Spacing="6">
-                                <!--  Path  -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition MinWidth="140" />
-                                        <ColumnDefinition Width="10*" MinWidth="200" />
-                                    </Grid.ColumnDefinitions>
+                            IsEnabled="{Binding IsProfileDetailsExpanderEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                            IsExpanded="True">
+                            <ui:ScrollViewerEx
+                                MaxHeight="{Binding DetailsMaxHeight}"
+                                PanningMode="VerticalFirst"
+                                VerticalScrollBarVisibility="Auto">
+                                <ikw:SimpleStackPanel Spacing="6">
+                                    <!--  Path  -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition MinWidth="140" />
+                                            <ColumnDefinition Width="10*" MinWidth="200" />
+                                        </Grid.ColumnDefinitions>
 
-                                    <DockPanel>
-                                        <ui:FontIcon Glyph="&#xED25;" />
-                                        <TextBlock
-                                            Margin="12,0,0,0"
-                                            VerticalAlignment="Center"
-                                            Style="{StaticResource BodyTextBlockStyle}"
-                                            Text="{l:Static resx:Resources.ProfilesPage_ProfilePath}" />
-                                    </DockPanel>
+                                        <DockPanel>
+                                            <ui:FontIcon Glyph="&#xED25;" />
+                                            <TextBlock
+                                                Margin="12,0,0,0"
+                                                VerticalAlignment="Center"
+                                                Style="{StaticResource BodyTextBlockStyle}"
+                                                Text="{l:Static resx:Resources.ProfilesPage_ProfilePath}" />
+                                        </DockPanel>
 
-                                    <DockPanel Grid.Column="1" Margin="12,0,0,0">
-                                        <TextBox
-                                            Name="ProfilePathTextBox"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Center"
-                                            BorderThickness="1"
-                                            IsEnabled="False"
-                                            IsReadOnly="True"
-                                            Text="{Binding ProfilePath, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    </DockPanel>
-                                </Grid>
-
-                                <!--  Arguments  -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition MinWidth="140" />
-                                        <ColumnDefinition Width="10*" MinWidth="200" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <DockPanel>
-                                        <ui:FontIcon Glyph="&#xe712;" />
-                                        <TextBlock
-                                            Margin="12,0,0,0"
-                                            VerticalAlignment="Center"
-                                            Style="{StaticResource BodyTextBlockStyle}"
-                                            Text="{l:Static resx:Resources.ProfilesPage_ProfileArguments}" />
-                                    </DockPanel>
-
-                                    <DockPanel Grid.Column="1" Margin="12,0,0,0">
-                                        <TextBox
-                                            Name="ProfileArgumentsTextBox"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Center"
-                                            BorderThickness="1"
-                                            Text="{Binding ProfileArguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    </DockPanel>
-                                </Grid>
-
-                                <!--  Launch string  -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition MinWidth="140" />
-                                        <ColumnDefinition Width="10*" MinWidth="200" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <DockPanel>
-                                        <ui:FontIcon Glyph="&#xedb5;" />
-                                        <TextBlock
-                                            Margin="12,0,0,0"
-                                            VerticalAlignment="Center"
-                                            Style="{StaticResource BodyTextBlockStyle}"
-                                            Text="{l:Static resx:Resources.ProfilesPage_ProfileLaunchString}" />
-                                    </DockPanel>
-
-                                    <DockPanel Grid.Column="1" Margin="12,0,0,0">
-                                        <TextBox
-                                            Name="ProfileLaunchStringTextBox"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Center"
-                                            BorderThickness="1"
-                                            Text="{Binding ProfileLaunchString, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    </DockPanel>
-                                </Grid>
-
-                                <!--  Sub Profiles  -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition MinWidth="140" />
-                                        <ColumnDefinition Width="10*" MinWidth="200" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <DockPanel>
-                                        <ui:FontIcon Glyph="&#xE81E;" />
-                                        <TextBlock
-                                            Margin="12,0,0,0"
-                                            VerticalAlignment="Center"
-                                            Style="{StaticResource BodyTextBlockStyle}"
-                                            Text="{l:Static resx:Resources.ProfilesPage_SubProfiles}" />
-                                    </DockPanel>
-
-                                    <DockPanel Grid.Column="1" Margin="12,0,0,0">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="8*" MinWidth="200" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-
-                                            <ComboBox
-                                                Name="SelectSubProfileComboBox"
-                                                Grid.Column="0"
+                                        <DockPanel Grid.Column="1" Margin="12,0,0,0">
+                                            <TextBox
+                                                Name="ProfilePathTextBox"
                                                 HorizontalAlignment="Stretch"
                                                 VerticalAlignment="Center"
-                                                DisplayMemberPath="Name"
-                                                ItemsSource="{Binding SubProfilesView, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                                                ScrollViewer.CanContentScroll="True"
-                                                SelectedItem="{Binding SelectedSubProfileViewModel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                VirtualizingPanel.IsVirtualizing="True"
-                                                VirtualizingPanel.VirtualizationMode="Recycling">
-                                                <ComboBox.ItemsPanel>
-                                                    <ItemsPanelTemplate>
-                                                        <VirtualizingStackPanel />
-                                                    </ItemsPanelTemplate>
-                                                </ComboBox.ItemsPanel>
-                                            </ComboBox>
+                                                BorderThickness="1"
+                                                IsEnabled="False"
+                                                IsReadOnly="True"
+                                                Text="{Binding ProfilePath, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </DockPanel>
+                                    </Grid>
 
-                                            <Button
-                                                Name="RenameSubProfileButton"
-                                                Grid.Column="2"
-                                                Margin="6,0,0,0"
+                                    <!--  Arguments  -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition MinWidth="140" />
+                                            <ColumnDefinition Width="10*" MinWidth="200" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <DockPanel>
+                                            <ui:FontIcon Glyph="&#xe712;" />
+                                            <TextBlock
+                                                Margin="12,0,0,0"
                                                 VerticalAlignment="Center"
-                                                Command="{Binding RenameSubProfileCommand}">
-                                                <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe712;" />
-                                            </Button>
+                                                Style="{StaticResource BodyTextBlockStyle}"
+                                                Text="{l:Static resx:Resources.ProfilesPage_ProfileArguments}" />
+                                        </DockPanel>
 
-                                            <Button
-                                                Name="CreateSubProfileButton"
-                                                Grid.Column="3"
-                                                Margin="6,0,0,0"
-                                                VerticalAlignment="Center"
-                                                Command="{Binding CreateSubProfileCommand}"
-                                                Style="{DynamicResource AccentButtonStyle}">
-                                                <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe710;" />
-                                            </Button>
-
-                                            <Button
-                                                Name="DeleteSubProfileButton"
-                                                Grid.Column="4"
-                                                Margin="6,0,0,0"
-                                                VerticalAlignment="Center"
-                                                Command="{Binding DeleteSubProfileCommand}">
-                                                <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe738;" />
-                                            </Button>
-                                        </Grid>
-                                    </DockPanel>
-                                </Grid>
-
-                                <!--  Executables  -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition MinWidth="140" />
-                                        <ColumnDefinition Width="10*" MinWidth="200" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <DockPanel>
-                                        <ui:FontIcon Glyph="&#xe8a5;" />
-                                        <TextBlock
-                                            Margin="12,0,0,0"
-                                            VerticalAlignment="Center"
-                                            Style="{StaticResource BodyTextBlockStyle}"
-                                            Text="{l:Static resx:Resources.ProfilesPage_ProfileExecutables}" />
-                                    </DockPanel>
-
-                                    <DockPanel Grid.Column="1" Margin="12,0,0,0">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="8*" MinWidth="200" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-
-                                            <ComboBox
+                                        <DockPanel Grid.Column="1" Margin="12,0,0,0">
+                                            <TextBox
+                                                Name="ProfileArgumentsTextBox"
                                                 HorizontalAlignment="Stretch"
                                                 VerticalAlignment="Center"
-                                                IsEnabled="{Binding HasProfileExecutables, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                                                ItemsSource="{Binding ProfileExecutables, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                                                SelectedIndex="{Binding ProfileExecutablesIdx, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                BorderThickness="1"
+                                                Text="{Binding ProfileArguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </DockPanel>
+                                    </Grid>
 
-                                            <Button
-                                                Grid.Column="1"
-                                                Margin="6,0,0,0"
-                                                VerticalAlignment="Center"
-                                                Command="{Binding AddProfileExecutable}"
-                                                Style="{DynamicResource AccentButtonStyle}">
-                                                <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe710;" />
-                                            </Button>
+                                    <!--  Launch string  -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition MinWidth="140" />
+                                            <ColumnDefinition Width="10*" MinWidth="200" />
+                                        </Grid.ColumnDefinitions>
 
-                                            <Button
-                                                Grid.Column="2"
-                                                Margin="6,0,0,0"
+                                        <DockPanel>
+                                            <ui:FontIcon Glyph="&#xedb5;" />
+                                            <TextBlock
+                                                Margin="12,0,0,0"
                                                 VerticalAlignment="Center"
-                                                Command="{Binding RemoveProfileExecutable}"
-                                                IsEnabled="{Binding HasProfileExecutables, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                                                <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe738;" />
-                                            </Button>
-                                        </Grid>
-                                    </DockPanel>
-                                </Grid>
-                            </ikw:SimpleStackPanel>
+                                                Style="{StaticResource BodyTextBlockStyle}"
+                                                Text="{l:Static resx:Resources.ProfilesPage_ProfileLaunchString}" />
+                                        </DockPanel>
+
+                                        <DockPanel Grid.Column="1" Margin="12,0,0,0">
+                                            <TextBox
+                                                Name="ProfileLaunchStringTextBox"
+                                                HorizontalAlignment="Stretch"
+                                                VerticalAlignment="Center"
+                                                BorderThickness="1"
+                                                Text="{Binding ProfileLaunchString, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </DockPanel>
+                                    </Grid>
+
+                                    <!--  Sub Profiles  -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition MinWidth="140" />
+                                            <ColumnDefinition Width="10*" MinWidth="200" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <DockPanel>
+                                            <ui:FontIcon Glyph="&#xE81E;" />
+                                            <TextBlock
+                                                Margin="12,0,0,0"
+                                                VerticalAlignment="Center"
+                                                Style="{StaticResource BodyTextBlockStyle}"
+                                                Text="{l:Static resx:Resources.ProfilesPage_SubProfiles}" />
+                                        </DockPanel>
+
+                                        <DockPanel Grid.Column="1" Margin="12,0,0,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="8*" MinWidth="200" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <ComboBox
+                                                    Name="SelectSubProfileComboBox"
+                                                    Grid.Column="0"
+                                                    HorizontalAlignment="Stretch"
+                                                    VerticalAlignment="Center"
+                                                    DisplayMemberPath="Name"
+                                                    ItemsSource="{Binding SubProfilesView, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                                                    ScrollViewer.CanContentScroll="True"
+                                                    SelectedItem="{Binding SelectedSubProfileViewModel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                    VirtualizingPanel.IsVirtualizing="True"
+                                                    VirtualizingPanel.VirtualizationMode="Recycling">
+                                                    <ComboBox.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <VirtualizingStackPanel />
+                                                        </ItemsPanelTemplate>
+                                                    </ComboBox.ItemsPanel>
+                                                </ComboBox>
+
+                                                <Button
+                                                    Name="RenameSubProfileButton"
+                                                    Grid.Column="2"
+                                                    Margin="6,0,0,0"
+                                                    VerticalAlignment="Center"
+                                                    Command="{Binding RenameSubProfileCommand}">
+                                                    <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe712;" />
+                                                </Button>
+
+                                                <Button
+                                                    Name="CreateSubProfileButton"
+                                                    Grid.Column="3"
+                                                    Margin="6,0,0,0"
+                                                    VerticalAlignment="Center"
+                                                    Command="{Binding CreateSubProfileCommand}"
+                                                    Style="{DynamicResource AccentButtonStyle}">
+                                                    <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe710;" />
+                                                </Button>
+
+                                                <Button
+                                                    Name="DeleteSubProfileButton"
+                                                    Grid.Column="4"
+                                                    Margin="6,0,0,0"
+                                                    VerticalAlignment="Center"
+                                                    Command="{Binding DeleteSubProfileCommand}">
+                                                    <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe738;" />
+                                                </Button>
+                                            </Grid>
+                                        </DockPanel>
+                                    </Grid>
+
+                                    <!--  Executables  -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition MinWidth="140" />
+                                            <ColumnDefinition Width="10*" MinWidth="200" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <DockPanel>
+                                            <ui:FontIcon Glyph="&#xe8a5;" />
+                                            <TextBlock
+                                                Margin="12,0,0,0"
+                                                VerticalAlignment="Center"
+                                                Style="{StaticResource BodyTextBlockStyle}"
+                                                Text="{l:Static resx:Resources.ProfilesPage_ProfileExecutables}" />
+                                        </DockPanel>
+
+                                        <DockPanel Grid.Column="1" Margin="12,0,0,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="8*" MinWidth="200" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <ComboBox
+                                                    HorizontalAlignment="Stretch"
+                                                    VerticalAlignment="Center"
+                                                    IsEnabled="{Binding HasProfileExecutables, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                                                    ItemsSource="{Binding ProfileExecutables, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                                                    SelectedIndex="{Binding ProfileExecutablesIdx, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                                                <Button
+                                                    Grid.Column="1"
+                                                    Margin="6,0,0,0"
+                                                    VerticalAlignment="Center"
+                                                    Command="{Binding AddProfileExecutable}"
+                                                    Style="{DynamicResource AccentButtonStyle}">
+                                                    <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe710;" />
+                                                </Button>
+
+                                                <Button
+                                                    Grid.Column="2"
+                                                    Margin="6,0,0,0"
+                                                    VerticalAlignment="Center"
+                                                    Command="{Binding RemoveProfileExecutable}"
+                                                    IsEnabled="{Binding HasProfileExecutables, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe738;" />
+                                                </Button>
+                                            </Grid>
+                                        </DockPanel>
+                                    </Grid>
+                                </ikw:SimpleStackPanel>
+                            </ui:ScrollViewerEx>
                         </Expander>
                     </ikw:SimpleStackPanel>
                 </ikw:SimpleStackPanel>
 
-                <!--  Global settings  -->
-                <ikw:SimpleStackPanel Spacing="8">
-                    <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="Global settings" />
-                    <ikw:SimpleStackPanel Name="StackGlobalSettings" Spacing="3">
-                        <!--  Enable profile  -->
-                        <ui:SettingsCard
-                            Name="SettingsCardEnableProfile"
-                            Description="{l:Static resx:Resources.ProfilesPage_EnableProfileDesc}"
-                            Header="{l:Static resx:Resources.ProfilesPage_EnableProfile}"
-                            IsEnabled="{Binding IsProfileEnabledToggleEnabled}">
-                            <ui:SettingsCard.HeaderIcon>
-                                <ui:FontIcon Glyph="&#xE7EE;" />
-                            </ui:SettingsCard.HeaderIcon>
+                <ui:ScrollViewerEx
+                    Name="ProfileSettingsScrollViewer"
+                    Grid.Row="1"
+                    PanningMode="VerticalFirst"
+                    ScrollChanged="ProfileSettingsScrollViewer_ScrollChanged"
+                    VerticalScrollBarVisibility="Auto">
+                    <ui:ScrollViewerEx.Resources>
+                        <Style TargetType="ScrollContentPresenter">
+                            <Setter Property="OpacityMask">
+                                <Setter.Value>
+                                    <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="0,12">
+                                        <GradientStop Offset="0" Color="Transparent" />
+                                        <GradientStop Offset="1" Color="Black" />
+                                    </LinearGradientBrush>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ui:ScrollViewerEx.Resources>
 
-                            <ui:ToggleSwitch x:Name="EnableProfileToggle" IsOn="{Binding ProfileEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        </ui:SettingsCard>
-
-                        <ui:SettingsCard
-                            Name="SettingsCardControllerPassthrough"
-                            Description="{l:Static resx:Resources.ProfilesPage_WhitelistDesc}"
-                            Header="{l:Static resx:Resources.ProfilesPage_Whitelist}"
-                            IsEnabled="{Binding IsControllerPassthroughEnabled, Mode=OneWay}">
-                            <ui:SettingsCard.HeaderIcon>
-                                <ui:FontIcon Glyph="&#xe7b3;" />
-                            </ui:SettingsCard.HeaderIcon>
-
-                            <ui:ToggleSwitch x:Name="WhitelistToggle" IsOn="{Binding ProfileWhitelisted, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        </ui:SettingsCard>
-                    </ikw:SimpleStackPanel>
-                </ikw:SimpleStackPanel>
-
-                <!--  Controller settings  -->
-                <ikw:SimpleStackPanel Spacing="8">
-                    <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="{l:Static resx:Resources.ControllerPage_ControllerSettings}" />
-                    <ikw:SimpleStackPanel Spacing="3">
-
-                        <!--  Controller layout  -->
-                        <ui:SettingsCard
-                            Name="SettingsCardControllerLayout"
-                            Command="{Binding OpenControllerLayoutCommand}"
-                            Description="{l:Static resx:Resources.ProfilesPage_ControllerLayoutDesc}"
-                            Header="{l:Static resx:Resources.ProfilesPage_ControllerLayout}"
-                            IsClickEnabled="True"
-                            Opacity="0.75"
-                            Style="{DynamicResource AccentSettingsCardStyle}"
-                            Tag="Navigation">
-                            <ui:SettingsCard.HeaderIcon>
-                                <ui:FontIcon Glyph="&#xE7FC;" />
-                            </ui:SettingsCard.HeaderIcon>
-
-                            <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{Binding SelectedMainProfile.LayoutTitle, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
-                        </ui:SettingsCard>
-
-                        <!--  Controller type  -->
-                        <ui:SettingsCard Description="{l:Static resx:Resources.ProfilesPage_EmulatedControllerDesc}" Header="{l:Static resx:Resources.ProfilesPage_EmulatedController}">
-                            <ui:SettingsCard.HeaderIcon>
-                                <ui:FontIcon Glyph="&#xE7FC;" />
-                            </ui:SettingsCard.HeaderIcon>
-
-                            <ComboBox
-                                x:Name="EmulatedControllerComboBox"
-                                IsEnabled="{Binding CanEditHIDMode}"
-                                SelectedIndex="{Binding HIDModeIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                <ComboBoxItem Content="{l:Static resx:Resources.ProfilesPage_EmulatedControllerDefault}" />
-                                <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_Xbox360Controller}" />
-                                <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_DualShock4Controller}" />
-                                <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_DualSenseController}" />
-                                <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_SteamDeckController}" />
-                                <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_SwitchProController}" />
-                                <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_SteamController}" />
-                                <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_NoController}" />
-                            </ComboBox>
-                        </ui:SettingsCard>
-
-                        <!--  Extended compatibility  -->
-                        <ui:SettingsCard Description="{l:Static resx:Resources.ProfilesPage_WrapperDesc}" Header="{l:Static resx:Resources.ProfilesPage_Wrapper}">
-                            <ui:SettingsCard.HeaderIcon>
-                                <ui:FontIcon Glyph="&#xe90f;" />
-                            </ui:SettingsCard.HeaderIcon>
-
-                            <ComboBox x:Name="WrapperComboBox" SelectedIndex="{Binding XInputPlusIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                <ComboBoxItem Name="WrapperDisabledItem" Content="{l:Static resx:Resources.ProfilesPage_Wrapper_Disabled}" />
-                                <ComboBoxItem
-                                    Name="WrapperInjectionItem"
-                                    Content="{l:Static resx:Resources.ProfilesPage_Wrapper_Injection}"
-                                    IsEnabled="{Binding IsWrapperInjectionEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
-                                <ComboBoxItem
-                                    Name="WrapperRedirectionItem"
-                                    Content="{l:Static resx:Resources.ProfilesPage_Wrapper_Redirection}"
-                                    IsEnabled="{Binding IsWrapperRedirectionEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
-                            </ComboBox>
-                        </ui:SettingsCard>
-                    </ikw:SimpleStackPanel>
-                </ikw:SimpleStackPanel>
-
-                <!--  Performance settings  -->
-                <ikw:SimpleStackPanel Spacing="8">
-                    <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="{l:Static resx:Resources.ProfilesPage_PerformanceSettings}" />
-                    <!--  power and graphics keep their own gates; FPS and display stay visible  -->
-                    <ikw:SimpleStackPanel Name="PowerSettings" Spacing="3">
-
-                        <ui:SettingsExpander Header="{l:Static resx:Resources.PowerState_PluggedIn}" IsExpanded="False">
-                            <ui:SettingsExpander.HeaderIcon>
-                                <ui:FontIcon Glyph="&#xec4a;" />
-                            </ui:SettingsExpander.HeaderIcon>
-
-                            <TextBlock
-                                Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                Style="{StaticResource BodyTextBlockStyle}"
-                                Text="{Binding SelectedPickerAC.Text, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource ResourceStringFormatConverter}, ConverterParameter=ProfilesPage_PowerProfileSummary}"
-                                Visibility="{Binding PerformanceManagerEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}" />
-
-                            <ui:SettingsExpander.Items>
+                    <ikw:SimpleStackPanel Spacing="28">
+                        <!--  Global settings  -->
+                        <ikw:SimpleStackPanel Spacing="8">
+                            <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="Global settings" />
+                            <ikw:SimpleStackPanel Name="StackGlobalSettings" Spacing="3">
+                                <!--  Enable profile  -->
                                 <ui:SettingsCard
-                                    Command="{Binding OpenPowerProfilePluggedCommand}"
-                                    Header="{l:Static resx:Resources.ProfilesPage_PowerPreset}"
-                                    IsClickEnabled="True"
-                                    Tag="Navigation"
-                                    Visibility="{Binding PerformanceManagerEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <ComboBox
-                                        Name="PowerProfilePlugged"
-                                        MaxWidth="{Binding ActualWidth, ConverterParameter=x/2.4, Converter={StaticResource Math}, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ui:SettingsCard}}"
-                                        DisplayMemberPath="Text"
-                                        ItemContainerStyle="{StaticResource {x:Type ComboBoxItem}}"
-                                        ItemsSource="{Binding ProfilePickerCollectionViewAC, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                                        SelectedItem="{Binding SelectedPickerAC, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                        SelectedValuePath="Text">
-                                        <ComboBox.GroupStyle>
-                                            <GroupStyle>
-                                                <GroupStyle.HeaderTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock
-                                                            Margin="4,0,0,0"
-                                                            Style="{StaticResource BaseTextBlockStyle}"
-                                                            Text="{Binding Name, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
-                                                    </DataTemplate>
-                                                </GroupStyle.HeaderTemplate>
-                                            </GroupStyle>
-                                        </ComboBox.GroupStyle>
-                                    </ComboBox>
+                                    Name="SettingsCardEnableProfile"
+                                    Description="{l:Static resx:Resources.ProfilesPage_EnableProfileDesc}"
+                                    Header="{l:Static resx:Resources.ProfilesPage_EnableProfile}"
+                                    IsEnabled="{Binding IsProfileEnabledToggleEnabled}">
+                                    <ui:SettingsCard.HeaderIcon>
+                                        <ui:FontIcon Glyph="&#xE7EE;" />
+                                    </ui:SettingsCard.HeaderIcon>
+
+                                    <ui:ToggleSwitch x:Name="EnableProfileToggle" IsOn="{Binding ProfileEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                 </ui:SettingsCard>
 
-                                <!--  one choice: Inherit with the value it gives, or a value that overrides it; Custom adds the slider row  -->
-                                <ui:SettingsCard Header="{l:Static resx:Resources.ProfilesPage_FramerateLimit}">
-                                    <ComboBox
-                                        MinWidth="160"
-                                        ItemContainerStyle="{StaticResource OverrideChoiceItemStyle}"
-                                        ItemTemplate="{StaticResource OverrideChoiceItemTemplate}"
-                                        ItemsSource="{Binding FramerateRowAC.Choices, Mode=OneWay}"
-                                        SelectedItem="{Binding FramerateRowAC.SelectedChoice, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                </ui:SettingsCard>
-
-                                <ui:SettingsCard Visibility="{Binding FramerateRowAC.ShowCustom, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <DockPanel Width="{Binding ActualWidth, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ui:SettingsCard}}">
-                                        <TextBox
-                                            Height="31"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Center"
-                                            HorizontalContentAlignment="Center"
-                                            IsReadOnly="True"
-                                            Text="{Binding FramerateRowAC.CustomValue, StringFormat={}{0:N0} FPS, UpdateSourceTrigger=PropertyChanged, Mode=OneWay}" />
-                                        <Slider
-                                            Margin="8,0,104,0"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Center"
-                                            AutoToolTipPrecision="0"
-                                            IsMoveToPointEnabled="True"
-                                            IsSnapToTickEnabled="True"
-                                            LargeChange="10"
-                                            Maximum="{Binding FramerateRowAC.CustomMaximum, Mode=OneWay}"
-                                            Minimum="{Binding FramerateRowAC.CustomMinimum, Mode=OneWay}"
-                                            SmallChange="1"
-                                            TickFrequency="1"
-                                            TickPlacement="BottomRight"
-                                            ToolTip="{Binding Value, StringFormat=N0, RelativeSource={RelativeSource Self}, Mode=OneWay}"
-                                            Value="{Binding FramerateRowAC.CustomValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    </DockPanel>
-                                </ui:SettingsCard>
-
-                                <!--  resolution and refresh rate overrides, one row per connected monitor; a local style keeps the expander item style off  -->
-                                <ikw:SimpleStackPanel Style="{x:Null}">
-                                    <ItemsControl
-                                        Focusable="False"
-                                        ItemTemplate="{StaticResource DisplayOverrideRowTemplate}"
-                                        ItemsSource="{Binding DisplayOverrideRowsAC, Mode=OneWay}"
-                                        Style="{x:Null}" />
-                                </ikw:SimpleStackPanel>
-
-                                <!--  graphics overrides, one row per graphics group  -->
-                                <ikw:SimpleStackPanel Style="{x:Null}" Visibility="{Binding GPUManagementEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <ItemsControl
-                                        Focusable="False"
-                                        ItemTemplate="{StaticResource GraphicsOverrideRowTemplate}"
-                                        ItemsSource="{Binding GraphicsOverrideRowsAC, Mode=OneWay}"
-                                        Style="{x:Null}" />
-                                </ikw:SimpleStackPanel>
-                            </ui:SettingsExpander.Items>
-                        </ui:SettingsExpander>
-                        <ui:SettingsExpander Header="{l:Static resx:Resources.PowerState_OnBattery}" IsExpanded="False">
-                            <ui:SettingsExpander.HeaderIcon>
-                                <ui:FontIcon Glyph="&#xebb2;" />
-                            </ui:SettingsExpander.HeaderIcon>
-
-                            <TextBlock
-                                Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                Style="{StaticResource BodyTextBlockStyle}"
-                                Text="{Binding SelectedPickerDC.Text, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource ResourceStringFormatConverter}, ConverterParameter=ProfilesPage_PowerProfileSummary}"
-                                Visibility="{Binding PerformanceManagerEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}" />
-
-                            <ui:SettingsExpander.Items>
                                 <ui:SettingsCard
-                                    Command="{Binding OpenPowerProfileOnBatteryCommand}"
-                                    Header="{l:Static resx:Resources.ProfilesPage_PowerPreset}"
+                                    Name="SettingsCardControllerPassthrough"
+                                    Description="{l:Static resx:Resources.ProfilesPage_WhitelistDesc}"
+                                    Header="{l:Static resx:Resources.ProfilesPage_Whitelist}"
+                                    IsEnabled="{Binding IsControllerPassthroughEnabled, Mode=OneWay}">
+                                    <ui:SettingsCard.HeaderIcon>
+                                        <ui:FontIcon Glyph="&#xe7b3;" />
+                                    </ui:SettingsCard.HeaderIcon>
+
+                                    <ui:ToggleSwitch x:Name="WhitelistToggle" IsOn="{Binding ProfileWhitelisted, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </ui:SettingsCard>
+                            </ikw:SimpleStackPanel>
+                        </ikw:SimpleStackPanel>
+
+                        <!--  Controller settings  -->
+                        <ikw:SimpleStackPanel Spacing="8">
+                            <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="{l:Static resx:Resources.ControllerPage_ControllerSettings}" />
+                            <ikw:SimpleStackPanel Spacing="3">
+
+                                <!--  Controller layout  -->
+                                <ui:SettingsCard
+                                    Name="SettingsCardControllerLayout"
+                                    Command="{Binding OpenControllerLayoutCommand}"
+                                    Description="{l:Static resx:Resources.ProfilesPage_ControllerLayoutDesc}"
+                                    Header="{l:Static resx:Resources.ProfilesPage_ControllerLayout}"
                                     IsClickEnabled="True"
-                                    Tag="Navigation"
-                                    Visibility="{Binding PerformanceManagerEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    Opacity="0.75"
+                                    Style="{DynamicResource AccentSettingsCardStyle}"
+                                    Tag="Navigation">
+                                    <ui:SettingsCard.HeaderIcon>
+                                        <ui:FontIcon Glyph="&#xE7FC;" />
+                                    </ui:SettingsCard.HeaderIcon>
+
+                                    <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{Binding SelectedMainProfile.LayoutTitle, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </ui:SettingsCard>
+
+                                <!--  Controller type  -->
+                                <ui:SettingsCard Description="{l:Static resx:Resources.ProfilesPage_EmulatedControllerDesc}" Header="{l:Static resx:Resources.ProfilesPage_EmulatedController}">
+                                    <ui:SettingsCard.HeaderIcon>
+                                        <ui:FontIcon Glyph="&#xE7FC;" />
+                                    </ui:SettingsCard.HeaderIcon>
+
                                     <ComboBox
-                                        Name="PowerProfileOnBattery"
-                                        MaxWidth="{Binding ActualWidth, ConverterParameter=x/2.4, Converter={StaticResource Math}, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ui:SettingsCard}}"
-                                        DisplayMemberPath="Text"
-                                        ItemContainerStyle="{StaticResource {x:Type ComboBoxItem}}"
-                                        ItemsSource="{Binding ProfilePickerCollectionViewDC, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                                        SelectedItem="{Binding SelectedPickerDC, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                        SelectedValuePath="Text">
-                                        <ComboBox.GroupStyle>
-                                            <GroupStyle>
-                                                <GroupStyle.HeaderTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock
-                                                            Margin="4,0,0,0"
-                                                            Style="{StaticResource BaseTextBlockStyle}"
-                                                            Text="{Binding Name, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
-                                                    </DataTemplate>
-                                                </GroupStyle.HeaderTemplate>
-                                            </GroupStyle>
-                                        </ComboBox.GroupStyle>
+                                        x:Name="EmulatedControllerComboBox"
+                                        IsEnabled="{Binding CanEditHIDMode}"
+                                        SelectedIndex="{Binding HIDModeIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                        <ComboBoxItem Content="{l:Static resx:Resources.ProfilesPage_EmulatedControllerDefault}" />
+                                        <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_Xbox360Controller}" />
+                                        <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_DualShock4Controller}" />
+                                        <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_DualSenseController}" />
+                                        <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_SteamDeckController}" />
+                                        <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_SwitchProController}" />
+                                        <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_SteamController}" />
+                                        <ComboBoxItem Content="{l:Static resx:Resources.Enum_HIDmode_NoController}" />
                                     </ComboBox>
                                 </ui:SettingsCard>
 
-                                <!--  one choice: Inherit with the value it gives, or a value that overrides it; Custom adds the slider row  -->
-                                <ui:SettingsCard Header="{l:Static resx:Resources.ProfilesPage_FramerateLimit}">
-                                    <ComboBox
-                                        MinWidth="160"
-                                        ItemContainerStyle="{StaticResource OverrideChoiceItemStyle}"
-                                        ItemTemplate="{StaticResource OverrideChoiceItemTemplate}"
-                                        ItemsSource="{Binding FramerateRowDC.Choices, Mode=OneWay}"
-                                        SelectedItem="{Binding FramerateRowDC.SelectedChoice, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                </ui:SettingsCard>
+                                <!--  Extended compatibility  -->
+                                <ui:SettingsCard Description="{l:Static resx:Resources.ProfilesPage_WrapperDesc}" Header="{l:Static resx:Resources.ProfilesPage_Wrapper}">
+                                    <ui:SettingsCard.HeaderIcon>
+                                        <ui:FontIcon Glyph="&#xe90f;" />
+                                    </ui:SettingsCard.HeaderIcon>
 
-                                <ui:SettingsCard Visibility="{Binding FramerateRowDC.ShowCustom, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <DockPanel Width="{Binding ActualWidth, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ui:SettingsCard}}">
-                                        <TextBox
-                                            Height="31"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Center"
-                                            HorizontalContentAlignment="Center"
-                                            IsReadOnly="True"
-                                            Text="{Binding FramerateRowDC.CustomValue, StringFormat={}{0:N0} FPS, UpdateSourceTrigger=PropertyChanged, Mode=OneWay}" />
-                                        <Slider
-                                            Margin="8,0,104,0"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Center"
-                                            AutoToolTipPrecision="0"
-                                            IsMoveToPointEnabled="True"
-                                            IsSnapToTickEnabled="True"
-                                            LargeChange="10"
-                                            Maximum="{Binding FramerateRowDC.CustomMaximum, Mode=OneWay}"
-                                            Minimum="{Binding FramerateRowDC.CustomMinimum, Mode=OneWay}"
-                                            SmallChange="1"
-                                            TickFrequency="1"
-                                            TickPlacement="BottomRight"
-                                            ToolTip="{Binding Value, StringFormat=N0, RelativeSource={RelativeSource Self}, Mode=OneWay}"
-                                            Value="{Binding FramerateRowDC.CustomValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    </DockPanel>
-                                </ui:SettingsCard>
-
-                                <!--  resolution and refresh rate overrides, one row per connected monitor; a local style keeps the expander item style off  -->
-                                <ikw:SimpleStackPanel Style="{x:Null}">
-                                    <ItemsControl
-                                        Focusable="False"
-                                        ItemTemplate="{StaticResource DisplayOverrideRowTemplate}"
-                                        ItemsSource="{Binding DisplayOverrideRowsDC, Mode=OneWay}"
-                                        Style="{x:Null}" />
-                                </ikw:SimpleStackPanel>
-
-                                <!--  graphics overrides, one row per graphics group  -->
-                                <ikw:SimpleStackPanel Style="{x:Null}" Visibility="{Binding GPUManagementEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <ItemsControl
-                                        Focusable="False"
-                                        ItemTemplate="{StaticResource GraphicsOverrideRowTemplate}"
-                                        ItemsSource="{Binding GraphicsOverrideRowsDC, Mode=OneWay}"
-                                        Style="{x:Null}" />
-                                </ikw:SimpleStackPanel>
-                            </ui:SettingsExpander.Items>
-                        </ui:SettingsExpander>
-                    </ikw:SimpleStackPanel>
-                </ikw:SimpleStackPanel>
-
-                <!--  Graphics settings  -->
-                <ikw:SimpleStackPanel Spacing="8">
-                    <TextBlock
-                        Style="{StaticResource BaseTextBlockStyle}"
-                        Text="Graphics settings"
-                        Visibility="{Binding GPUManagementEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    <ikw:SimpleStackPanel
-                        Name="GraphicsSettings"
-                        Spacing="3"
-                        Visibility="{Binding GPUManagementEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}">
-
-                        <!--  Pre-built shader download  -->
-                        <ui:SettingsCard
-                            Description="Download pre-built shaders for this application"
-                            Header="Pre-built shader Download"
-                            IsEnabled="{Binding HasPrebuiltShaderDownload, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                            <ui:SettingsCard.HeaderIcon>
-                                <ui:FontIcon Glyph="&#xe91b;" />
-                            </ui:SettingsCard.HeaderIcon>
-
-                            <ui:ToggleSwitch IsOn="{Binding PrebuiltShaderDownloadEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        </ui:SettingsCard>
-                    </ikw:SimpleStackPanel>
-                </ikw:SimpleStackPanel>
-
-                <!--  Library settings  -->
-                <ikw:SimpleStackPanel Spacing="8">
-                    <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="{l:Static resx:Resources.ProfilesPage_LibrarySettings}" />
-                    <ikw:SimpleStackPanel Spacing="3">
-                        <!--  Library settings  -->
-                        <ui:SettingsCard
-                            Name="LibrarySettings"
-                            HorizontalAlignment="Stretch"
-                            Command="{Binding DisplayLibrary}"
-                            Description="{l:Static resx:Resources.ProfilesPage_LibraryDownloadDesc}"
-                            Header="{l:Static resx:Resources.ProfilesPage_LibraryDownload}"
-                            IsClickEnabled="True"
-                            IsEnabled="{Binding IsLibrarySettingsEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                            Tag="Navigation">
-                            <ui:SettingsCard.HeaderIcon>
-                                <ui:FontIcon Glyph="&#xE8B9;" />
-                            </ui:SettingsCard.HeaderIcon>
-                        </ui:SettingsCard>
-
-                        <ui:SettingsCard Description="{l:Static resx:Resources.ProfilesPage_ShowInLibraryDesc}" Header="{l:Static resx:Resources.ProfilesPage_ShowInLibrary}">
-                            <ui:SettingsCard.HeaderIcon>
-                                <ui:FontIcon Glyph="&#xe7b3;" />
-                            </ui:SettingsCard.HeaderIcon>
-                            <ui:ToggleSwitch x:Name="ShowInLibraryToggle" IsOn="{Binding ShowInLibrary, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        </ui:SettingsCard>
-                    </ikw:SimpleStackPanel>
-                </ikw:SimpleStackPanel>
-
-                <!--  Motion control settings  -->
-                <ikw:SimpleStackPanel Spacing="8">
-                    <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="{l:Static resx:Resources.ProfilesPage_MotionControlSettings}" />
-                    <ikw:SimpleStackPanel Spacing="3">
-                        <!--  Motion control settings  -->
-                        <ui:SettingsExpander
-                            Name="MotionSettings"
-                            d:IsExpanded="True"
-                            Description="{l:Static resx:Resources.ProfilesPage_MotionControlSettingsDesc}"
-                            Header="{l:Static resx:Resources.ProfilesPage_MotionControlSettings}">
-                            <ui:SettingsExpander.HeaderIcon>
-                                <ui:FontIcon Glyph="&#xE8B4;" />
-                            </ui:SettingsExpander.HeaderIcon>
-
-                            <ui:SettingsExpander.Items>
-                                <!--  Gyrometer multiplier  -->
-                                <ui:SettingsCard Description="{l:Static resx:Resources.ProfilesPage_GyrometerMultiplierDesc}" Header="{l:Static resx:Resources.ProfilesPage_GyrometerMultiplier}">
-                                    <DockPanel>
-                                        <TextBox
-                                            Height="31"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Center"
-                                            HorizontalContentAlignment="Center"
-                                            IsReadOnly="True"
-                                            Text="{Binding GyroMultiplier, StringFormat={}{0:N1}, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
-                                        <Slider
-                                            x:Name="GyroMultiplierSlider"
-                                            Width="200"
-                                            Margin="6,0,0,0"
-                                            VerticalAlignment="Center"
-                                            AutoToolTipPrecision="1"
-                                            IsMoveToPointEnabled="True"
-                                            IsSnapToTickEnabled="True"
-                                            Maximum="3"
-                                            Minimum="0.1"
-                                            TickFrequency="0.1"
-                                            TickPlacement="BottomRight"
-                                            ToolTip="{Binding Value, StringFormat=N1, RelativeSource={RelativeSource Self}, Mode=OneWay}"
-                                            Value="{Binding GyroMultiplier, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    </DockPanel>
-                                </ui:SettingsCard>
-
-                                <!--  Accelerometer multiplier  -->
-                                <ui:SettingsCard Description="{l:Static resx:Resources.ProfilesPage_AccelerometerMultiplierDesc}" Header="{l:Static resx:Resources.ProfilesPage_AccelerometerMultiplier}">
-                                    <DockPanel>
-                                        <TextBox
-                                            Height="31"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Center"
-                                            HorizontalContentAlignment="Center"
-                                            IsReadOnly="True"
-                                            Text="{Binding AcceleroMultiplier, StringFormat={}{0:N1}, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
-                                        <Slider
-                                            x:Name="AcceleroMultiplierSlider"
-                                            Width="200"
-                                            Margin="6,0,0,0"
-                                            VerticalAlignment="Center"
-                                            AutoToolTipPrecision="1"
-                                            IsMoveToPointEnabled="True"
-                                            IsSnapToTickEnabled="True"
-                                            LargeChange="1"
-                                            Maximum="3"
-                                            Minimum="0.1"
-                                            TickFrequency="0.1"
-                                            TickPlacement="BottomRight"
-                                            ToolTip="{Binding Value, StringFormat=N1, RelativeSource={RelativeSource Self}, Mode=OneWay}"
-                                            Value="{Binding AcceleroMultiplier, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    </DockPanel>
-                                </ui:SettingsCard>
-
-                                <!--  Gyro steering axis  -->
-                                <ui:SettingsCard Description="{l:Static resx:Resources.ProfilesPage_GyroSteeringAxisDesc}" Header="{l:Static resx:Resources.ProfilesPage_GyroSteeringAxis}">
-                                    <ComboBox x:Name="GyroSteeringComboBox" SelectedIndex="{Binding SteeringAxisIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                        <ComboBoxItem>
-                                            <!--  Roll = 0  -->
-                                            <ikw:SimpleStackPanel
-                                                HorizontalAlignment="Left"
-                                                Orientation="Horizontal"
-                                                Spacing="3">
-                                                <ui:FontIcon Glyph="&#xE8B4;" />
-                                                <Label Content="{l:Static resx:Resources.ProfilesPage_Roll}" />
-                                            </ikw:SimpleStackPanel>
-                                        </ComboBoxItem>
-                                        <ComboBoxItem>
-                                            <!--  Yaw = 1  -->
-                                            <ikw:SimpleStackPanel
-                                                HorizontalAlignment="Left"
-                                                Orientation="Horizontal"
-                                                Spacing="3">
-                                                <ui:FontIcon Glyph="&#xE8B4;" />
-                                                <Label Content="{l:Static resx:Resources.ProfilesPage_Yaw}" />
-                                            </ikw:SimpleStackPanel>
-                                        </ComboBoxItem>
-                                        <ComboBoxItem>
-                                            <!--  Auto = 2  -->
-                                            <ikw:SimpleStackPanel
-                                                HorizontalAlignment="Left"
-                                                Orientation="Horizontal"
-                                                Spacing="3">
-                                                <ui:FontIcon Glyph="&#xE8B4;" />
-                                                <Label Content="{l:Static resx:Resources.ProfilesPage_RollYawAuto}" />
-                                            </ikw:SimpleStackPanel>
-                                        </ComboBoxItem>
+                                    <ComboBox x:Name="WrapperComboBox" SelectedIndex="{Binding XInputPlusIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                        <ComboBoxItem Name="WrapperDisabledItem" Content="{l:Static resx:Resources.ProfilesPage_Wrapper_Disabled}" />
+                                        <ComboBoxItem
+                                            Name="WrapperInjectionItem"
+                                            Content="{l:Static resx:Resources.ProfilesPage_Wrapper_Injection}"
+                                            IsEnabled="{Binding IsWrapperInjectionEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <ComboBoxItem
+                                            Name="WrapperRedirectionItem"
+                                            Content="{l:Static resx:Resources.ProfilesPage_Wrapper_Redirection}"
+                                            IsEnabled="{Binding IsWrapperRedirectionEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
                                     </ComboBox>
                                 </ui:SettingsCard>
+                            </ikw:SimpleStackPanel>
+                        </ikw:SimpleStackPanel>
 
-                                <ui:SettingsCard ContentAlignment="Left">
-                                    <CheckBox
-                                        Name="InvertHorizontalCheckBox"
-                                        Content="{l:Static resx:Resources.ProfilesPage_InvertHorizontalAxis}"
-                                        IsChecked="{Binding MotionInvertHorizontal, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                </ui:SettingsCard>
+                        <!--  Performance settings  -->
+                        <ikw:SimpleStackPanel Spacing="8">
+                            <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="{l:Static resx:Resources.ProfilesPage_PerformanceSettings}" />
+                            <!--  power and graphics keep their own gates; FPS and display stay visible  -->
+                            <ikw:SimpleStackPanel Name="PowerSettings" Spacing="3">
 
-                                <ui:SettingsCard ContentAlignment="Left">
-                                    <CheckBox
-                                        Name="InvertVerticalCheckBox"
-                                        Content="{l:Static resx:Resources.ProfilesPage_InvertVerticalAxis}"
-                                        IsChecked="{Binding MotionInvertVertical, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                </ui:SettingsCard>
-                            </ui:SettingsExpander.Items>
-                        </ui:SettingsExpander>
+                                <ui:SettingsExpander Header="{l:Static resx:Resources.PowerState_PluggedIn}" IsExpanded="False">
+                                    <ui:SettingsExpander.HeaderIcon>
+                                        <ui:FontIcon Glyph="&#xec4a;" />
+                                    </ui:SettingsExpander.HeaderIcon>
 
-                        <!--  TODO: Move this to layout page  -->
-                        <ui:SettingsCard
-                            Name="MotionControlAdditional"
-                            Command="{Binding OpenAdditionalSettingsCommand}"
-                            Header="{l:Static resx:Resources.ProfilesPage_AdditionalSettings}"
-                            IsClickEnabled="True"
-                            Tag="Navigation" />
-                    </ikw:SimpleStackPanel>
-                </ikw:SimpleStackPanel>
+                                    <TextBlock
+                                        Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                        Style="{StaticResource BodyTextBlockStyle}"
+                                        Text="{Binding SelectedPickerAC.Text, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource ResourceStringFormatConverter}, ConverterParameter=ProfilesPage_PowerProfileSummary}"
+                                        Visibility="{Binding PerformanceManagerEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
-                <!--  Window settings  -->
-                <ikw:SimpleStackPanel Spacing="8">
-                    <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="{l:Static resx:Resources.ProfilesPage_WindowsSettings}" />
-                    <ikw:SimpleStackPanel Spacing="3">
-                        <ui:SettingsExpander d:IsExpanded="True" Header="Sleep and hibernate">
-                            <ui:SettingsExpander.Items>
-                                <!--  Suspend on overlay  -->
-                                <ui:SettingsCard ContentAlignment="Left">
-                                    <CheckBox
-                                        Name="SuspendOnOverlayCheckBox"
-                                        Content="{l:Static resx:Resources.ProfilesPage_SuspendOnOverlay}"
-                                        IsChecked="{Binding SuspendOnQT, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                </ui:SettingsCard>
-
-                                <!--  Suspend on sleep/resume  -->
-                                <ui:SettingsCard Description="{l:Static resx:Resources.ProfilesPage_SuspendOnSleepDesc}" Header="{l:Static resx:Resources.ProfilesPage_SuspendOnSleep}">
-                                    <ComboBox
-                                        MinWidth="180"
-                                        AutomationProperties.Name="{l:Static resx:Resources.ProfilesPage_SuspendOnSleep}"
-                                        ItemContainerStyle="{StaticResource OverrideChoiceItemStyle}"
-                                        ItemTemplate="{StaticResource OverrideChoiceItemTemplate}"
-                                        ItemsSource="{Binding SuspendOnSleepChoices, Mode=OneWay}"
-                                        SelectedItem="{Binding SelectedSuspendOnSleepChoice, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                </ui:SettingsCard>
-                            </ui:SettingsExpander.Items>
-                        </ui:SettingsExpander>
-
-                        <ui:SettingsExpander
-                            Description="{l:Static resx:Resources.ProfilesPage_WindowsSettingsDesc}"
-                            Header="{l:Static resx:Resources.ProfilesPage_WindowsSettings}"
-                            IsEnabled="{Binding HasAnyWindows, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                            IsExpanded="{Binding HasAnyWindows, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                            ItemsSource="{Binding AllWindows}">
-
-                            <ui:SettingsExpander.HeaderIcon>
-                                <ui:FontIcon Glyph="&#xf7ed;" />
-                            </ui:SettingsExpander.HeaderIcon>
-
-                            <ui:SettingsExpander.ItemTemplate>
-                                <DataTemplate>
-                                    <ui:SettingsCard Header="{Binding Name, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                                        <ikw:SimpleStackPanel
-                                            HorizontalAlignment="Right"
-                                            Orientation="Horizontal"
-                                            Spacing="3">
-
-                                            <ComboBox SelectedIndex="{Binding TargetDisplay, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                <ComboBoxItem>Current</ComboBoxItem>
-                                                <ComboBoxItem IsEnabled="{Binding HasDisplay1, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY1</ComboBoxItem>
-                                                <ComboBoxItem IsEnabled="{Binding HasDisplay2, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY2</ComboBoxItem>
-                                                <ComboBoxItem IsEnabled="{Binding HasDisplay3, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY3</ComboBoxItem>
-                                                <ComboBoxItem IsEnabled="{Binding HasDisplay4, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY4</ComboBoxItem>
-                                                <ComboBoxItem IsEnabled="{Binding HasDisplay5, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY5</ComboBoxItem>
-                                                <ComboBoxItem IsEnabled="{Binding HasDisplay6, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY6</ComboBoxItem>
-                                                <ComboBoxItem IsEnabled="{Binding HasDisplay7, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY7</ComboBoxItem>
-                                                <ComboBoxItem IsEnabled="{Binding HasDisplay8, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY8</ComboBoxItem>
-                                                <ComboBoxItem IsEnabled="{Binding HasDisplay9, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY9</ComboBoxItem>
-                                                <ComboBoxItem IsEnabled="{Binding HasDisplay10, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY10</ComboBoxItem>
+                                    <ui:SettingsExpander.Items>
+                                        <ui:SettingsCard
+                                            Command="{Binding OpenPowerProfilePluggedCommand}"
+                                            Header="{l:Static resx:Resources.ProfilesPage_PowerPreset}"
+                                            IsClickEnabled="True"
+                                            Tag="Navigation"
+                                            Visibility="{Binding PerformanceManagerEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <ComboBox
+                                                Name="PowerProfilePlugged"
+                                                MaxWidth="{Binding ActualWidth, ConverterParameter=x/2.4, Converter={StaticResource Math}, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ui:SettingsCard}}"
+                                                DisplayMemberPath="Text"
+                                                ItemContainerStyle="{StaticResource {x:Type ComboBoxItem}}"
+                                                ItemsSource="{Binding ProfilePickerCollectionViewAC, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                                                SelectedItem="{Binding SelectedPickerAC, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                SelectedValuePath="Text">
+                                                <ComboBox.GroupStyle>
+                                                    <GroupStyle>
+                                                        <GroupStyle.HeaderTemplate>
+                                                            <DataTemplate>
+                                                                <TextBlock
+                                                                    Margin="4,0,0,0"
+                                                                    Style="{StaticResource BaseTextBlockStyle}"
+                                                                    Text="{Binding Name, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                            </DataTemplate>
+                                                        </GroupStyle.HeaderTemplate>
+                                                    </GroupStyle>
+                                                </ComboBox.GroupStyle>
                                             </ComboBox>
+                                        </ui:SettingsCard>
 
-                                            <ComboBox SelectedIndex="{Binding TargetWindowPosition, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                <ComboBoxItem>Center</ComboBoxItem>
-                                                <ComboBoxItem>Left</ComboBoxItem>
-                                                <ComboBoxItem>Top</ComboBoxItem>
-                                                <ComboBoxItem>Right</ComboBoxItem>
-                                                <ComboBoxItem>Bottom</ComboBoxItem>
-                                                <ComboBoxItem>TopLeft</ComboBoxItem>
-                                                <ComboBoxItem>TopRight</ComboBoxItem>
-                                                <ComboBoxItem>BottomRight</ComboBoxItem>
-                                                <ComboBoxItem>BottomLeft</ComboBoxItem>
-                                                <ComboBoxItem>Maximize</ComboBoxItem>
-                                            </ComboBox>
+                                        <!--  one choice: Inherit with the value it gives, or a value that overrides it; Custom adds the slider row  -->
+                                        <ui:SettingsCard Header="{l:Static resx:Resources.ProfilesPage_FramerateLimit}">
+                                            <ComboBox
+                                                MinWidth="160"
+                                                ItemContainerStyle="{StaticResource OverrideChoiceItemStyle}"
+                                                ItemTemplate="{StaticResource OverrideChoiceItemTemplate}"
+                                                ItemsSource="{Binding FramerateRowAC.Choices, Mode=OneWay}"
+                                                SelectedItem="{Binding FramerateRowAC.SelectedChoice, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </ui:SettingsCard>
 
-                                            <CheckBox IsChecked="{Binding Borderless, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">Borderless</CheckBox>
+                                        <ui:SettingsCard Visibility="{Binding FramerateRowAC.ShowCustom, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <DockPanel Width="{Binding ActualWidth, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ui:SettingsCard}}">
+                                                <TextBox
+                                                    Height="31"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Center"
+                                                    HorizontalContentAlignment="Center"
+                                                    IsReadOnly="True"
+                                                    Text="{Binding FramerateRowAC.CustomValue, StringFormat={}{0:N0} FPS, UpdateSourceTrigger=PropertyChanged, Mode=OneWay}" />
+                                                <Slider
+                                                    Margin="8,0,104,0"
+                                                    HorizontalAlignment="Stretch"
+                                                    VerticalAlignment="Center"
+                                                    AutoToolTipPrecision="0"
+                                                    IsMoveToPointEnabled="True"
+                                                    IsSnapToTickEnabled="True"
+                                                    LargeChange="10"
+                                                    Maximum="{Binding FramerateRowAC.CustomMaximum, Mode=OneWay}"
+                                                    Minimum="{Binding FramerateRowAC.CustomMinimum, Mode=OneWay}"
+                                                    SmallChange="1"
+                                                    TickFrequency="1"
+                                                    TickPlacement="BottomRight"
+                                                    ToolTip="{Binding Value, StringFormat=N0, RelativeSource={RelativeSource Self}, Mode=OneWay}"
+                                                    Value="{Binding FramerateRowAC.CustomValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            </DockPanel>
+                                        </ui:SettingsCard>
+
+                                        <!--  resolution and refresh rate overrides, one row per connected monitor; a local style keeps the expander item style off  -->
+                                        <ikw:SimpleStackPanel Style="{x:Null}">
+                                            <ItemsControl
+                                                Focusable="False"
+                                                ItemTemplate="{StaticResource DisplayOverrideRowTemplate}"
+                                                ItemsSource="{Binding DisplayOverrideRowsAC, Mode=OneWay}"
+                                                Style="{x:Null}" />
                                         </ikw:SimpleStackPanel>
-                                    </ui:SettingsCard>
-                                </DataTemplate>
-                            </ui:SettingsExpander.ItemTemplate>
-                        </ui:SettingsExpander>
+
+                                        <!--  graphics overrides, one row per graphics group  -->
+                                        <ikw:SimpleStackPanel Style="{x:Null}" Visibility="{Binding GPUManagementEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <ItemsControl
+                                                Focusable="False"
+                                                ItemTemplate="{StaticResource GraphicsOverrideRowTemplate}"
+                                                ItemsSource="{Binding GraphicsOverrideRowsAC, Mode=OneWay}"
+                                                Style="{x:Null}" />
+                                        </ikw:SimpleStackPanel>
+                                    </ui:SettingsExpander.Items>
+                                </ui:SettingsExpander>
+                                <ui:SettingsExpander Header="{l:Static resx:Resources.PowerState_OnBattery}" IsExpanded="False">
+                                    <ui:SettingsExpander.HeaderIcon>
+                                        <ui:FontIcon Glyph="&#xebb2;" />
+                                    </ui:SettingsExpander.HeaderIcon>
+
+                                    <TextBlock
+                                        Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                        Style="{StaticResource BodyTextBlockStyle}"
+                                        Text="{Binding SelectedPickerDC.Text, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource ResourceStringFormatConverter}, ConverterParameter=ProfilesPage_PowerProfileSummary}"
+                                        Visibility="{Binding PerformanceManagerEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                                    <ui:SettingsExpander.Items>
+                                        <ui:SettingsCard
+                                            Command="{Binding OpenPowerProfileOnBatteryCommand}"
+                                            Header="{l:Static resx:Resources.ProfilesPage_PowerPreset}"
+                                            IsClickEnabled="True"
+                                            Tag="Navigation"
+                                            Visibility="{Binding PerformanceManagerEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <ComboBox
+                                                Name="PowerProfileOnBattery"
+                                                MaxWidth="{Binding ActualWidth, ConverterParameter=x/2.4, Converter={StaticResource Math}, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ui:SettingsCard}}"
+                                                DisplayMemberPath="Text"
+                                                ItemContainerStyle="{StaticResource {x:Type ComboBoxItem}}"
+                                                ItemsSource="{Binding ProfilePickerCollectionViewDC, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                                                SelectedItem="{Binding SelectedPickerDC, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                SelectedValuePath="Text">
+                                                <ComboBox.GroupStyle>
+                                                    <GroupStyle>
+                                                        <GroupStyle.HeaderTemplate>
+                                                            <DataTemplate>
+                                                                <TextBlock
+                                                                    Margin="4,0,0,0"
+                                                                    Style="{StaticResource BaseTextBlockStyle}"
+                                                                    Text="{Binding Name, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                            </DataTemplate>
+                                                        </GroupStyle.HeaderTemplate>
+                                                    </GroupStyle>
+                                                </ComboBox.GroupStyle>
+                                            </ComboBox>
+                                        </ui:SettingsCard>
+
+                                        <!--  one choice: Inherit with the value it gives, or a value that overrides it; Custom adds the slider row  -->
+                                        <ui:SettingsCard Header="{l:Static resx:Resources.ProfilesPage_FramerateLimit}">
+                                            <ComboBox
+                                                MinWidth="160"
+                                                ItemContainerStyle="{StaticResource OverrideChoiceItemStyle}"
+                                                ItemTemplate="{StaticResource OverrideChoiceItemTemplate}"
+                                                ItemsSource="{Binding FramerateRowDC.Choices, Mode=OneWay}"
+                                                SelectedItem="{Binding FramerateRowDC.SelectedChoice, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </ui:SettingsCard>
+
+                                        <ui:SettingsCard Visibility="{Binding FramerateRowDC.ShowCustom, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <DockPanel Width="{Binding ActualWidth, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ui:SettingsCard}}">
+                                                <TextBox
+                                                    Height="31"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Center"
+                                                    HorizontalContentAlignment="Center"
+                                                    IsReadOnly="True"
+                                                    Text="{Binding FramerateRowDC.CustomValue, StringFormat={}{0:N0} FPS, UpdateSourceTrigger=PropertyChanged, Mode=OneWay}" />
+                                                <Slider
+                                                    Margin="8,0,104,0"
+                                                    HorizontalAlignment="Stretch"
+                                                    VerticalAlignment="Center"
+                                                    AutoToolTipPrecision="0"
+                                                    IsMoveToPointEnabled="True"
+                                                    IsSnapToTickEnabled="True"
+                                                    LargeChange="10"
+                                                    Maximum="{Binding FramerateRowDC.CustomMaximum, Mode=OneWay}"
+                                                    Minimum="{Binding FramerateRowDC.CustomMinimum, Mode=OneWay}"
+                                                    SmallChange="1"
+                                                    TickFrequency="1"
+                                                    TickPlacement="BottomRight"
+                                                    ToolTip="{Binding Value, StringFormat=N0, RelativeSource={RelativeSource Self}, Mode=OneWay}"
+                                                    Value="{Binding FramerateRowDC.CustomValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            </DockPanel>
+                                        </ui:SettingsCard>
+
+                                        <!--  resolution and refresh rate overrides, one row per connected monitor; a local style keeps the expander item style off  -->
+                                        <ikw:SimpleStackPanel Style="{x:Null}">
+                                            <ItemsControl
+                                                Focusable="False"
+                                                ItemTemplate="{StaticResource DisplayOverrideRowTemplate}"
+                                                ItemsSource="{Binding DisplayOverrideRowsDC, Mode=OneWay}"
+                                                Style="{x:Null}" />
+                                        </ikw:SimpleStackPanel>
+
+                                        <!--  graphics overrides, one row per graphics group  -->
+                                        <ikw:SimpleStackPanel Style="{x:Null}" Visibility="{Binding GPUManagementEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <ItemsControl
+                                                Focusable="False"
+                                                ItemTemplate="{StaticResource GraphicsOverrideRowTemplate}"
+                                                ItemsSource="{Binding GraphicsOverrideRowsDC, Mode=OneWay}"
+                                                Style="{x:Null}" />
+                                        </ikw:SimpleStackPanel>
+                                    </ui:SettingsExpander.Items>
+                                </ui:SettingsExpander>
+                            </ikw:SimpleStackPanel>
+                        </ikw:SimpleStackPanel>
+
+                        <!--  Graphics settings  -->
+                        <ikw:SimpleStackPanel Spacing="8">
+                            <TextBlock
+                                Style="{StaticResource BaseTextBlockStyle}"
+                                Text="Graphics settings"
+                                Visibility="{Binding GPUManagementEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <ikw:SimpleStackPanel
+                                Name="GraphicsSettings"
+                                Spacing="3"
+                                Visibility="{Binding GPUManagementEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}">
+
+                                <!--  Pre-built shader download  -->
+                                <ui:SettingsCard
+                                    Description="Download pre-built shaders for this application"
+                                    Header="Pre-built shader Download"
+                                    IsEnabled="{Binding HasPrebuiltShaderDownload, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
+                                    <ui:SettingsCard.HeaderIcon>
+                                        <ui:FontIcon Glyph="&#xe91b;" />
+                                    </ui:SettingsCard.HeaderIcon>
+
+                                    <ui:ToggleSwitch IsOn="{Binding PrebuiltShaderDownloadEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </ui:SettingsCard>
+                            </ikw:SimpleStackPanel>
+                        </ikw:SimpleStackPanel>
+
+                        <!--  Library settings  -->
+                        <ikw:SimpleStackPanel Spacing="8">
+                            <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="{l:Static resx:Resources.ProfilesPage_LibrarySettings}" />
+                            <ikw:SimpleStackPanel Spacing="3">
+                                <!--  Library settings  -->
+                                <ui:SettingsCard
+                                    Name="LibrarySettings"
+                                    HorizontalAlignment="Stretch"
+                                    Command="{Binding DisplayLibrary}"
+                                    Description="{l:Static resx:Resources.ProfilesPage_LibraryDownloadDesc}"
+                                    Header="{l:Static resx:Resources.ProfilesPage_LibraryDownload}"
+                                    IsClickEnabled="True"
+                                    IsEnabled="{Binding IsLibrarySettingsEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                                    Tag="Navigation">
+                                    <ui:SettingsCard.HeaderIcon>
+                                        <ui:FontIcon Glyph="&#xE8B9;" />
+                                    </ui:SettingsCard.HeaderIcon>
+                                </ui:SettingsCard>
+
+                                <ui:SettingsCard Description="{l:Static resx:Resources.ProfilesPage_ShowInLibraryDesc}" Header="{l:Static resx:Resources.ProfilesPage_ShowInLibrary}">
+                                    <ui:SettingsCard.HeaderIcon>
+                                        <ui:FontIcon Glyph="&#xe7b3;" />
+                                    </ui:SettingsCard.HeaderIcon>
+                                    <ui:ToggleSwitch x:Name="ShowInLibraryToggle" IsOn="{Binding ShowInLibrary, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </ui:SettingsCard>
+                            </ikw:SimpleStackPanel>
+                        </ikw:SimpleStackPanel>
+
+                        <!--  Motion control settings  -->
+                        <ikw:SimpleStackPanel Spacing="8">
+                            <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="{l:Static resx:Resources.ProfilesPage_MotionControlSettings}" />
+                            <ikw:SimpleStackPanel Spacing="3">
+                                <!--  Motion control settings  -->
+                                <ui:SettingsExpander
+                                    Name="MotionSettings"
+                                    d:IsExpanded="True"
+                                    Description="{l:Static resx:Resources.ProfilesPage_MotionControlSettingsDesc}"
+                                    Header="{l:Static resx:Resources.ProfilesPage_MotionControlSettings}">
+                                    <ui:SettingsExpander.HeaderIcon>
+                                        <ui:FontIcon Glyph="&#xE8B4;" />
+                                    </ui:SettingsExpander.HeaderIcon>
+
+                                    <ui:SettingsExpander.Items>
+                                        <!--  Gyrometer multiplier  -->
+                                        <ui:SettingsCard Description="{l:Static resx:Resources.ProfilesPage_GyrometerMultiplierDesc}" Header="{l:Static resx:Resources.ProfilesPage_GyrometerMultiplier}">
+                                            <DockPanel>
+                                                <TextBox
+                                                    Height="31"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Center"
+                                                    HorizontalContentAlignment="Center"
+                                                    IsReadOnly="True"
+                                                    Text="{Binding GyroMultiplier, StringFormat={}{0:N1}, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                <Slider
+                                                    x:Name="GyroMultiplierSlider"
+                                                    Width="200"
+                                                    Margin="6,0,0,0"
+                                                    VerticalAlignment="Center"
+                                                    AutoToolTipPrecision="1"
+                                                    IsMoveToPointEnabled="True"
+                                                    IsSnapToTickEnabled="True"
+                                                    Maximum="3"
+                                                    Minimum="0.1"
+                                                    TickFrequency="0.1"
+                                                    TickPlacement="BottomRight"
+                                                    ToolTip="{Binding Value, StringFormat=N1, RelativeSource={RelativeSource Self}, Mode=OneWay}"
+                                                    Value="{Binding GyroMultiplier, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            </DockPanel>
+                                        </ui:SettingsCard>
+
+                                        <!--  Accelerometer multiplier  -->
+                                        <ui:SettingsCard Description="{l:Static resx:Resources.ProfilesPage_AccelerometerMultiplierDesc}" Header="{l:Static resx:Resources.ProfilesPage_AccelerometerMultiplier}">
+                                            <DockPanel>
+                                                <TextBox
+                                                    Height="31"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Center"
+                                                    HorizontalContentAlignment="Center"
+                                                    IsReadOnly="True"
+                                                    Text="{Binding AcceleroMultiplier, StringFormat={}{0:N1}, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                <Slider
+                                                    x:Name="AcceleroMultiplierSlider"
+                                                    Width="200"
+                                                    Margin="6,0,0,0"
+                                                    VerticalAlignment="Center"
+                                                    AutoToolTipPrecision="1"
+                                                    IsMoveToPointEnabled="True"
+                                                    IsSnapToTickEnabled="True"
+                                                    LargeChange="1"
+                                                    Maximum="3"
+                                                    Minimum="0.1"
+                                                    TickFrequency="0.1"
+                                                    TickPlacement="BottomRight"
+                                                    ToolTip="{Binding Value, StringFormat=N1, RelativeSource={RelativeSource Self}, Mode=OneWay}"
+                                                    Value="{Binding AcceleroMultiplier, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            </DockPanel>
+                                        </ui:SettingsCard>
+
+                                        <!--  Gyro steering axis  -->
+                                        <ui:SettingsCard Description="{l:Static resx:Resources.ProfilesPage_GyroSteeringAxisDesc}" Header="{l:Static resx:Resources.ProfilesPage_GyroSteeringAxis}">
+                                            <ComboBox x:Name="GyroSteeringComboBox" SelectedIndex="{Binding SteeringAxisIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                <ComboBoxItem>
+                                                    <!--  Roll = 0  -->
+                                                    <ikw:SimpleStackPanel
+                                                        HorizontalAlignment="Left"
+                                                        Orientation="Horizontal"
+                                                        Spacing="3">
+                                                        <ui:FontIcon Glyph="&#xE8B4;" />
+                                                        <Label Content="{l:Static resx:Resources.ProfilesPage_Roll}" />
+                                                    </ikw:SimpleStackPanel>
+                                                </ComboBoxItem>
+                                                <ComboBoxItem>
+                                                    <!--  Yaw = 1  -->
+                                                    <ikw:SimpleStackPanel
+                                                        HorizontalAlignment="Left"
+                                                        Orientation="Horizontal"
+                                                        Spacing="3">
+                                                        <ui:FontIcon Glyph="&#xE8B4;" />
+                                                        <Label Content="{l:Static resx:Resources.ProfilesPage_Yaw}" />
+                                                    </ikw:SimpleStackPanel>
+                                                </ComboBoxItem>
+                                                <ComboBoxItem>
+                                                    <!--  Auto = 2  -->
+                                                    <ikw:SimpleStackPanel
+                                                        HorizontalAlignment="Left"
+                                                        Orientation="Horizontal"
+                                                        Spacing="3">
+                                                        <ui:FontIcon Glyph="&#xE8B4;" />
+                                                        <Label Content="{l:Static resx:Resources.ProfilesPage_RollYawAuto}" />
+                                                    </ikw:SimpleStackPanel>
+                                                </ComboBoxItem>
+                                            </ComboBox>
+                                        </ui:SettingsCard>
+
+                                        <ui:SettingsCard ContentAlignment="Left">
+                                            <CheckBox
+                                                Name="InvertHorizontalCheckBox"
+                                                Content="{l:Static resx:Resources.ProfilesPage_InvertHorizontalAxis}"
+                                                IsChecked="{Binding MotionInvertHorizontal, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </ui:SettingsCard>
+
+                                        <ui:SettingsCard ContentAlignment="Left">
+                                            <CheckBox
+                                                Name="InvertVerticalCheckBox"
+                                                Content="{l:Static resx:Resources.ProfilesPage_InvertVerticalAxis}"
+                                                IsChecked="{Binding MotionInvertVertical, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </ui:SettingsCard>
+                                    </ui:SettingsExpander.Items>
+                                </ui:SettingsExpander>
+
+                                <!--  TODO: Move this to layout page  -->
+                                <ui:SettingsCard
+                                    Name="MotionControlAdditional"
+                                    Command="{Binding OpenAdditionalSettingsCommand}"
+                                    Header="{l:Static resx:Resources.ProfilesPage_AdditionalSettings}"
+                                    IsClickEnabled="True"
+                                    Tag="Navigation" />
+                            </ikw:SimpleStackPanel>
+                        </ikw:SimpleStackPanel>
+
+                        <!--  Window settings  -->
+                        <ikw:SimpleStackPanel Spacing="8">
+                            <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="{l:Static resx:Resources.ProfilesPage_WindowsSettings}" />
+                            <ikw:SimpleStackPanel Spacing="3">
+                                <ui:SettingsExpander d:IsExpanded="True" Header="Sleep and hibernate">
+                                    <ui:SettingsExpander.Items>
+                                        <!--  Suspend on overlay  -->
+                                        <ui:SettingsCard ContentAlignment="Left">
+                                            <CheckBox
+                                                Name="SuspendOnOverlayCheckBox"
+                                                Content="{l:Static resx:Resources.ProfilesPage_SuspendOnOverlay}"
+                                                IsChecked="{Binding SuspendOnQT, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </ui:SettingsCard>
+
+                                        <!--  Suspend on sleep/resume  -->
+                                        <ui:SettingsCard Description="{l:Static resx:Resources.ProfilesPage_SuspendOnSleepDesc}" Header="{l:Static resx:Resources.ProfilesPage_SuspendOnSleep}">
+                                            <ComboBox
+                                                MinWidth="180"
+                                                AutomationProperties.Name="{l:Static resx:Resources.ProfilesPage_SuspendOnSleep}"
+                                                ItemContainerStyle="{StaticResource OverrideChoiceItemStyle}"
+                                                ItemTemplate="{StaticResource OverrideChoiceItemTemplate}"
+                                                ItemsSource="{Binding SuspendOnSleepChoices, Mode=OneWay}"
+                                                SelectedItem="{Binding SelectedSuspendOnSleepChoice, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </ui:SettingsCard>
+                                    </ui:SettingsExpander.Items>
+                                </ui:SettingsExpander>
+
+                                <ui:SettingsExpander
+                                    Description="{l:Static resx:Resources.ProfilesPage_WindowsSettingsDesc}"
+                                    Header="{l:Static resx:Resources.ProfilesPage_WindowsSettings}"
+                                    IsEnabled="{Binding HasAnyWindows, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                                    IsExpanded="{Binding HasAnyWindows, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                                    ItemsSource="{Binding AllWindows}">
+
+                                    <ui:SettingsExpander.HeaderIcon>
+                                        <ui:FontIcon Glyph="&#xf7ed;" />
+                                    </ui:SettingsExpander.HeaderIcon>
+
+                                    <ui:SettingsExpander.ItemTemplate>
+                                        <DataTemplate>
+                                            <ui:SettingsCard Header="{Binding Name, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
+                                                <ikw:SimpleStackPanel
+                                                    HorizontalAlignment="Right"
+                                                    Orientation="Horizontal"
+                                                    Spacing="3">
+
+                                                    <ComboBox SelectedIndex="{Binding TargetDisplay, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                        <ComboBoxItem>Current</ComboBoxItem>
+                                                        <ComboBoxItem IsEnabled="{Binding HasDisplay1, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY1</ComboBoxItem>
+                                                        <ComboBoxItem IsEnabled="{Binding HasDisplay2, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY2</ComboBoxItem>
+                                                        <ComboBoxItem IsEnabled="{Binding HasDisplay3, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY3</ComboBoxItem>
+                                                        <ComboBoxItem IsEnabled="{Binding HasDisplay4, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY4</ComboBoxItem>
+                                                        <ComboBoxItem IsEnabled="{Binding HasDisplay5, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY5</ComboBoxItem>
+                                                        <ComboBoxItem IsEnabled="{Binding HasDisplay6, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY6</ComboBoxItem>
+                                                        <ComboBoxItem IsEnabled="{Binding HasDisplay7, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY7</ComboBoxItem>
+                                                        <ComboBoxItem IsEnabled="{Binding HasDisplay8, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY8</ComboBoxItem>
+                                                        <ComboBoxItem IsEnabled="{Binding HasDisplay9, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY9</ComboBoxItem>
+                                                        <ComboBoxItem IsEnabled="{Binding HasDisplay10, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">\\.\DISPLAY10</ComboBoxItem>
+                                                    </ComboBox>
+
+                                                    <ComboBox SelectedIndex="{Binding TargetWindowPosition, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                        <ComboBoxItem>Center</ComboBoxItem>
+                                                        <ComboBoxItem>Left</ComboBoxItem>
+                                                        <ComboBoxItem>Top</ComboBoxItem>
+                                                        <ComboBoxItem>Right</ComboBoxItem>
+                                                        <ComboBoxItem>Bottom</ComboBoxItem>
+                                                        <ComboBoxItem>TopLeft</ComboBoxItem>
+                                                        <ComboBoxItem>TopRight</ComboBoxItem>
+                                                        <ComboBoxItem>BottomRight</ComboBoxItem>
+                                                        <ComboBoxItem>BottomLeft</ComboBoxItem>
+                                                        <ComboBoxItem>Maximize</ComboBoxItem>
+                                                    </ComboBox>
+
+                                                    <CheckBox IsChecked="{Binding Borderless, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">Borderless</CheckBox>
+                                                </ikw:SimpleStackPanel>
+                                            </ui:SettingsCard>
+                                        </DataTemplate>
+                                    </ui:SettingsExpander.ItemTemplate>
+                                </ui:SettingsExpander>
+                            </ikw:SimpleStackPanel>
+                        </ikw:SimpleStackPanel>
+
+                        <!--  Compatibility settings  -->
+                        <ikw:SimpleStackPanel Spacing="8">
+                            <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="{l:Static resx:Resources.ProfilesPage_Compatibility}" />
+                            <ikw:SimpleStackPanel Spacing="3">
+                                <!--  Fullscreen optimizations  -->
+                                <ui:SettingsCard Header="{l:Static resx:Resources.ProfilesPage_Compatibility_Fullscreen}">
+                                    <ui:SettingsCard.HeaderIcon>
+                                        <ui:FontIcon Glyph="&#xe740;" />
+                                    </ui:SettingsCard.HeaderIcon>
+
+                                    <ui:ToggleSwitch x:Name="UseFullscreenOptimizations" IsOn="{Binding FullScreenOptimization, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </ui:SettingsCard>
+
+                                <!--  High DPI awareness  -->
+                                <ui:SettingsCard Header="{l:Static resx:Resources.ProfilesPage_Compatibility_HighDPI}">
+                                    <ui:SettingsCard.HeaderIcon>
+                                        <ui:FontIcon Glyph="&#xe799;" />
+                                    </ui:SettingsCard.HeaderIcon>
+
+                                    <ui:ToggleSwitch x:Name="UseHighDPIAwareness" IsOn="{Binding HighDPIAware, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </ui:SettingsCard>
+                            </ikw:SimpleStackPanel>
+                        </ikw:SimpleStackPanel>
+                        <Border Name="CompactHeaderSpacer" IsHitTestVisible="False" />
                     </ikw:SimpleStackPanel>
-                </ikw:SimpleStackPanel>
-
-                <!--  Compatibility settings  -->
-                <ikw:SimpleStackPanel Spacing="8">
-                    <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="{l:Static resx:Resources.ProfilesPage_Compatibility}" />
-                    <ikw:SimpleStackPanel Spacing="3">
-                        <!--  Fullscreen optimizations  -->
-                        <ui:SettingsCard Header="{l:Static resx:Resources.ProfilesPage_Compatibility_Fullscreen}">
-                            <ui:SettingsCard.HeaderIcon>
-                                <ui:FontIcon Glyph="&#xe740;" />
-                            </ui:SettingsCard.HeaderIcon>
-
-                            <ui:ToggleSwitch x:Name="UseFullscreenOptimizations" IsOn="{Binding FullScreenOptimization, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        </ui:SettingsCard>
-
-                        <!--  High DPI awareness  -->
-                        <ui:SettingsCard Header="{l:Static resx:Resources.ProfilesPage_Compatibility_HighDPI}">
-                            <ui:SettingsCard.HeaderIcon>
-                                <ui:FontIcon Glyph="&#xe799;" />
-                            </ui:SettingsCard.HeaderIcon>
-
-                            <ui:ToggleSwitch x:Name="UseHighDPIAwareness" IsOn="{Binding HighDPIAware, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        </ui:SettingsCard>
-                    </ikw:SimpleStackPanel>
-                </ikw:SimpleStackPanel>
-            </ikw:SimpleStackPanel>
-        </StackPanel>
+                </ui:ScrollViewerEx>
+            </Grid>
+        </Grid>
     </Grid>
 </Page>

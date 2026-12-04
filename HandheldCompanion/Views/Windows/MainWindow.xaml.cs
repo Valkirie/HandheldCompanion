@@ -1994,7 +1994,7 @@ public partial class MainWindow : GamepadWindow
 
     private void On_Navigated(object sender, NavigationEventArgs e)
     {
-        LibraryArtwork.Content = e.Content is LibraryPage page ? page.DataContext : null;
+        PageArtwork.Content = e.Content is LibraryPage or ProfilesPage ? ((Page)e.Content).DataContext : null;
 
         if (ContentFrame.SourcePageType is not null)
         {

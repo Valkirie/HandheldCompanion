@@ -72,7 +72,7 @@
             <RowDefinition Height="Auto" MinHeight="64" />
         </Grid.RowDefinitions>
         <ContentControl
-            x:Name="LibraryArtwork"
+            x:Name="PageArtwork"
             HorizontalContentAlignment="Stretch"
             VerticalContentAlignment="Top"
             Focusable="False"
@@ -504,6 +504,9 @@
                             <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Content.Content.Name, RelativeSource={RelativeSource Self}}" Value="Library">
+                                    <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Content.Content.Name, RelativeSource={RelativeSource Self}}" Value="Profiles">
                                     <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
                                 </DataTrigger>
                             </Style.Triggers>

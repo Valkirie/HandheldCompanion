@@ -11,6 +11,9 @@ using System;
 using System.Windows;
 using System.Windows.Input;
 using Page = System.Windows.Controls.Page;
+using Expander = System.Windows.Controls.Expander;
+using ScrollChangedEventArgs = System.Windows.Controls.ScrollChangedEventArgs;
+using ScrollViewer = System.Windows.Controls.ScrollViewer;
 
 namespace HandheldCompanion.Views.Pages;
 
@@ -28,6 +31,8 @@ public partial class ProfilesPage : Page
     private readonly SettingsMode1 page1 = new("SettingsMode1");
 
     public ProfilesPageViewModel viewModel;
+    private ScrollViewer? hostScrollViewer;
+    private double expandedHeaderHeight;
 
     public ProfilesPage(string Tag) : this()
     {
@@ -42,10 +47,8 @@ public partial class ProfilesPage : Page
         InitializeComponent();
 
         // monitors and refresh rates may have changed while the page was hidden
-        Loaded += (_, _) =>
-        {
-            viewModel.RefreshDisplayState();
-        };
+        Loaded += ProfilesPage_Loaded;
+        Unloaded += ProfilesPage_Unloaded;
 
         // Subscribe to ViewModel events for UI operations
         viewModel.RequestCreateProfile += (s, e) => b_CreateProfile_Click(null, null);
@@ -78,9 +81,69 @@ public partial class ProfilesPage : Page
 
     public void Dispose()
     {
+        DetachHostScrollViewer();
         viewModel.Close();
         page0.Dispose();
         page1.Dispose();
+    }
+
+    private void ProfilesPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        viewModel.RefreshDisplayState();
+        DetachHostScrollViewer();
+        hostScrollViewer = WPFUtils.FindParent<ScrollViewer>(this);
+        if (hostScrollViewer is not null)
+        {
+            hostScrollViewer.SizeChanged += HostScrollViewer_SizeChanged;
+            viewModel.ViewportHeight = hostScrollViewer.ActualHeight;
+        }
+        ApplyScrollPosition(viewModel, ProfileSettingsScrollViewer, ProfileDetailsExpander);
+    }
+
+    private void ProfilesPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        DetachHostScrollViewer();
+    }
+
+    private void DetachHostScrollViewer()
+    {
+        if (hostScrollViewer is not null)
+            hostScrollViewer.SizeChanged -= HostScrollViewer_SizeChanged;
+        hostScrollViewer = null;
+    }
+
+    private void HostScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        viewModel.ViewportHeight = e.NewSize.Height;
+    }
+
+    private void ProfileSettingsScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (IsLoaded && ReferenceEquals(e.OriginalSource, ProfileSettingsScrollViewer))
+            ApplyScrollPosition(viewModel, ProfileSettingsScrollViewer, ProfileDetailsExpander);
+    }
+
+    internal static void ApplyScrollPosition(ProfilesPageViewModel vm, ScrollViewer settings, Expander details)
+    {
+        bool compact = settings.VerticalOffset > 0;
+        if (vm.IsCompactHero == compact)
+            return;
+
+        if (compact && details.IsKeyboardFocusWithin)
+            details.Focus();
+
+        vm.IsCompactHero = compact;
+        details.IsExpanded = !compact;
+    }
+
+    private void ProfileHeader_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        viewModel.HeroHeight = e.NewSize.Height;
+        if (!viewModel.IsCompactHero)
+            expandedHeaderHeight = e.NewSize.Height;
+
+        // Preserve the scroll range when the header shrinks, including near the bottom.
+        CompactHeaderSpacer.Height = Math.Max(0, expandedHeaderHeight - e.NewSize.Height);
     }
 
     private void FlipView_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
