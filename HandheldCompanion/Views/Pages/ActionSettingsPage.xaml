@@ -96,11 +96,13 @@
                     Visibility="{Binding ActionTypeIndex, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource IndexToVisibilityConverter}, ConverterParameter=1|2|3|4|5|6|7|8|9|10}">
                     <StackPanel Orientation="Vertical">
                         <ComboBox MinWidth="140" SelectedIndex="{Binding ShiftModeIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                            <ComboBoxItem Content="Disabled on shift" />
                             <ComboBoxItem Content="Always enabled" />
                             <ComboBoxItem Content="Enabled on shift (strict)" />
                             <ComboBoxItem Content="Enabled on shift (any)" />
+                            <ComboBoxItem Content="Disabled on shift (any)" />
+                            <ComboBoxItem Content="Disabled on shift (strict)" />
                         </ComboBox>
+
                         <ikw:SimpleStackPanel d:Visibility="Visible" Visibility="{Binding ShowShiftSelection, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <WrapPanel>
                                 <CheckBox Content="A" IsChecked="{Binding ShiftA, Mode=TwoWay}" />

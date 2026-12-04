@@ -662,18 +662,17 @@ namespace HandheldCompanion.ViewModels
 
         #region Shift properties
 
-        // Shift properties - default to Always enabled (index 1)
+        // Shift properties - default to Always enabled (index 0)
         public virtual int ShiftModeIndex
         {
             get
             {
-                if (Action is null) return 1; // Default to always enabled
-                if ((Action.ShiftSlot & ShiftSlot.Any) != 0) return 1; // Always enabled
-                if (Action.ShiftSlot == ShiftSlot.None) return 0; // Disabled on shift
-
-                // Check if it's OR mode or strict mode
-                if (Action.ShiftMatchAny) return 3; // Enabled on shift (any)
-                return 2; // Enabled on shift (strict)
+                if (Action is null) return 0; // Default to always enabled
+                if (Action.ShiftDisabled) return 4; // Disabled on shift (strict)
+                if ((Action.ShiftSlot & ShiftSlot.Any) != 0) return 0; // Always enabled
+                if (Action.ShiftSlot == ShiftSlot.None) return 3; // Disabled on shift
+                if (Action.ShiftMatchAny) return 2; // Enabled on shift (any)
+                return 1; // Enabled on shift (strict)
             }
             set
             {
@@ -681,23 +680,33 @@ namespace HandheldCompanion.ViewModels
 
                 switch (value)
                 {
-                    case 0: // Disabled on shift
+                    case 3: // Disabled on shift
                         Action.ShiftSlot = ShiftSlot.None;
                         Action.ShiftMatchAny = false;
+                        Action.ShiftDisabled = false;
                         break;
-                    case 1: // Always enabled
+                    case 0: // Always enabled
                         Action.ShiftSlot = ShiftSlot.Any;
                         Action.ShiftMatchAny = false;
+                        Action.ShiftDisabled = false;
                         break;
-                    case 2: // Enabled on shift (strict)
+                    case 1: // Enabled on shift (strict)
                         if (Action.ShiftSlot == ShiftSlot.None || Action.ShiftSlot == ShiftSlot.Any)
                             Action.ShiftSlot = ShiftSlot.ShiftA;
                         Action.ShiftMatchAny = false;
+                        Action.ShiftDisabled = false;
                         break;
-                    case 3: // Enabled on shift (any/OR)
+                    case 2: // Enabled on shift (any/OR)
                         if (Action.ShiftSlot == ShiftSlot.None || Action.ShiftSlot == ShiftSlot.Any)
                             Action.ShiftSlot = ShiftSlot.ShiftA;
                         Action.ShiftMatchAny = true;
+                        Action.ShiftDisabled = false;
+                        break;
+                    case 4: // Disabled on shift (strict)
+                        if (Action.ShiftSlot == ShiftSlot.None || Action.ShiftSlot == ShiftSlot.Any)
+                            Action.ShiftSlot = ShiftSlot.ShiftA;
+                        Action.ShiftMatchAny = false;
+                        Action.ShiftDisabled = true;
                         break;
                 }
                 OnPropertyChanged(nameof(ShiftModeIndex));
@@ -709,7 +718,7 @@ namespace HandheldCompanion.ViewModels
             }
         }
 
-        public virtual bool ShowShiftSelection => ShiftModeIndex == 2 || ShiftModeIndex == 3;
+        public virtual bool ShowShiftSelection => ShiftModeIndex == 1 || ShiftModeIndex == 2 || ShiftModeIndex == 4;
 
         public virtual bool ShiftA
         {
@@ -786,10 +795,12 @@ namespace HandheldCompanion.ViewModels
 
             return ShiftModeIndex switch
             {
-                0 => EnumUtils.GetDescriptionFromEnumValue(ShiftSlot.None),
-                1 => EnumUtils.GetDescriptionFromEnumValue(ShiftSlot.Any),
-                2 => $"Shift: {GetSelectedShiftSlotsDisplayName()} (Strict)",
-                3 => $"Shift: {GetSelectedShiftSlotsDisplayName()} (Any)",
+                0 => EnumUtils.GetDescriptionFromEnumValue(ShiftSlot.Any),
+                1 => $"Shift: {GetSelectedShiftSlotsDisplayName()} (Strict)",
+                2 => $"Shift: {GetSelectedShiftSlotsDisplayName()} (Any)",
+                3 => EnumUtils.GetDescriptionFromEnumValue(ShiftSlot.None),
+                4 when Action.ShiftSlot == ShiftSlot.None => "Disabled on shift: None (Strict)",
+                4 => $"Disabled on shift: {GetSelectedShiftSlotsDisplayName()} (Strict)",
                 _ => EnumUtils.GetDescriptionFromEnumValue(ShiftSlot.Any),
             };
         }

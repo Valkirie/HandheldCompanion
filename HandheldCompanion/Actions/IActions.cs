@@ -134,6 +134,7 @@ namespace HandheldCompanion.Actions
         [JsonConverter(typeof(ShiftSlotConverter))]
         public ShiftSlot ShiftSlot = ShiftSlot.Any;
         public bool ShiftMatchAny = false; // false = exact, true = OR (any selected shift)
+        public bool ShiftDisabled = false; // true = exclude only the exact selected shift combination
 
         // --- Haptics ---
         public HapticMode HapticMode = HapticMode.Off;
@@ -163,6 +164,7 @@ namespace HandheldCompanion.Actions
             StartDelay = source.StartDelay;
             ShiftSlot = source.ShiftSlot;
             ShiftMatchAny = source.ShiftMatchAny;
+            ShiftDisabled = source.ShiftDisabled;
             HapticMode = source.HapticMode;
             HapticStrength = source.HapticStrength;
             motionDirection = source.motionDirection;
@@ -187,13 +189,13 @@ namespace HandheldCompanion.Actions
         /// <summary>AxisFlags version: computes shift-slot gating only.</summary>
         public virtual void Execute(AxisFlags axis, ShiftSlot shiftSlot, float delta)
         {
-            axisSlotDisabled = !IsShiftAllowed(shiftSlot, ShiftSlot, ShiftMatchAny);
+            axisSlotDisabled = !IsShiftAllowed(shiftSlot, ShiftSlot, ShiftMatchAny, ShiftDisabled);
         }
 
         /// <summary>AxisLayout version: zeroes the vector when the slot is masked.</summary>
         public virtual void Execute(AxisLayout layout, ShiftSlot shiftSlot, float delta)
         {
-            axisSlotDisabled = !IsShiftAllowed(shiftSlot, ShiftSlot, ShiftMatchAny);
+            axisSlotDisabled = !IsShiftAllowed(shiftSlot, ShiftSlot, ShiftMatchAny, ShiftDisabled);
             if (axisSlotDisabled)
                 outVector = Vector2.Zero;
         }
@@ -213,7 +215,8 @@ namespace HandheldCompanion.Actions
                 value = true;
 
             // Shift gating
-            if (!IsShiftAllowed(shiftSlot, ShiftSlot, ShiftMatchAny))
+            bool shiftAllowed = IsShiftAllowed(shiftSlot, ShiftSlot, ShiftMatchAny, ShiftDisabled);
+            if (!shiftAllowed)
                 value = false;
 
             // Start delay — may gate the action for a period before firing
@@ -233,6 +236,10 @@ namespace HandheldCompanion.Actions
                 outBool = HasTurbo ? IsToggled && IsTurboed : IsToggled;
             else
                 outBool = HasTurbo ? IsTurboed : value;
+
+            // Timed holds and toggles must not bypass strict exclusion.
+            if (ShiftDisabled && !shiftAllowed)
+                outBool = false;
 
             prevBool = value;
         }
@@ -466,10 +473,13 @@ namespace HandheldCompanion.Actions
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected static bool IsShiftAllowed(ShiftSlot current, ShiftSlot required, bool matchAny)
+        protected static bool IsShiftAllowed(ShiftSlot current, ShiftSlot required, bool matchAny, bool disabled = false)
         {
             // Any flag → always enabled
             if ((required & ShiftSlot.Any) != 0) return true;
+
+            // Strict exclusion: no selection excludes nothing; extra active shifts do not match.
+            if (disabled) return required == ShiftSlot.None || current != required;
 
             // None → only when no shift is active
             if (required == ShiftSlot.None) return current == ShiftSlot.None;

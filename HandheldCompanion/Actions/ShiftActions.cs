@@ -8,7 +8,7 @@ namespace HandheldCompanion.Actions
     [Flags]
     public enum ShiftSlot
     {
-        [Description("Disabled on shift")] None = 0,
+        [Description("Disabled on shift (any)")] None = 0,
         [Description("A")] ShiftA = 1 << 0,
         [Description("B")] ShiftB = 1 << 1,
         [Description("C")] ShiftC = 1 << 2,
