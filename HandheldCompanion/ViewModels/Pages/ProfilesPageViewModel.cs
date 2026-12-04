@@ -104,15 +104,10 @@ namespace HandheldCompanion.ViewModels
         public double ViewportHeight
         {
             get => _viewportHeight;
-            set => SetProperty(ref _viewportHeight, value, () =>
-            {
-                OnPropertyChanged(nameof(ExpandedHeroHeight));
-                OnPropertyChanged(nameof(DetailsMaxHeight));
-            });
+            set => SetProperty(ref _viewportHeight, value, () => OnPropertyChanged(nameof(ExpandedHeroHeight)));
         }
 
         public double ExpandedHeroHeight => Math.Clamp(ViewportHeight * 0.22, 100.0, 160.0);
-        public double DetailsMaxHeight => Math.Clamp(ViewportHeight * 0.28, 100.0, 200.0);
 
         private double _heroHeight;
         public double HeroHeight
@@ -799,7 +794,7 @@ namespace HandheldCompanion.ViewModels
             set { if (value != _IsWrapperRedirectionEnabled) { _IsWrapperRedirectionEnabled = value; OnPropertyChanged(nameof(IsWrapperRedirectionEnabled)); } }
         }
 
-        // Separate flag for ProfileDetailsExpander (Path/Arguments/Executables section)
+        // Controls profile metadata editing and subprofile selection.
         // This is disabled for Default profile since those are structural properties
         private bool _IsProfileDetailsExpanderEnabled = true;
         public bool IsProfileDetailsExpanderEnabled
@@ -4579,7 +4574,7 @@ namespace HandheldCompanion.ViewModels
             IsWrapperInjectionEnabled = !disableWrapperControls;
             IsWrapperRedirectionEnabled = !disableRedirection;
 
-            // ProfileDetailsExpander (Path/Arguments/Executables) - disabled only for Default profile
+            // Profile metadata editing is disabled only for the Default profile.
             IsProfileDetailsExpanderEnabled = !SelectedProfile.ErrorCode.HasFlag(ProfileErrorCode.Default);
 
             // Warning InfoBar - show for any error except None

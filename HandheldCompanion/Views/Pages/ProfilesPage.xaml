@@ -445,6 +445,71 @@
                         </Grid>
                     </Border>
 
+                    <!--  Subprofile selection  -->
+                    <Border
+                        Padding="15,12,12,12"
+                        Background="{DynamicResource ExpanderHeaderBackground}"
+                        CornerRadius="{DynamicResource ControlCornerRadius}"
+                        Visibility="{Binding IsProfileDetailsExpanderEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="20" />
+                                <ColumnDefinition Width="*" MinWidth="140" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <DockPanel VerticalAlignment="Center">
+                                <ui:FontIcon Glyph="&#xE81E;" />
+                            </DockPanel>
+                            <ComboBox
+                                Name="SelectSubProfileComboBox"
+                                Grid.Column="1"
+                                Margin="12,0,0,0"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="{l:Static resx:Resources.ProfilesPage_SubProfiles}"
+                                DisplayMemberPath="Name"
+                                ItemsSource="{Binding SubProfilesView, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                                ScrollViewer.CanContentScroll="True"
+                                SelectedItem="{Binding SelectedSubProfileViewModel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                VirtualizingPanel.IsVirtualizing="True"
+                                VirtualizingPanel.VirtualizationMode="Recycling">
+                                <ComboBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <VirtualizingStackPanel />
+                                    </ItemsPanelTemplate>
+                                </ComboBox.ItemsPanel>
+                            </ComboBox>
+                            <Button
+                                Name="RenameSubProfileButton"
+                                Grid.Column="2"
+                                Margin="6,0,0,0"
+                                VerticalAlignment="Center"
+                                Command="{Binding RenameSubProfileCommand}">
+                                <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe712;" />
+                            </Button>
+                            <Button
+                                Name="CreateSubProfileButton"
+                                Grid.Column="3"
+                                Margin="6,0,0,0"
+                                VerticalAlignment="Center"
+                                Command="{Binding CreateSubProfileCommand}"
+                                Style="{DynamicResource AccentButtonStyle}">
+                                <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe710;" />
+                            </Button>
+                            <Button
+                                Name="DeleteSubProfileButton"
+                                Grid.Column="4"
+                                Margin="6,0,0,0"
+                                VerticalAlignment="Center"
+                                Command="{Binding DeleteSubProfileCommand}">
+                                <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe738;" />
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <!--  Profile artworks  -->
                     <Grid
                         Name="ProfileHero"
                         HorizontalAlignment="Stretch"
@@ -601,18 +666,30 @@
                         IsOpen="{Binding HasWarning, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
                         Message="{Binding WarningMessage, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
                         Visibility="{Binding HasWarning, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                </ikw:SimpleStackPanel>
 
-                    <!--  Profile details  -->
-                    <ikw:SimpleStackPanel Spacing="8" Visibility="{Binding IsProfileDetailsExpanderEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <Expander
-                            Name="ProfileDetailsExpander"
-                            Header="Profile details"
-                            IsEnabled="{Binding IsProfileDetailsExpanderEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                            IsExpanded="True">
-                            <ui:ScrollViewerEx
-                                MaxHeight="{Binding DetailsMaxHeight}"
-                                PanningMode="VerticalFirst"
-                                VerticalScrollBarVisibility="Auto">
+                <ui:ScrollViewerEx
+                    Name="ProfileSettingsScrollViewer"
+                    Grid.Row="1"
+                    PanningMode="VerticalFirst"
+                    ScrollChanged="ProfileSettingsScrollViewer_ScrollChanged"
+                    VerticalScrollBarVisibility="Auto">
+                    <ui:ScrollViewerEx.Resources>
+                        <Style TargetType="ScrollContentPresenter">
+                            <Setter Property="OpacityMask">
+                                <Setter.Value>
+                                    <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="0,12">
+                                        <GradientStop Offset="0" Color="Transparent" />
+                                        <GradientStop Offset="1" Color="Black" />
+                                    </LinearGradientBrush>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ui:ScrollViewerEx.Resources>
+
+                    <ikw:SimpleStackPanel Margin="0,12,0,0" Spacing="28">
+                        <ikw:SimpleStackPanel Spacing="8" Visibility="{Binding IsProfileDetailsExpanderEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Expander Name="LaunchSettingsExpander" Header="Launch settings">
                                 <ikw:SimpleStackPanel Spacing="6">
                                     <!--  Path  -->
                                     <Grid>
@@ -694,82 +771,6 @@
                                         </DockPanel>
                                     </Grid>
 
-                                    <!--  Sub Profiles  -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition MinWidth="140" />
-                                            <ColumnDefinition Width="10*" MinWidth="200" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <DockPanel>
-                                            <ui:FontIcon Glyph="&#xE81E;" />
-                                            <TextBlock
-                                                Margin="12,0,0,0"
-                                                VerticalAlignment="Center"
-                                                Style="{StaticResource BodyTextBlockStyle}"
-                                                Text="{l:Static resx:Resources.ProfilesPage_SubProfiles}" />
-                                        </DockPanel>
-
-                                        <DockPanel Grid.Column="1" Margin="12,0,0,0">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="8*" MinWidth="200" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-
-                                                <ComboBox
-                                                    Name="SelectSubProfileComboBox"
-                                                    Grid.Column="0"
-                                                    HorizontalAlignment="Stretch"
-                                                    VerticalAlignment="Center"
-                                                    DisplayMemberPath="Name"
-                                                    ItemsSource="{Binding SubProfilesView, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                                                    ScrollViewer.CanContentScroll="True"
-                                                    SelectedItem="{Binding SelectedSubProfileViewModel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                    VirtualizingPanel.IsVirtualizing="True"
-                                                    VirtualizingPanel.VirtualizationMode="Recycling">
-                                                    <ComboBox.ItemsPanel>
-                                                        <ItemsPanelTemplate>
-                                                            <VirtualizingStackPanel />
-                                                        </ItemsPanelTemplate>
-                                                    </ComboBox.ItemsPanel>
-                                                </ComboBox>
-
-                                                <Button
-                                                    Name="RenameSubProfileButton"
-                                                    Grid.Column="2"
-                                                    Margin="6,0,0,0"
-                                                    VerticalAlignment="Center"
-                                                    Command="{Binding RenameSubProfileCommand}">
-                                                    <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe712;" />
-                                                </Button>
-
-                                                <Button
-                                                    Name="CreateSubProfileButton"
-                                                    Grid.Column="3"
-                                                    Margin="6,0,0,0"
-                                                    VerticalAlignment="Center"
-                                                    Command="{Binding CreateSubProfileCommand}"
-                                                    Style="{DynamicResource AccentButtonStyle}">
-                                                    <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe710;" />
-                                                </Button>
-
-                                                <Button
-                                                    Name="DeleteSubProfileButton"
-                                                    Grid.Column="4"
-                                                    Margin="6,0,0,0"
-                                                    VerticalAlignment="Center"
-                                                    Command="{Binding DeleteSubProfileCommand}">
-                                                    <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe738;" />
-                                                </Button>
-                                            </Grid>
-                                        </DockPanel>
-                                    </Grid>
-
                                     <!--  Executables  -->
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -822,31 +823,9 @@
                                         </DockPanel>
                                     </Grid>
                                 </ikw:SimpleStackPanel>
-                            </ui:ScrollViewerEx>
-                        </Expander>
-                    </ikw:SimpleStackPanel>
-                </ikw:SimpleStackPanel>
+                            </Expander>
+                        </ikw:SimpleStackPanel>
 
-                <ui:ScrollViewerEx
-                    Name="ProfileSettingsScrollViewer"
-                    Grid.Row="1"
-                    PanningMode="VerticalFirst"
-                    ScrollChanged="ProfileSettingsScrollViewer_ScrollChanged"
-                    VerticalScrollBarVisibility="Auto">
-                    <ui:ScrollViewerEx.Resources>
-                        <Style TargetType="ScrollContentPresenter">
-                            <Setter Property="OpacityMask">
-                                <Setter.Value>
-                                    <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="0,12">
-                                        <GradientStop Offset="0" Color="Transparent" />
-                                        <GradientStop Offset="1" Color="Black" />
-                                    </LinearGradientBrush>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </ui:ScrollViewerEx.Resources>
-
-                    <ikw:SimpleStackPanel Spacing="28">
                         <!--  Global settings  -->
                         <ikw:SimpleStackPanel Spacing="8">
                             <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="Global settings" />

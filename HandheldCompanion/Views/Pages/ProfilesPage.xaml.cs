@@ -11,7 +11,6 @@ using System;
 using System.Windows;
 using System.Windows.Input;
 using Page = System.Windows.Controls.Page;
-using Expander = System.Windows.Controls.Expander;
 using ScrollChangedEventArgs = System.Windows.Controls.ScrollChangedEventArgs;
 using ScrollViewer = System.Windows.Controls.ScrollViewer;
 
@@ -97,7 +96,7 @@ public partial class ProfilesPage : Page
             hostScrollViewer.SizeChanged += HostScrollViewer_SizeChanged;
             viewModel.ViewportHeight = hostScrollViewer.ActualHeight;
         }
-        ApplyScrollPosition(viewModel, ProfileSettingsScrollViewer, ProfileDetailsExpander);
+        ApplyScrollPosition(viewModel, ProfileSettingsScrollViewer);
     }
 
     private void ProfilesPage_Unloaded(object sender, RoutedEventArgs e)
@@ -120,20 +119,12 @@ public partial class ProfilesPage : Page
     private void ProfileSettingsScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
         if (IsLoaded && ReferenceEquals(e.OriginalSource, ProfileSettingsScrollViewer))
-            ApplyScrollPosition(viewModel, ProfileSettingsScrollViewer, ProfileDetailsExpander);
+            ApplyScrollPosition(viewModel, ProfileSettingsScrollViewer);
     }
 
-    internal static void ApplyScrollPosition(ProfilesPageViewModel vm, ScrollViewer settings, Expander details)
+    internal static void ApplyScrollPosition(ProfilesPageViewModel vm, ScrollViewer settings)
     {
-        bool compact = settings.VerticalOffset > 0;
-        if (vm.IsCompactHero == compact)
-            return;
-
-        if (compact && details.IsKeyboardFocusWithin)
-            details.Focus();
-
-        vm.IsCompactHero = compact;
-        details.IsExpanded = !compact;
+        vm.IsCompactHero = settings.VerticalOffset > 0;
     }
 
     private void ProfileHeader_SizeChanged(object sender, SizeChangedEventArgs e)
