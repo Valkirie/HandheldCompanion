@@ -301,7 +301,7 @@ public partial class LibraryPage : Page
         details.BeginAnimation(MarginProperty, animation, HandoffBehavior.SnapshotAndReplace);
     }
 
-    private static void AnimateHeroValue(FrameworkElement element, DependencyProperty property, double from, double target)
+    internal static void AnimateHeroValue(FrameworkElement element, DependencyProperty property, double from, double target)
     {
         DoubleAnimation animation = new(from, target, HeroTransitionDuration)
         {

@@ -25,6 +25,41 @@
     mc:Ignorable="d">
 
     <Grid Name="MainGrid" Height="{Binding ViewportHeight}">
+        <Image
+            x:Name="ProfileLogoImage"
+            MaxWidth="420"
+            Margin="12,0,12,0"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            IsHitTestVisible="False"
+            RenderOptions.BitmapScalingMode="HighQuality"
+            Source="{Binding Logo, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, NotifyOnTargetUpdated=True}"
+            Stretch="Uniform">
+            <Image.Style>
+                <Style TargetType="Image">
+                    <Setter Property="Height" Value="{Binding ExpandedHeroHeight}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsCompactHero}" Value="True">
+                            <Setter Property="Height" Value="72" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Image.Style>
+            <Image.Triggers>
+                <EventTrigger RoutedEvent="Binding.TargetUpdated">
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation
+                                Storyboard.TargetProperty="Opacity"
+                                From="0"
+                                To="1.0"
+                                Duration="0:0:0.3" />
+                        </Storyboard>
+                    </BeginStoryboard>
+                </EventTrigger>
+            </Image.Triggers>
+        </Image>
+
         <!--  ContentDialog(s)  -->
         <StackPanel>
             <ui:ContentDialog
@@ -52,7 +87,6 @@
                         <Setter Property="Margin" Value="6" />
                         <Setter Property="Padding" Value="0" />
                         <Setter Property="VerticalAlignment" Value="Center" />
-                        <Setter Property="IsEnabled" Value="{Binding Tag.HasItems, RelativeSource={RelativeSource Self}}" />
                     </Style>
                 </ui:ContentDialog.Resources>
                 <Grid>
@@ -162,6 +196,7 @@
                                                     HorizontalAlignment="Left"
                                                     AutomationProperties.Name="Previous cover"
                                                     Click="ArtworkPrevious_Click"
+                                                    IsEnabled="{Binding CanNavigateToPreviousCover}"
                                                     Style="{StaticResource ArtworkNavigationButtonStyle}"
                                                     Tag="{Binding ElementName=FlipViewCovers}">
                                                     <ui:FontIcon Glyph="&#xE76B;" />
@@ -170,6 +205,7 @@
                                                     HorizontalAlignment="Right"
                                                     AutomationProperties.Name="Next cover"
                                                     Click="ArtworkNext_Click"
+                                                    IsEnabled="{Binding CanNavigateToNextCover}"
                                                     Style="{StaticResource ArtworkNavigationButtonStyle}"
                                                     Tag="{Binding ElementName=FlipViewCovers}">
                                                     <ui:FontIcon Glyph="&#xE76C;" />
@@ -221,6 +257,7 @@
                                                     HorizontalAlignment="Left"
                                                     AutomationProperties.Name="Previous logo"
                                                     Click="ArtworkPrevious_Click"
+                                                    IsEnabled="{Binding CanNavigateToPreviousLogo}"
                                                     Style="{StaticResource ArtworkNavigationButtonStyle}"
                                                     Tag="{Binding ElementName=FlipViewLogos}">
                                                     <ui:FontIcon Glyph="&#xE76B;" />
@@ -229,6 +266,7 @@
                                                     HorizontalAlignment="Right"
                                                     AutomationProperties.Name="Next logo"
                                                     Click="ArtworkNext_Click"
+                                                    IsEnabled="{Binding CanNavigateToNextLogo}"
                                                     Style="{StaticResource ArtworkNavigationButtonStyle}"
                                                     Tag="{Binding ElementName=FlipViewLogos}">
                                                     <ui:FontIcon Glyph="&#xE76C;" />
@@ -280,6 +318,7 @@
                                                 HorizontalAlignment="Left"
                                                 AutomationProperties.Name="Previous artwork"
                                                 Click="ArtworkPrevious_Click"
+                                                IsEnabled="{Binding CanNavigateToPreviousArtwork}"
                                                 Style="{StaticResource ArtworkNavigationButtonStyle}"
                                                 Tag="{Binding ElementName=FlipViewArtworks}">
                                                 <ui:FontIcon Glyph="&#xE76B;" />
@@ -288,6 +327,7 @@
                                                 HorizontalAlignment="Right"
                                                 AutomationProperties.Name="Next artwork"
                                                 Click="ArtworkNext_Click"
+                                                IsEnabled="{Binding CanNavigateToNextArtwork}"
                                                 Style="{StaticResource ArtworkNavigationButtonStyle}"
                                                 Tag="{Binding ElementName=FlipViewArtworks}">
                                                 <ui:FontIcon Glyph="&#xE76C;" />
@@ -491,56 +531,153 @@
                         </Grid>
                     </Border>
 
-                    <!--  Profile artworks  -->
+                    <ikw:SimpleStackPanel Visibility="{Binding IsProfileDetailsExpanderEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <ikw:SimpleStackPanel
+                            Name="LaunchSettingsPanel"
+                            Margin="0,12,0,0"
+                            Spacing="6"
+                            Visibility="{Binding IsCompactHero, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                            <!--  Path  -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition MinWidth="140" />
+                                    <ColumnDefinition Width="10*" MinWidth="200" />
+                                </Grid.ColumnDefinitions>
+
+                                <DockPanel>
+                                    <ui:FontIcon Glyph="&#xED25;" />
+                                    <TextBlock
+                                        Margin="12,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource BodyTextBlockStyle}"
+                                        Text="{l:Static resx:Resources.ProfilesPage_ProfilePath}" />
+                                </DockPanel>
+
+                                <DockPanel Grid.Column="1" Margin="12,0,0,0">
+                                    <TextBox
+                                        Name="ProfilePathTextBox"
+                                        HorizontalAlignment="Stretch"
+                                        VerticalAlignment="Center"
+                                        BorderThickness="1"
+                                        IsEnabled="False"
+                                        IsReadOnly="True"
+                                        Text="{Binding ProfilePath, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+                            </Grid>
+
+                            <!--  Arguments  -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition MinWidth="140" />
+                                    <ColumnDefinition Width="10*" MinWidth="200" />
+                                </Grid.ColumnDefinitions>
+
+                                <DockPanel>
+                                    <ui:FontIcon Glyph="&#xe712;" />
+                                    <TextBlock
+                                        Margin="12,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource BodyTextBlockStyle}"
+                                        Text="{l:Static resx:Resources.ProfilesPage_ProfileArguments}" />
+                                </DockPanel>
+
+                                <DockPanel Grid.Column="1" Margin="12,0,0,0">
+                                    <TextBox
+                                        Name="ProfileArgumentsTextBox"
+                                        HorizontalAlignment="Stretch"
+                                        VerticalAlignment="Center"
+                                        BorderThickness="1"
+                                        Text="{Binding ProfileArguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+                            </Grid>
+
+                            <!--  Launch string  -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition MinWidth="140" />
+                                    <ColumnDefinition Width="10*" MinWidth="200" />
+                                </Grid.ColumnDefinitions>
+
+                                <DockPanel>
+                                    <ui:FontIcon Glyph="&#xedb5;" />
+                                    <TextBlock
+                                        Margin="12,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource BodyTextBlockStyle}"
+                                        Text="{l:Static resx:Resources.ProfilesPage_ProfileLaunchString}" />
+                                </DockPanel>
+
+                                <DockPanel Grid.Column="1" Margin="12,0,0,0">
+                                    <TextBox
+                                        Name="ProfileLaunchStringTextBox"
+                                        HorizontalAlignment="Stretch"
+                                        VerticalAlignment="Center"
+                                        BorderThickness="1"
+                                        Text="{Binding ProfileLaunchString, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+                            </Grid>
+
+                            <!--  Executables  -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition MinWidth="140" />
+                                    <ColumnDefinition Width="10*" MinWidth="200" />
+                                </Grid.ColumnDefinitions>
+
+                                <DockPanel>
+                                    <ui:FontIcon Glyph="&#xe8a5;" />
+                                    <TextBlock
+                                        Margin="12,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource BodyTextBlockStyle}"
+                                        Text="{l:Static resx:Resources.ProfilesPage_ProfileExecutables}" />
+                                </DockPanel>
+
+                                <DockPanel Grid.Column="1" Margin="12,0,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="8*" MinWidth="200" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <ComboBox
+                                            HorizontalAlignment="Stretch"
+                                            VerticalAlignment="Center"
+                                            IsEnabled="{Binding HasProfileExecutables, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                                            ItemsSource="{Binding ProfileExecutables, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                                            SelectedIndex="{Binding ProfileExecutablesIdx, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                                        <Button
+                                            Grid.Column="1"
+                                            Margin="6,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Command="{Binding AddProfileExecutable}"
+                                            Style="{DynamicResource AccentButtonStyle}">
+                                            <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe710;" />
+                                        </Button>
+
+                                        <Button
+                                            Grid.Column="2"
+                                            Margin="6,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Command="{Binding RemoveProfileExecutable}"
+                                            IsEnabled="{Binding HasProfileExecutables, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
+                                            <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe738;" />
+                                        </Button>
+                                    </Grid>
+                                </DockPanel>
+                            </Grid>
+                        </ikw:SimpleStackPanel>
+                    </ikw:SimpleStackPanel>
+
+                    <!--  Profile actions  -->
                     <Grid
                         Name="ProfileHero"
+                        Margin="0,12,0,0"
                         HorizontalAlignment="Stretch"
                         ClipToBounds="True">
-                        <Grid.Style>
-                            <Style TargetType="Grid">
-                                <Setter Property="Height" Value="{Binding ExpandedHeroHeight}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsCompactHero}" Value="True">
-                                        <Setter Property="Height" Value="72" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Grid.Style>
-
-                        <Image
-                            MaxWidth="420"
-                            MaxHeight="96"
-                            Margin="12,0,12,60"
-                            HorizontalAlignment="Stretch"
-                            VerticalAlignment="Stretch"
-                            RenderOptions.BitmapScalingMode="HighQuality"
-                            Source="{Binding Logo, Mode=OneWay, UpdateSourceTrigger=PropertyChanged, NotifyOnTargetUpdated=True}"
-                            Stretch="Uniform">
-                            <Image.Style>
-                                <Style TargetType="Image">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsCompactHero}" Value="True">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Image.Style>
-                            <Image.Triggers>
-                                <EventTrigger RoutedEvent="Binding.TargetUpdated">
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation
-                                                Storyboard.TargetProperty="Opacity"
-                                                From="0"
-                                                To="1.0"
-                                                Duration="0:0:0.3" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </EventTrigger>
-                            </Image.Triggers>
-                        </Image>
-
-                        <Grid HorizontalAlignment="Stretch" VerticalAlignment="Bottom">
+                        <Grid HorizontalAlignment="Stretch">
 
                             <ikw:SimpleStackPanel Spacing="8">
                                 <ui:DropDownButton
@@ -670,144 +807,6 @@
                     </ui:ScrollViewerEx.Resources>
 
                     <ikw:SimpleStackPanel Margin="0,12,0,0" Spacing="28">
-                        <ikw:SimpleStackPanel Spacing="8" Visibility="{Binding IsProfileDetailsExpanderEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <Expander Name="LaunchSettingsExpander" Header="Launch settings">
-                                <ikw:SimpleStackPanel Spacing="6">
-                                    <!--  Path  -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition MinWidth="140" />
-                                            <ColumnDefinition Width="10*" MinWidth="200" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <DockPanel>
-                                            <ui:FontIcon Glyph="&#xED25;" />
-                                            <TextBlock
-                                                Margin="12,0,0,0"
-                                                VerticalAlignment="Center"
-                                                Style="{StaticResource BodyTextBlockStyle}"
-                                                Text="{l:Static resx:Resources.ProfilesPage_ProfilePath}" />
-                                        </DockPanel>
-
-                                        <DockPanel Grid.Column="1" Margin="12,0,0,0">
-                                            <TextBox
-                                                Name="ProfilePathTextBox"
-                                                HorizontalAlignment="Stretch"
-                                                VerticalAlignment="Center"
-                                                BorderThickness="1"
-                                                IsEnabled="False"
-                                                IsReadOnly="True"
-                                                Text="{Binding ProfilePath, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
-                                        </DockPanel>
-                                    </Grid>
-
-                                    <!--  Arguments  -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition MinWidth="140" />
-                                            <ColumnDefinition Width="10*" MinWidth="200" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <DockPanel>
-                                            <ui:FontIcon Glyph="&#xe712;" />
-                                            <TextBlock
-                                                Margin="12,0,0,0"
-                                                VerticalAlignment="Center"
-                                                Style="{StaticResource BodyTextBlockStyle}"
-                                                Text="{l:Static resx:Resources.ProfilesPage_ProfileArguments}" />
-                                        </DockPanel>
-
-                                        <DockPanel Grid.Column="1" Margin="12,0,0,0">
-                                            <TextBox
-                                                Name="ProfileArgumentsTextBox"
-                                                HorizontalAlignment="Stretch"
-                                                VerticalAlignment="Center"
-                                                BorderThickness="1"
-                                                Text="{Binding ProfileArguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                        </DockPanel>
-                                    </Grid>
-
-                                    <!--  Launch string  -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition MinWidth="140" />
-                                            <ColumnDefinition Width="10*" MinWidth="200" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <DockPanel>
-                                            <ui:FontIcon Glyph="&#xedb5;" />
-                                            <TextBlock
-                                                Margin="12,0,0,0"
-                                                VerticalAlignment="Center"
-                                                Style="{StaticResource BodyTextBlockStyle}"
-                                                Text="{l:Static resx:Resources.ProfilesPage_ProfileLaunchString}" />
-                                        </DockPanel>
-
-                                        <DockPanel Grid.Column="1" Margin="12,0,0,0">
-                                            <TextBox
-                                                Name="ProfileLaunchStringTextBox"
-                                                HorizontalAlignment="Stretch"
-                                                VerticalAlignment="Center"
-                                                BorderThickness="1"
-                                                Text="{Binding ProfileLaunchString, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                        </DockPanel>
-                                    </Grid>
-
-                                    <!--  Executables  -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition MinWidth="140" />
-                                            <ColumnDefinition Width="10*" MinWidth="200" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <DockPanel>
-                                            <ui:FontIcon Glyph="&#xe8a5;" />
-                                            <TextBlock
-                                                Margin="12,0,0,0"
-                                                VerticalAlignment="Center"
-                                                Style="{StaticResource BodyTextBlockStyle}"
-                                                Text="{l:Static resx:Resources.ProfilesPage_ProfileExecutables}" />
-                                        </DockPanel>
-
-                                        <DockPanel Grid.Column="1" Margin="12,0,0,0">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="8*" MinWidth="200" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-
-                                                <ComboBox
-                                                    HorizontalAlignment="Stretch"
-                                                    VerticalAlignment="Center"
-                                                    IsEnabled="{Binding HasProfileExecutables, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                                                    ItemsSource="{Binding ProfileExecutables, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                                                    SelectedIndex="{Binding ProfileExecutablesIdx, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-
-                                                <Button
-                                                    Grid.Column="1"
-                                                    Margin="6,0,0,0"
-                                                    VerticalAlignment="Center"
-                                                    Command="{Binding AddProfileExecutable}"
-                                                    Style="{DynamicResource AccentButtonStyle}">
-                                                    <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe710;" />
-                                                </Button>
-
-                                                <Button
-                                                    Grid.Column="2"
-                                                    Margin="6,0,0,0"
-                                                    VerticalAlignment="Center"
-                                                    Command="{Binding RemoveProfileExecutable}"
-                                                    IsEnabled="{Binding HasProfileExecutables, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                                                    <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe738;" />
-                                                </Button>
-                                            </Grid>
-                                        </DockPanel>
-                                    </Grid>
-                                </ikw:SimpleStackPanel>
-                            </Expander>
-                        </ikw:SimpleStackPanel>
-
                         <!--  Global settings  -->
                         <ikw:SimpleStackPanel Spacing="8">
                             <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="Global settings" />

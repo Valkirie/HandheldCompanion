@@ -1,4 +1,5 @@
 using HandheldCompanion.Actions;
+using HandheldCompanion.Helpers;
 using HandheldCompanion.Inputs;
 using HandheldCompanion.Managers;
 using HandheldCompanion.Misc;
@@ -8,6 +9,7 @@ using HandheldCompanion.ViewModels;
 using HandheldCompanion.Views.Pages.Profiles;
 using iNKORE.UI.WPF.Modern.Controls;
 using System;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 using Page = System.Windows.Controls.Page;
@@ -32,6 +34,7 @@ public partial class ProfilesPage : Page
     public ProfilesPageViewModel viewModel;
     private ScrollViewer? hostScrollViewer;
     private double expandedHeaderHeight;
+    private bool useFocusForHero;
 
     public ProfilesPage(string Tag) : this()
     {
@@ -44,10 +47,15 @@ public partial class ProfilesPage : Page
         viewModel = new ProfilesPageViewModel(this);
         DataContext = viewModel;
         InitializeComponent();
+        viewModel.PropertyChanged += ProfilesPageViewModel_PropertyChanged;
 
         // monitors and refresh rates may have changed while the page was hidden
         Loaded += ProfilesPage_Loaded;
         Unloaded += ProfilesPage_Unloaded;
+        GotKeyboardFocus += ProfilesPage_GotKeyboardFocus;
+        PreviewMouseDown += ProfilesPage_PreviewPointerInput;
+        PreviewMouseWheel += ProfilesPage_PreviewPointerInput;
+        PreviewTouchDown += ProfilesPage_PreviewPointerInput;
 
         // Subscribe to ViewModel events for UI operations
         viewModel.RequestCreateProfile += (s, e) => b_CreateProfile_Click(null, null);
@@ -81,6 +89,7 @@ public partial class ProfilesPage : Page
     public void Dispose()
     {
         DetachHostScrollViewer();
+        viewModel.PropertyChanged -= ProfilesPageViewModel_PropertyChanged;
         viewModel.Close();
         page0.Dispose();
         page1.Dispose();
@@ -96,12 +105,30 @@ public partial class ProfilesPage : Page
             hostScrollViewer.SizeChanged += HostScrollViewer_SizeChanged;
             viewModel.ViewportHeight = hostScrollViewer.ActualHeight;
         }
-        ApplyScrollPosition(viewModel, ProfileSettingsScrollViewer);
+        if (!useFocusForHero)
+            ApplyScrollPosition(viewModel, ProfileSettingsScrollViewer);
     }
 
     private void ProfilesPage_Unloaded(object sender, RoutedEventArgs e)
     {
+        ProfileLogoImage.BeginAnimation(HeightProperty, null);
         DetachHostScrollViewer();
+    }
+
+    private void ProfilesPageViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(ProfilesPageViewModel.IsCompactHero) &&
+            e.PropertyName != nameof(ProfilesPageViewModel.ExpandedHeroHeight))
+            return;
+
+        UIHelper.TryBeginInvoke(() =>
+        {
+            if (!IsLoaded)
+                return;
+
+            double targetHeight = viewModel.IsCompactHero ? 72 : viewModel.ExpandedHeroHeight;
+            LibraryPage.AnimateHeroValue(ProfileLogoImage, HeightProperty, ProfileLogoImage.ActualHeight, targetHeight);
+        });
     }
 
     private void DetachHostScrollViewer()
@@ -118,7 +145,31 @@ public partial class ProfilesPage : Page
 
     private void ProfileSettingsScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
-        if (IsLoaded && ReferenceEquals(e.OriginalSource, ProfileSettingsScrollViewer))
+        if (IsLoaded && !useFocusForHero && ReferenceEquals(e.OriginalSource, ProfileSettingsScrollViewer))
+            ApplyScrollPosition(viewModel, ProfileSettingsScrollViewer);
+    }
+
+    private void ProfilesPage_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (Mouse.LeftButton == MouseButtonState.Pressed || AreAnyTouchesOver)
+            return;
+
+        if (ProfileHeader.IsKeyboardFocusWithin)
+        {
+            useFocusForHero = true;
+            viewModel.IsCompactHero = false;
+        }
+        else if (ProfileSettingsScrollViewer.IsKeyboardFocusWithin)
+        {
+            useFocusForHero = true;
+            viewModel.IsCompactHero = true;
+        }
+    }
+
+    private void ProfilesPage_PreviewPointerInput(object sender, InputEventArgs e)
+    {
+        useFocusForHero = false;
+        if (e is MouseWheelEventArgs)
             ApplyScrollPosition(viewModel, ProfileSettingsScrollViewer);
     }
 

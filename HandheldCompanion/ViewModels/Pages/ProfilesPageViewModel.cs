@@ -1271,6 +1271,8 @@ namespace HandheldCompanion.ViewModels
             {
                 _LibraryCoversIndex = value;
                 OnPropertyChanged(nameof(LibraryCoversIndex));
+                OnPropertyChanged(nameof(CanNavigateToPreviousCover));
+                OnPropertyChanged(nameof(CanNavigateToNextCover));
             }
         }
 
@@ -1285,6 +1287,8 @@ namespace HandheldCompanion.ViewModels
         }
 
         public int LibraryCoversPageCount => LibraryCovers.Count;
+        public bool CanNavigateToPreviousCover => LibraryCoversIndex > 0 && LibraryCoversIndex < LibraryCoversPageCount;
+        public bool CanNavigateToNextCover => LibraryCoversIndex >= 0 && LibraryCoversIndex < LibraryCoversPageCount - 1;
 
         private int _LibraryArtworksIndex;
         public int LibraryArtworksIndex
@@ -1309,6 +1313,8 @@ namespace HandheldCompanion.ViewModels
             {
                 _LibraryArtworksIndex = value;
                 OnPropertyChanged(nameof(LibraryArtworksIndex));
+                OnPropertyChanged(nameof(CanNavigateToPreviousArtwork));
+                OnPropertyChanged(nameof(CanNavigateToNextArtwork));
             }
         }
 
@@ -1323,6 +1329,8 @@ namespace HandheldCompanion.ViewModels
         }
 
         public int LibraryArtworksPageCount => LibraryArtworks.Count;
+        public bool CanNavigateToPreviousArtwork => LibraryArtworksIndex > 0 && LibraryArtworksIndex < LibraryArtworksPageCount;
+        public bool CanNavigateToNextArtwork => LibraryArtworksIndex >= 0 && LibraryArtworksIndex < LibraryArtworksPageCount - 1;
 
         private int _LibraryLogosIndex;
         public int LibraryLogosIndex
@@ -1347,6 +1355,8 @@ namespace HandheldCompanion.ViewModels
             {
                 _LibraryLogosIndex = value;
                 OnPropertyChanged(nameof(LibraryLogosIndex));
+                OnPropertyChanged(nameof(CanNavigateToPreviousLogo));
+                OnPropertyChanged(nameof(CanNavigateToNextLogo));
             }
         }
 
@@ -1361,6 +1371,8 @@ namespace HandheldCompanion.ViewModels
         }
 
         public int LibraryLogosPageCount => LibraryLogos.Count;
+        public bool CanNavigateToPreviousLogo => LibraryLogosIndex > 0 && LibraryLogosIndex < LibraryLogosPageCount;
+        public bool CanNavigateToNextLogo => LibraryLogosIndex >= 0 && LibraryLogosIndex < LibraryLogosPageCount - 1;
 
         public bool QuerySteamGrid { get; set; } = true;
         public bool QueryIGDB { get; set; } = true;
@@ -4698,6 +4710,12 @@ namespace HandheldCompanion.ViewModels
             OnPropertyChanged(nameof(LibraryCoversPageCount));
             OnPropertyChanged(nameof(LibraryArtworksPageCount));
             OnPropertyChanged(nameof(LibraryLogosPageCount));
+            OnPropertyChanged(nameof(CanNavigateToPreviousCover));
+            OnPropertyChanged(nameof(CanNavigateToNextCover));
+            OnPropertyChanged(nameof(CanNavigateToPreviousArtwork));
+            OnPropertyChanged(nameof(CanNavigateToNextArtwork));
+            OnPropertyChanged(nameof(CanNavigateToPreviousLogo));
+            OnPropertyChanged(nameof(CanNavigateToNextLogo));
             OnPropertyChanged(nameof(IsLibraryOrManualEnabled));
         }
 
@@ -4735,6 +4753,8 @@ namespace HandheldCompanion.ViewModels
 
                 OnPropertyChanged(nameof(LibraryCovers));
                 OnPropertyChanged(nameof(LibraryCoversPageCount));
+                OnPropertyChanged(nameof(CanNavigateToPreviousCover));
+                OnPropertyChanged(nameof(CanNavigateToNextCover));
                 SetLibraryCoversIndex(index);
             }
             catch { }
@@ -4749,6 +4769,8 @@ namespace HandheldCompanion.ViewModels
 
                 OnPropertyChanged(nameof(LibraryArtworks));
                 OnPropertyChanged(nameof(LibraryArtworksPageCount));
+                OnPropertyChanged(nameof(CanNavigateToPreviousArtwork));
+                OnPropertyChanged(nameof(CanNavigateToNextArtwork));
                 SetLibraryArtworksIndex(index);
             }
             catch { }
@@ -4763,6 +4785,8 @@ namespace HandheldCompanion.ViewModels
 
                 OnPropertyChanged(nameof(LibraryLogos));
                 OnPropertyChanged(nameof(LibraryLogosPageCount));
+                OnPropertyChanged(nameof(CanNavigateToPreviousLogo));
+                OnPropertyChanged(nameof(CanNavigateToNextLogo));
                 SetLibraryLogosIndex(index);
             }
             catch { }
