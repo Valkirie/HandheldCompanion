@@ -155,7 +155,7 @@ namespace HandheldCompanion.ViewModels
                             int index = hotkey.PinIndex;
                             if (index > HotkeysList.Count || index < 0)
                                 index = HotkeysList.Count;
-                            HotkeysList.Insert(index, new HotkeyViewModel(hotkey, true));
+                            HotkeysList.Insert(index, new HotkeyViewModel(hotkey));
                         }
                     }
                     else if (hotkey.IsPinned)

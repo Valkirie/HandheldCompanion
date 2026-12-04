@@ -14,7 +14,7 @@ A touch-optimized GUI to improve your handheld gaming computer experience. Featu
 - Gamepad remapping to mouse and keyboard, with joystick and trigger dead-zone adjustment.
 - PS Remote Play support with DS4 controller, including motion and touchpad.
 - 3D Controller overlay for stream recordings.
-- Hotkeys for various conveniences.
+- Hotkeys for various conveniences. Each hotkey supports multiple keyboard or gamepad input chords, with independent short-press or hold activation. Open a hotkey's settings to view, add [+], record, clear, or remove [-] chords; removing the final chord leaves an empty recording slot. Quick Home previews one chord at a time; use its pips pager or previous/next buttons to browse alternatives. The buttons wrap between the first and last chord so both remain available to gamepad navigation. Existing single-chord hotkeys are loaded automatically.
 
 ## Support & Early Access
 Handheld Companion is funded entirely by community support. [Through our Patreon](https://www.patreon.com/c/handheldcompanion), contributors in the Early Access tier receive exclusive builds at least two weeks before they are released publicly. This helps supporters enjoy the latest features sooner while directly contributing to the ongoing development of the project and the acquisition of new devices.

@@ -165,7 +165,7 @@ public static class InputsManager
             // set flag
             bool success = false;
 
-            IEnumerable<Hotkey> hotkeys = ManagerFactory.hotkeysManager.GetHotkeys().Where(hk => ((hk.inputsChord.ButtonState.Equals(currentChord.ButtonState) && !hk.inputsChord.ButtonState.IsEmpty()) || currentChord.ButtonState[hk.ButtonFlags]) && hk.inputsChord.chordType == currentChord.chordType);
+            IEnumerable<Hotkey> hotkeys = ManagerFactory.hotkeysManager.GetHotkeys().Where(hk => hk.MatchesChord(currentChord));
             foreach (Hotkey hotkey in hotkeys)
             {
                 switch (currentChord.chordType)
@@ -430,10 +430,8 @@ public static class InputsManager
             }
 
             // check if key is used by hotkey chords
-            foreach (Hotkey hotkey in ManagerFactory.hotkeysManager.GetHotkeys())
+            foreach (KeyboardChord pair in ManagerFactory.hotkeysManager.GetHotkeys().SelectMany(hotkey => hotkey.keyChords))
             {
-                KeyboardChord pair = hotkey.keyChord;
-
                 List<KeyCode> chord = pair.chords[args.IsKeyDown];
                 if (KeyIndexHotkey[args.IsKeyDown] >= chord.Count)
                     continue;
@@ -532,12 +530,14 @@ public static class InputsManager
                 {
                     if (args.IsKeyDown)
                     {
-                        foreach (Hotkey hotkey in ManagerFactory.hotkeysManager.GetHotkeys().Where(h => h.keyChord.chords[args.IsKeyDown].Count == buffer_keys.Count))
+                        foreach (var candidate in ManagerFactory.hotkeysManager.GetHotkeys()
+                            .SelectMany(hotkey => hotkey.keyChords.Select(chord => (Hotkey: hotkey, Chord: chord)))
+                            .Where(candidate => candidate.Chord.chords[args.IsKeyDown].Count == buffer_keys.Count))
                         {
-                            KeyboardChord? chord = hotkey.keyChord;
+                            KeyboardChord chord = candidate.Chord;
 
                             // compare ordered enumerable
-                            List<KeyCode> chord_keys = hotkey.keyChord.GetChord(args.IsKeyDown);
+                            List<KeyCode> chord_keys = chord.GetChord(args.IsKeyDown);
                             if (chord_keys.Count == 0)
                                 continue;
 
@@ -549,6 +549,7 @@ public static class InputsManager
 
                                 // store successful hotkey
                                 successkeyChords.Add(chord);
+                                candidate.Hotkey.ActiveKeyboardChord = chord.InputChord;
 
                                 IController? controller = ControllerManager.GetTarget();
                                 controller?.InjectState(chord.state, args.IsKeyDown, args.IsKeyUp);
@@ -588,7 +589,7 @@ public static class InputsManager
         bool recordingInput = IsListening && currentChord.chordTarget == InputsChordTarget.Input;
         foreach (KeyboardChord chord in GenericKeyboardChords)
         {
-            bool assigned = !IsListening && ManagerFactory.hotkeysManager.GetHotkeys().Any(hotkey => hotkey.inputsChord.ButtonState.ContainsTrue(chord.state));
+            bool assigned = !IsListening && ManagerFactory.hotkeysManager.GetHotkeys().Any(hotkey => hotkey.inputsChords.Any(input => input.ButtonState.ContainsTrue(chord.state)));
             if (recordingInput || assigned)
                 yield return chord;
         }
@@ -906,7 +907,9 @@ public static class InputsManager
     }
 
     private static ButtonFlags currentButtonFlags = ButtonFlags.None;
-    public static void StartListening(ButtonFlags buttonFlags, InputsChordTarget chordTarget)
+    public static ButtonFlags ListeningButtonFlags => currentButtonFlags;
+    public static int ListeningChordIndex { get; private set; }
+    public static void StartListening(ButtonFlags buttonFlags, InputsChordTarget chordTarget, int chordIndex = 0)
     {
         // force expiration on previous listener, if any
         if (IsListening)
@@ -917,6 +920,7 @@ public static class InputsManager
 
         // set variable
         currentButtonFlags = buttonFlags;
+        ListeningChordIndex = chordIndex;
         prevKeyEvent = new(Keys.None);
 
         // reset chords

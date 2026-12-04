@@ -33,6 +33,7 @@ namespace HandheldCompanion.ViewModels
     public class HotkeyViewModel : BaseViewModel
     {
         public ObservableCollection<FontIconViewModel> ButtonGlyphs { get; set; } = [];
+        public ObservableCollection<HotkeyChordViewModel> InputChords { get; } = [];
 
         private List<Type> _functionTypes = [];
 
@@ -59,6 +60,12 @@ namespace HandheldCompanion.ViewModels
             {
                 // todo: we need to check if _hotkey != value but this will return false because this is a pointer
                 // I've implemented all required Clone() functions but not sure where to call them
+
+                if (_Hotkey is not null)
+                {
+                    _Hotkey.command.Executed -= Command_Executed;
+                    _Hotkey.command.Updated -= Command_Updated;
+                }
 
                 _Hotkey = value;
                 _Hotkey.command.Executed += Command_Executed;
@@ -168,6 +175,25 @@ namespace HandheldCompanion.ViewModels
 
         public bool HasTriggerChord => TriggerChordParts.Count > 0;
 
+        private List<List<GlyphIconInfo>> triggerChordPages = [];
+        private int selectedTriggerChordIndex;
+        public int TriggerChordPageCount => triggerChordPages.Count;
+        public bool HasMultipleTriggerChords => TriggerChordPageCount > 1;
+        public IReadOnlyList<GlyphIconInfo> SelectedTriggerChordParts => triggerChordPages.Count == 0 ? [] : triggerChordPages[SelectedTriggerChordIndex];
+
+        public int SelectedTriggerChordIndex
+        {
+            get => selectedTriggerChordIndex;
+            set
+            {
+                int index = Math.Clamp(value, 0, Math.Max(0, TriggerChordPageCount - 1));
+                if (SetProperty(ref selectedTriggerChordIndex, index))
+                {
+                    OnPropertyChanged(nameof(SelectedTriggerChordParts));
+                }
+            }
+        }
+
         public string CustomName
         {
             get
@@ -235,6 +261,8 @@ namespace HandheldCompanion.ViewModels
                 case InputsChordTarget.Input:
                     _IsListening = listening;
                     OnPropertyChanged(nameof(IsListening));
+                    foreach (HotkeyChordViewModel chord in InputChords)
+                        chord.OnPropertyChanged(nameof(HotkeyChordViewModel.IsListening));
                     break;
                 case InputsChordTarget.Output:
                     _IsListeningOutput = listening;
@@ -623,6 +651,9 @@ namespace HandheldCompanion.ViewModels
         public ICommand EraseButtonCommand { get; private set; }
         public ICommand EraseOutputButtonCommand { get; private set; }
         public ICommand OpenSettingsCommand { get; private set; }
+        public ICommand AddInputChordCommand { get; private set; }
+        public ICommand PreviousTriggerChordCommand { get; private set; }
+        public ICommand NextTriggerChordCommand { get; private set; }
 
         private static void EnsureSharedFunctionData()
         {
@@ -683,21 +714,26 @@ namespace HandheldCompanion.ViewModels
             }
         }
 
-        private bool IsQuickTools;
-        public HotkeyViewModel(Hotkey hotkey, bool isQuickTools = false)
+        public HotkeyViewModel(Hotkey hotkey)
         {
             Hotkey = hotkey;
-            IsQuickTools = isQuickTools;
+
+            PreviousTriggerChordCommand = new DelegateCommand(() => ChangeTriggerChordPage(-1));
+            NextTriggerChordCommand = new DelegateCommand(() => ChangeTriggerChordPage(1));
 
             EnsureSharedFunctionData();
             _functionTypes = _sharedFunctionTypes!;
 
             DefineButtonCommand = new DelegateCommand(async () =>
             {
-                // todo: improve me
-                // we need to make sure the key that was pressed to trigger the listening event isn't recorded
-                await Task.Delay(100);
-                InputsManager.StartListening(hotkey.ButtonFlags, InputsChordTarget.Input);
+                await DefineInputChord(Hotkey.inputsChord);
+            });
+
+            AddInputChordCommand = new DelegateCommand(() =>
+            {
+                StopInputListening();
+                Hotkey.inputsChords = [.. Hotkey.inputsChords, new InputsChord()];
+                ManagerFactory.hotkeysManager.UpdateOrCreateHotkey(Hotkey);
             });
 
             PinButtonCommand = new DelegateCommand(async () =>
@@ -761,8 +797,7 @@ namespace HandheldCompanion.ViewModels
 
             EraseButtonCommand = new DelegateCommand(async () =>
             {
-                Hotkey.inputsChord = new();
-                ManagerFactory.hotkeysManager.UpdateOrCreateHotkey(Hotkey);
+                ClearInputChord(Hotkey.inputsChord);
             });
 
             EraseOutputButtonCommand = new DelegateCommand(async () =>
@@ -885,8 +920,19 @@ namespace HandheldCompanion.ViewModels
                     break;
             }
             KeyboardChord = string.Join(",", Hotkey.inputsChord.KeyState.Where(key => key.IsKeyDown).Select(key => (KeyCode)key.KeyValue));
-            InputsChordType = EnumUtils.GetDescriptionFromEnumValue(Hotkey.inputsChord.chordType);
-            var newParts = BuildTriggerChordParts(controller);
+            InputsChordType = string.Join(" / ", Hotkey.inputsChords
+                .Where(chord => chord.chordType != Inputs.InputsChordType.None)
+                .Select(chord => EnumUtils.GetDescriptionFromEnumValue(chord.chordType)).Distinct());
+            var newPages = Hotkey.inputsChords
+                .Select(chord => BuildTriggerChordParts(controller, chord))
+                .Where(parts => parts.Count > 0).ToList();
+            List<GlyphIconInfo> newParts = [];
+            foreach (var parts in newPages)
+            {
+                if (newParts.Count > 0)
+                    newParts.Add(new GlyphIconInfo { Glyph = "/", FontSize = 12 });
+                newParts.AddRange(parts);
+            }
 
             UIHelper.TryBeginInvoke(() =>
             {
@@ -894,23 +940,90 @@ namespace HandheldCompanion.ViewModels
                 foreach (var part in newParts)
                     TriggerChordParts.Add(part);
                 OnPropertyChanged(nameof(HasTriggerChord));
+                UpdateTriggerChordPages(newPages);
+
+                while (InputChords.Count > Hotkey.inputsChords.Length)
+                    InputChords.RemoveAt(InputChords.Count - 1);
+                for (int index = 0; index < Hotkey.inputsChords.Length; index++)
+                {
+                    if (index == InputChords.Count)
+                        InputChords.Add(new HotkeyChordViewModel(this, index));
+                    InputChords[index].Refresh(index);
+                }
             });
         }
 
-        private List<GlyphIconInfo> BuildTriggerChordParts(IController controller)
+        internal async Task DefineInputChord(InputsChord chord)
+        {
+            int index = Array.IndexOf(Hotkey.inputsChords, chord);
+            if (IsListening && InputsManager.ListeningChordIndex == index)
+            {
+                InputsManager.StopListening();
+                return;
+            }
+
+            // Do not record the input that activated the record button.
+            await Task.Delay(100);
+            index = Array.IndexOf(Hotkey.inputsChords, chord);
+            if (index >= 0)
+                InputsManager.StartListening(Hotkey.ButtonFlags, InputsChordTarget.Input, index);
+        }
+
+        private void StopInputListening()
+        {
+            if (InputsManager.IsListening && InputsManager.ListeningButtonFlags == Hotkey.ButtonFlags)
+                InputsManager.StopListening();
+        }
+
+        internal void ClearInputChord(InputsChord chord, bool remove = false)
+        {
+            int index = Array.IndexOf(Hotkey.inputsChords, chord);
+            if (index < 0)
+                return;
+
+            StopInputListening();
+            if (remove && Hotkey.inputsChords.Length > 1)
+            {
+                Hotkey.inputsChords = Hotkey.inputsChords.Where((_, position) => position != index).ToArray();
+                InputChords.RemoveAt(index);
+            }
+            else
+            {
+                InputsChord[] chords = (InputsChord[])Hotkey.inputsChords.Clone();
+                chords[index] = new InputsChord();
+                Hotkey.inputsChords = chords;
+            }
+            ManagerFactory.hotkeysManager.UpdateOrCreateHotkey(Hotkey);
+        }
+
+        private void ChangeTriggerChordPage(int offset)
+        {
+            if (HasMultipleTriggerChords)
+                SelectedTriggerChordIndex = (SelectedTriggerChordIndex + offset + TriggerChordPageCount) % TriggerChordPageCount;
+        }
+
+        private void UpdateTriggerChordPages(List<List<GlyphIconInfo>> pages)
+        {
+            triggerChordPages = pages;
+            SelectedTriggerChordIndex = selectedTriggerChordIndex;
+            OnPropertyChanged(nameof(TriggerChordPageCount));
+            OnPropertyChanged(nameof(HasMultipleTriggerChords));
+            OnPropertyChanged(nameof(SelectedTriggerChordParts));
+        }
+
+        internal static List<GlyphIconInfo> BuildTriggerChordParts(IController controller, InputsChord chord)
         {
             List<GlyphIconInfo> parts = [];
-
-            foreach (var key in Hotkey.inputsChord.KeyState.Where(key => key.IsKeyDown).OrderBy(key => key.Timestamp))
+            foreach (var key in chord.KeyState.Where(key => key.IsKeyDown).OrderBy(key => key.Timestamp))
                 parts.Add(KeyboardToken((KeyCode)key.KeyValue));
 
-            foreach (var button in Hotkey.inputsChord.ButtonState.Buttons)
-                parts.Add(GetTriggerButtonToken(controller, button, IsQuickTools));
+            foreach (var button in chord.ButtonState.Buttons)
+                parts.Add(GetTriggerButtonToken(controller, button));
 
             return parts;
         }
 
-        private static GlyphIconInfo GetTriggerButtonToken(IController controller, ButtonFlags button, bool IsQuickTools)
+        private static GlyphIconInfo GetTriggerButtonToken(IController controller, ButtonFlags button)
         {
             switch (button)
             {
@@ -925,11 +1038,11 @@ namespace HandheldCompanion.ViewModels
                 case ButtonFlags.OEM9:
                 case ButtonFlags.OEM10:
                     {
-                        return IDevice.GetCurrent().GetGlyphIconInfo(button, IsQuickTools ? 15 : 22);
+                        return IDevice.GetCurrent().GetGlyphIconInfo(button, 22);
                     }
                 default:
                     {
-                        return controller.GetGlyphIconInfo(button, IsQuickTools ? 15 : 22);
+                        return controller.GetGlyphIconInfo(button, 22);
                     }
             }
         }

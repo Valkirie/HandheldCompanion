@@ -88,7 +88,15 @@ public class HotkeysManager : IManager
                 switch (storedChord.chordTarget)
                 {
                     case InputsChordTarget.Input:
-                        hotkey.inputsChord = storedChord.Clone() as InputsChord ?? hotkey.inputsChord;
+                        int chordIndex = InputsManager.ListeningChordIndex;
+                        if (chordIndex < 0 || chordIndex >= hotkey.inputsChords.Length)
+                        {
+                            LogManager.LogError("Could not update hotkey {0}: input chord {1} no longer exists.", buttonFlags, chordIndex);
+                            return;
+                        }
+                        InputsChord[] chords = (InputsChord[])hotkey.inputsChords.Clone();
+                        chords[chordIndex] = (InputsChord)storedChord.Clone();
+                        hotkey.inputsChords = chords;
                         break;
                     case InputsChordTarget.Output:
                         if (hotkey.command is KeyboardCommands keyboardCommands)

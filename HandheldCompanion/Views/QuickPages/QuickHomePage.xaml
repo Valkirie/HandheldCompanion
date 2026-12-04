@@ -56,16 +56,13 @@
 
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <WrapPanel
-                                ItemHeight="170"
-                                ItemWidth="100"
-                                Orientation="Horizontal" />
+                            <WrapPanel ItemWidth="100" Orientation="Horizontal" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
 
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Grid>
+                            <Grid MinHeight="170">
                                 <!--  Double-execute indicator: shown only when the command supports a double-tap action  -->
                                 <!--
                                 <ui:FontIcon
@@ -89,7 +86,7 @@
 
                                 <ikw:SimpleStackPanel Spacing="3">
                                     <ToggleButton
-                                        Height="100"
+                                        MinHeight="100"
                                         Margin="3"
                                         Padding="0"
                                         HorizontalAlignment="Stretch"
@@ -102,7 +99,7 @@
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="50px" />
                                                 <RowDefinition Height="5px" />
-                                                <RowDefinition Height="30px" />
+                                                <RowDefinition Height="Auto" MinHeight="30" />
                                             </Grid.RowDefinitions>
 
                                             <ui:FontIcon
@@ -147,7 +144,7 @@
                                             <ItemsControl
                                                 Grid.Row="2"
                                                 HorizontalAlignment="Center"
-                                                ItemsSource="{Binding TriggerChordParts, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
+                                                ItemsSource="{Binding SelectedTriggerChordParts, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
                                                 <ItemsControl.Style>
                                                     <Style TargetType="ItemsControl">
                                                         <Setter Property="Visibility" Value="Visible" />
@@ -161,7 +158,7 @@
 
                                                 <ItemsControl.ItemsPanel>
                                                     <ItemsPanelTemplate>
-                                                        <ikw:SimpleStackPanel Orientation="Horizontal" Spacing="1" />
+                                                        <WrapPanel HorizontalAlignment="Center" />
                                                     </ItemsPanelTemplate>
                                                 </ItemsControl.ItemsPanel>
 
@@ -170,6 +167,7 @@
                                                         <Border
                                                             Height="24"
                                                             MinWidth="24"
+                                                            Margin="0,0,1,0"
                                                             Background="{DynamicResource NavigationViewContentGridBorderBrush}"
                                                             CornerRadius="3">
                                                             <TextBlock
@@ -185,6 +183,45 @@
                                             </ItemsControl>
                                         </Grid>
                                     </ToggleButton>
+
+                                    <Grid
+                                        Margin="2,0"
+                                        Visibility="{Binding HasMultipleTriggerChords, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button
+                                            Width="24"
+                                            Height="28"
+                                            Padding="0"
+                                            AutomationProperties.Name="{l:Static resx:Resources.Hotkey_PreviousChord}"
+                                            Command="{Binding PreviousTriggerChordCommand}"
+                                            IsEnabled="{Binding HasMultipleTriggerChords}">
+                                            <ui:FontIcon FontSize="12" Glyph="&#xE76B;" />
+                                        </Button>
+                                        <ui:PipsPager
+                                            Grid.Column="1"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            AutomationProperties.Name="{l:Static resx:Resources.Hotkey_InputChords}"
+                                            MaxVisiblePips="2"
+                                            NextButtonVisibility="Collapsed"
+                                            NumberOfPages="{Binding TriggerChordPageCount}"
+                                            PreviousButtonVisibility="Collapsed"
+                                            SelectedPageIndex="{Binding SelectedTriggerChordIndex, Mode=TwoWay}" />
+                                        <Button
+                                            Grid.Column="2"
+                                            Width="24"
+                                            Height="28"
+                                            Padding="0"
+                                            AutomationProperties.Name="{l:Static resx:Resources.Hotkey_NextChord}"
+                                            Command="{Binding NextTriggerChordCommand}"
+                                            IsEnabled="{Binding HasMultipleTriggerChords}">
+                                            <ui:FontIcon FontSize="12" Glyph="&#xE76C;" />
+                                        </Button>
+                                    </Grid>
 
                                     <TextBlock
                                         FontSize="{DynamicResource EssentialTextFontSize}"

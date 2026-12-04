@@ -41,6 +41,104 @@
 
         <ikw:SimpleStackPanel Spacing="28">
             <ikw:SimpleStackPanel Spacing="8">
+                <TextBlock Style="{StaticResource BaseTextBlockStyle}" Text="{l:Static resx:Resources.Hotkey_InputChords}" />
+                <TextBlock
+                    Text="{l:Static resx:Resources.Hotkey_InputChordsDesc}"
+                    TextWrapping="Wrap" />
+                <ItemsControl ItemsSource="{Binding InputChords}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border
+                                Margin="0,0,0,3"
+                                Padding="8"
+                                Background="{DynamicResource ExpanderHeaderBackground}"
+                                CornerRadius="3">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Margin="0,0,0,4" Text="{Binding InputsChordType}" />
+                                        <ItemsControl ItemsSource="{Binding TriggerChordParts}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border
+                                                        MinWidth="32"
+                                                        MinHeight="32"
+                                                        Margin="0,0,3,3"
+                                                        Padding="4"
+                                                        Background="{DynamicResource AccentAAFillColorDefaultBrush}"
+                                                        CornerRadius="3">
+                                                        <TextBlock
+                                                            HorizontalAlignment="Center"
+                                                            VerticalAlignment="Center"
+                                                            FontFamily="{Binding FontFamily}"
+                                                            FontSize="{Binding FontSize}"
+                                                            Foreground="{Binding Color, Converter={StaticResource ColorToBrushConverter}, FallbackValue={StaticResource SystemControlForegroundAltHighBrush}}"
+                                                            Text="{Binding Glyph}" />
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <ikw:SimpleStackPanel
+                                        Grid.Column="1"
+                                        Margin="8,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Orientation="Horizontal"
+                                        Spacing="3">
+                                        <ToggleButton
+                                            MinWidth="40"
+                                            MinHeight="40"
+                                            AutomationProperties.Name="{l:Static resx:Resources.Hotkey_RecordChord}"
+                                            Command="{Binding DefineCommand}"
+                                            IsChecked="{Binding IsListening, Mode=OneWay}"
+                                            Tag="Hotkey"
+                                            ToolTip="{l:Static resx:Resources.Hotkey_RecordChord}">
+                                            <ui:FontIcon Glyph="&#xE104;" />
+                                        </ToggleButton>
+                                        <Button
+                                            MinWidth="40"
+                                            MinHeight="40"
+                                            AutomationProperties.Name="{l:Static resx:Resources.Hotkey_ClearChord}"
+                                            Command="{Binding ClearCommand}"
+                                            ToolTip="{l:Static resx:Resources.Hotkey_ClearChord}">
+                                            <ui:FontIcon Glyph="&#xE75C;" />
+                                        </Button>
+                                        <Button
+                                            MinWidth="40"
+                                            MinHeight="40"
+                                            AutomationProperties.Name="{l:Static resx:Resources.Hotkey_RemoveChord}"
+                                            Command="{Binding RemoveCommand}"
+                                            CommandParameter="{Binding RelativeSource={RelativeSource Self}}"
+                                            ToolTip="{l:Static resx:Resources.Hotkey_RemoveChord}">
+                                            <ui:FontIcon Glyph="&#xE738;" />
+                                        </Button>
+                                    </ikw:SimpleStackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button
+                    MinHeight="40"
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="{l:Static resx:Resources.Hotkey_AddChord}"
+                    Command="{Binding AddInputChordCommand}">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:FontIcon Margin="0,0,8,0" Glyph="&#xE710;" />
+                        <TextBlock Text="{l:Static resx:Resources.Hotkey_AddChord}" />
+                    </StackPanel>
+                </Button>
+            </ikw:SimpleStackPanel>
+
+            <ikw:SimpleStackPanel Spacing="8">
                 <TextBlock
                     VerticalAlignment="Center"
                     Style="{StaticResource BaseTextBlockStyle}"

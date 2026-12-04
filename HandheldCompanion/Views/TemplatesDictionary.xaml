@@ -245,140 +245,39 @@
                 <ui:FontIcon FontFamily="{Binding FontFamily, Mode=OneWay}" Glyph="{Binding Glyph, Mode=OneWay}" />
             </ui:SettingsCard.HeaderIcon>
 
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition MinWidth="40" />
-                    <ColumnDefinition />
-                    <ColumnDefinition MinWidth="130" />
-                </Grid.ColumnDefinitions>
+            <ikw:SimpleStackPanel
+                Height="40"
+                HorizontalAlignment="Right"
+                Orientation="Horizontal"
+                Spacing="3">
 
-                <Border
-                    Padding="6"
-                    HorizontalAlignment="Stretch"
-                    Background="{DynamicResource ExpanderHeaderBackground}"
-                    CornerRadius="3">
-                    <Border.Style>
-                        <Style TargetType="Border">
-                            <Setter Property="Visibility" Value="Visible" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding HasTriggerChord}" Value="False">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Border.Style>
-                    <TextBlock
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Text="{Binding InputsChordType, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
-                </Border>
+                <ToggleButton
+                    VerticalAlignment="Stretch"
+                    Command="{Binding PinButtonCommand}"
+                    IsChecked="{Binding IsPinned, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                    IsEnabled="{Binding CanUnpin, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
+                    Tag="Hotkey">
+                    <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}">
+                        <ui:FontIcon.Style>
+                            <Style TargetType="{x:Type ui:FontIcon}">
+                                <Setter Property="Glyph" Value="&#xe718;" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                        <Setter Property="Glyph" Value="&#xe77a;" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ui:FontIcon.Style>
+                    </ui:FontIcon>
+                </ToggleButton>
 
-                <ItemsControl
-                    Grid.Column="1"
-                    Margin="3,0,0,0"
-                    ItemsSource="{Binding TriggerChordParts}">
-                    <ItemsControl.Style>
-                        <Style TargetType="ItemsControl">
-                            <Setter Property="Visibility" Value="Visible" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding HasTriggerChord}" Value="False">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding IsExecuted}" Value="True">
-                                    <DataTrigger.EnterActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <DoubleAnimation
-                                                    AutoReverse="True"
-                                                    FillBehavior="Stop"
-                                                    RepeatBehavior="1x"
-                                                    Storyboard.TargetProperty="Opacity"
-                                                    From="1.0"
-                                                    To="0.0"
-                                                    Duration="0:0:0.125" />
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </DataTrigger.EnterActions>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </ItemsControl.Style>
-
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <ikw:SimpleStackPanel Orientation="Horizontal" Spacing="1" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border
-                                MinWidth="40"
-                                HorizontalAlignment="Stretch"
-                                Background="{DynamicResource AccentAAFillColorDefaultBrush}"
-                                CornerRadius="3">
-                                <TextBlock
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    FontFamily="{Binding FontFamily, FallbackValue={StaticResource SymbolThemeFontFamily}, TargetNullValue={StaticResource SymbolThemeFontFamily}}"
-                                    FontSize="{Binding FontSize}"
-                                    Foreground="{Binding Color, Converter={StaticResource ColorToBrushConverter}, FallbackValue={StaticResource SystemControlForegroundAltHighBrush}}"
-                                    Text="{Binding Glyph}"
-                                    TextAlignment="Center"
-                                    TextWrapping="NoWrap" />
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <ikw:SimpleStackPanel
-                    Grid.Column="2"
-                    Height="40"
-                    Margin="12,0,0,0"
-                    HorizontalAlignment="Right"
-                    Orientation="Horizontal"
-                    Spacing="3">
-
-                    <ToggleButton
-                        VerticalAlignment="Stretch"
-                        Command="{Binding DefineButtonCommand}"
-                        IsChecked="{Binding IsListening, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Tag="Hotkey">
-                        <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe104;" />
-                    </ToggleButton>
-
-                    <Button VerticalAlignment="Stretch" Command="{Binding EraseButtonCommand}">
-                        <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe75c;" />
-                    </Button>
-
-                    <ToggleButton
-                        VerticalAlignment="Stretch"
-                        Command="{Binding PinButtonCommand}"
-                        IsChecked="{Binding IsPinned, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        IsEnabled="{Binding CanUnpin, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}"
-                        Tag="Hotkey">
-                        <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}">
-                            <ui:FontIcon.Style>
-                                <Style TargetType="{x:Type ui:FontIcon}">
-                                    <Setter Property="Glyph" Value="&#xe718;" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsPinned}" Value="True">
-                                            <Setter Property="Glyph" Value="&#xe77a;" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ui:FontIcon.Style>
-                        </ui:FontIcon>
-                    </ToggleButton>
-
-                    <Button
-                        VerticalAlignment="Stretch"
-                        Command="{Binding DeleteHotkeyCommand}"
-                        IsEnabled="{Binding CanUnpin, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
-                        <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe74d;" />
-                    </Button>
-                </ikw:SimpleStackPanel>
-            </Grid>
+                <Button
+                    VerticalAlignment="Stretch"
+                    Command="{Binding DeleteHotkeyCommand}"
+                    IsEnabled="{Binding CanUnpin, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}">
+                    <ui:FontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xe74d;" />
+                </Button>
+            </ikw:SimpleStackPanel>
         </ui:SettingsCard>
     </DataTemplate>
 

@@ -26,7 +26,34 @@ namespace HandheldCompanion
             }
         }
 
-        public InputsChord inputsChord { get; set; } = new() { chordType = InputsChordType.Click };
+        private InputsChord[] _inputsChords = [new() { chordType = InputsChordType.Click }];
+        public InputsChord[] inputsChords
+        {
+            get => _inputsChords;
+            set
+            {
+                if (value is null || value.Length == 0 || value.Any(chord => chord is null))
+                    throw new JsonSerializationException("A hotkey must contain at least one non-null input chord.");
+                _inputsChords = value;
+            }
+        }
+
+        // Device defaults and internal profile bindings still address the first chord.
+        [JsonIgnore]
+        public InputsChord inputsChord
+        {
+            get => inputsChords[0];
+            set => inputsChords[0] = value;
+        }
+
+        [JsonProperty("inputsChord")]
+        private InputsChord LegacyInputsChord
+        {
+            set => inputsChords = [value];
+        }
+
+        [JsonIgnore]
+        public InputsChord? ActiveKeyboardChord { get; set; }
 
         public bool IsPinned { get; set; } = false;
         public int PinIndex { get; set; } = -1;
@@ -38,6 +65,7 @@ namespace HandheldCompanion
         [JsonIgnore]
         public string FileName { get; set; } = string.Empty;
 
+        [JsonIgnore]
         public InputsChordType InputsChordType
         {
             get { return inputsChord.chordType; }
@@ -47,13 +75,19 @@ namespace HandheldCompanion
         private bool _disposed = false; // Prevent multiple disposals
 
         [JsonIgnore]
-        public KeyboardChord keyChord
+        public IEnumerable<KeyboardChord> keyChords
         {
             get
             {
-                List<KeyCode> chordDown = inputsChord.KeyState.Where(key => key.IsKeyDown).Select(key => (KeyCode)key.KeyValue).ToList();
-                List<KeyCode> chordUp = inputsChord.KeyState.Where(key => key.IsKeyUp).Select(key => (KeyCode)key.KeyValue).ToList();
-                return new($"Hotkey_{(int)ButtonFlags}", chordDown, chordUp, false, ButtonFlags);
+                foreach (InputsChord chord in inputsChords)
+                {
+                    List<KeyCode> chordDown = chord.KeyState.Where(key => key.IsKeyDown).Select(key => (KeyCode)key.KeyValue).ToList();
+                    if (chordDown.Count == 0)
+                        continue;
+
+                    List<KeyCode> chordUp = chord.KeyState.Where(key => key.IsKeyUp).Select(key => (KeyCode)key.KeyValue).ToList();
+                    yield return new($"Hotkey_{(int)ButtonFlags}", chordDown, chordUp, false, ButtonFlags) { InputChord = chord };
+                }
             }
         }
 
@@ -64,6 +98,7 @@ namespace HandheldCompanion
                 throw new InvalidOperationException("No available ButtonFlags.");
         }
 
+        [JsonConstructor]
         public Hotkey(ButtonFlags buttonFlags)
         {
             this.ButtonFlags = buttonFlags;
@@ -94,12 +129,19 @@ namespace HandheldCompanion
             this.inputsChord.ButtonState[buttonFlags] = true;
         }
 
+        public bool MatchesChord(InputsChord chord)
+        {
+            return inputsChords.Any(input => input.chordType == chord.chordType &&
+                ((!input.ButtonState.IsEmpty() && input.ButtonState.Equals(chord.ButtonState)) ||
+                 (chord.ButtonState[ButtonFlags] && ReferenceEquals(input, ActiveKeyboardChord))));
+        }
+
         public object Clone()
         {
             Hotkey hotkey = new(ButtonFlags)
             {
                 command = this.command.Clone() as ICommands ?? new EmptyCommands(),
-                inputsChord = this.inputsChord.Clone() as InputsChord ?? new InputsChord() { chordType = InputsChordType.Click },
+                inputsChords = this.inputsChords.Select(chord => (InputsChord)chord.Clone()).ToArray(),
                 IsPinned = this.IsPinned,
                 IsInternal = this.IsInternal
             };
@@ -135,7 +177,8 @@ namespace HandheldCompanion
                 // Free managed resources
                 command?.Dispose();
 
-                inputsChord.Dispose();
+                foreach (InputsChord chord in inputsChords)
+                    chord.Dispose();
             }
 
             _disposed = true;

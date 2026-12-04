@@ -18,6 +18,7 @@ public class KeyboardChord
     public bool passthrough;
     public short flushInterval;
     public ButtonState state = new();
+    public InputsChord? InputChord { get; init; }
 
     public KeyboardChord(string name, List<KeyCode>? chordDown = null, List<KeyCode>? chordUP = null, bool silenced = false, ButtonFlags button = ButtonFlags.None, short flushInterval = 20)
     {
