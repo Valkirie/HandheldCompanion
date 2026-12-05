@@ -246,10 +246,36 @@
             </ui:SettingsCard.HeaderIcon>
 
             <ikw:SimpleStackPanel
-                Height="40"
+                MinHeight="40"
                 HorizontalAlignment="Right"
                 Orientation="Horizontal"
                 Spacing="3">
+
+                <TextBlock
+                    Margin="0,0,8,0"
+                    VerticalAlignment="Center"
+                    Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Text">
+                                <Setter.Value>
+                                    <MultiBinding Converter="{StaticResource ResourceFormatConverter}" ConverterParameter="Hotkey_InputChordCount">
+                                        <Binding Path="TriggerChordPageCount" />
+                                        <Binding Path="CurrentCulture" Source="{x:Static l:TranslationSource.Instance}" />
+                                    </MultiBinding>
+                                </Setter.Value>
+                            </Setter>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding TriggerChordPageCount}" Value="0">
+                                    <Setter Property="Text" Value="{l:Static resx:Resources.Hotkey_NoInputChords}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding TriggerChordPageCount}" Value="1">
+                                    <Setter Property="Text" Value="{l:Static resx:Resources.Hotkey_OneInputChord}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
 
                 <ToggleButton
                     VerticalAlignment="Stretch"

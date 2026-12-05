@@ -3522,6 +3522,15 @@ Motion input toggle: press selected button(s) to switch motion state.</value>
   <data name="Hotkey_InputChords" xml:space="preserve">
     <value>Input chords</value>
   </data>
+  <data name="Hotkey_NoInputChords" xml:space="preserve">
+    <value>No input chords</value>
+  </data>
+  <data name="Hotkey_OneInputChord" xml:space="preserve">
+    <value>1 input chord</value>
+  </data>
+  <data name="Hotkey_InputChordCount" xml:space="preserve">
+    <value>{0} input chords</value>
+  </data>
   <data name="Hotkey_InputChordsDesc" xml:space="preserve">
     <value>Any of these keyboard or gamepad combinations can trigger this hotkey. Record a short press or a hold for each chord. Press record again to stop recording.</value>
   </data>
