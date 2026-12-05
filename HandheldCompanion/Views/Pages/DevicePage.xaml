@@ -495,60 +495,54 @@
                         <ui:FontIcon Glyph="&#xE7F4;" />
                     </ui:SettingsExpander.HeaderIcon>
 
-                    <!--  the expander renders ItemsSource through its ItemTemplate only, implicit DataType templates are not used  -->
                     <ui:SettingsExpander.ItemTemplate>
-                        <vmmisc:KnownMonitorRowTemplateSelector>
-                            <vmmisc:KnownMonitorRowTemplateSelector.SectionHeaderTemplate>
-                                <DataTemplate DataType="{x:Type vmmisc:KnownMonitorsSectionHeader}">
-                                    <!--  a local style keeps the expander from applying its SettingsCard item style  -->
-                                    <TextBlock
-                                        Margin="16,8,0,4"
-                                        Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                        Style="{StaticResource CaptionTextBlockStyle}"
-                                        Text="{Binding Title, Mode=OneWay}" />
-                                </DataTemplate>
-                            </vmmisc:KnownMonitorRowTemplateSelector.SectionHeaderTemplate>
-
-                            <vmmisc:KnownMonitorRowTemplateSelector.MonitorTemplate>
-                                <DataTemplate DataType="{x:Type vmmisc:KnownMonitorItemViewModel}">
-                                    <ui:SettingsCard Description="{Binding Description, Mode=OneWay}" Opacity="{Binding RowOpacity, Mode=OneWay}">
-                                        <ui:SettingsCard.Header>
-                                            <ikw:SimpleStackPanel Orientation="Horizontal" Spacing="6">
-                                                <TextBlock VerticalAlignment="Center" Text="{Binding Name, Mode=OneWay}" />
-                                                <Border
-                                                    Style="{StaticResource DisplayMonitorBadgeStyle}"
-                                                    ToolTip="{l:Static resx:Resources.DisplayMonitor_InternalToolTip}"
-                                                    Visibility="{Binding IsInternal, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                    <TextBlock FontSize="11" Text="{l:Static resx:Resources.DisplayMonitor_Internal}" />
-                                                </Border>
-                                                <Border
-                                                    Style="{StaticResource DisplayMonitorBadgeStyle}"
-                                                    ToolTip="{l:Static resx:Resources.DisplayMonitor_MainToolTip}"
-                                                    Visibility="{Binding IsMain, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                    <TextBlock FontSize="11" Text="{l:Static resx:Resources.DisplayMonitor_Main}" />
-                                                </Border>
-                                                <Border
-                                                    Padding="5,0"
-                                                    VerticalAlignment="Center"
-                                                    Background="{DynamicResource SystemControlBackgroundBaseLowBrush}"
-                                                    CornerRadius="4"
-                                                    Visibility="{Binding IsConnected, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                    <TextBlock
-                                                        FontSize="11"
-                                                        Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                                        Text="{l:Static resx:Resources.DevicePage_KnownMonitorConnected}" />
-                                                </Border>
-                                            </ikw:SimpleStackPanel>
-                                        </ui:SettingsCard.Header>
-                                        <Button
-                                            Command="{Binding ForgetCommand}"
-                                            Content="{l:Static resx:Resources.DevicePage_KnownMonitorForget}"
-                                            ToolTip="{l:Static resx:Resources.DevicePage_KnownMonitorForgetToolTip}"
-                                            Visibility="{Binding CanForget, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                    </ui:SettingsCard>
-                                </DataTemplate>
-                            </vmmisc:KnownMonitorRowTemplateSelector.MonitorTemplate>
-                        </vmmisc:KnownMonitorRowTemplateSelector>
+                        <DataTemplate DataType="{x:Type vmmisc:KnownMonitorItemViewModel}">
+                            <ui:SettingsCard Description="{Binding Description, Mode=OneWay}">
+                                <ui:SettingsCard.Header>
+                                    <ikw:SimpleStackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock VerticalAlignment="Center" Text="{Binding Name, Mode=OneWay}" />
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            FontSize="11"
+                                            Text="{l:Static resx:Resources.DisplayMonitor_Main}"
+                                            Visibility="{Binding IsMain, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            FontSize="11"
+                                            Text="{l:Static resx:Resources.DisplayMonitor_Internal}"
+                                            Visibility="{Binding IsInternal, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <Border
+                                            Padding="5,0"
+                                            VerticalAlignment="Center"
+                                            Background="{DynamicResource SystemAccentColorLight2Brush}"
+                                            CornerRadius="4"
+                                            Visibility="{Binding IsConnected, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <TextBlock
+                                                FontSize="11"
+                                                Foreground="{DynamicResource SystemControlForegroundLowMediumBrush}"
+                                                Text="{l:Static resx:Resources.DevicePage_KnownMonitorConnected}" />
+                                        </Border>
+                                        <Border
+                                            Padding="5,0"
+                                            VerticalAlignment="Center"
+                                            Background="{DynamicResource SystemControlBackgroundBaseLowBrush}"
+                                            CornerRadius="4"
+                                            Visibility="{Binding IsConnected, Mode=OneWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                                            <TextBlock
+                                                FontSize="11"
+                                                Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                                Text="{l:Static resx:Resources.DevicePage_KnownMonitorsNotConnected}" />
+                                        </Border>
+                                    </ikw:SimpleStackPanel>
+                                </ui:SettingsCard.Header>
+                                <Button
+                                    Command="{Binding ForgetCommand}"
+                                    Content="{l:Static resx:Resources.DevicePage_KnownMonitorForget}"
+                                    Style="{DynamicResource AccentButtonStyle}"
+                                    ToolTip="{l:Static resx:Resources.DevicePage_KnownMonitorForgetToolTip}"
+                                    Visibility="{Binding CanForget, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            </ui:SettingsCard>
+                        </DataTemplate>
                     </ui:SettingsExpander.ItemTemplate>
                 </ui:SettingsExpander>
             </ikw:SimpleStackPanel>

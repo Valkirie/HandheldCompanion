@@ -20,8 +20,7 @@ namespace HandheldCompanion.ViewModels.Misc
     /// </summary>
     public class KnownMonitorsViewModel : BaseViewModel
     {
-        // connected monitors, then a Not connected header and the disconnected monitors
-        public ObservableCollection<object> Rows { get; } = [];
+        public ObservableCollection<KnownMonitorItemViewModel> Rows { get; } = [];
 
         private string _summary = string.Empty;
         public string Summary
@@ -92,15 +91,8 @@ namespace HandheldCompanion.ViewModels.Misc
                 .ToList();
 
             Rows.Clear();
-            foreach (KnownMonitorItemViewModel item in items.Where(i => i.IsConnected))
+            foreach (KnownMonitorItemViewModel item in items)
                 Rows.Add(item);
-
-            if (disconnectedCount > 0)
-            {
-                Rows.Add(new KnownMonitorsSectionHeader(Properties.Resources.DevicePage_KnownMonitorsNotConnected));
-                foreach (KnownMonitorItemViewModel item in items.Where(i => !i.IsConnected))
-                    Rows.Add(item);
-            }
         }
 
         // profiles (sub profiles and default included) with a resolution or refresh rate override for the monitor
@@ -174,26 +166,6 @@ namespace HandheldCompanion.ViewModels.Misc
             }
 
             base.Dispose(disposing);
-        }
-    }
-
-    /// <summary>
-    /// A subheader row of the known monitors list.
-    /// </summary>
-    public sealed record KnownMonitorsSectionHeader(string Title);
-
-    /// <summary>
-    /// Picks the template of a known monitors row. The SettingsExpander lists ItemsSource through an ItemsRepeater
-    /// that only uses its ItemTemplate, so implicit DataType templates never apply there.
-    /// </summary>
-    public class KnownMonitorRowTemplateSelector : System.Windows.Controls.DataTemplateSelector
-    {
-        public System.Windows.DataTemplate? SectionHeaderTemplate { get; set; }
-        public System.Windows.DataTemplate? MonitorTemplate { get; set; }
-
-        public override System.Windows.DataTemplate? SelectTemplate(object item, System.Windows.DependencyObject container)
-        {
-            return item is KnownMonitorsSectionHeader ? SectionHeaderTemplate : MonitorTemplate;
         }
     }
 
