@@ -72,10 +72,10 @@ jobs:
         run: |
           choco install innosetup --force
 
-      - name: Setup dotnet 10 SDK
+      - name: Setup dotnet 11 SDK
         uses: actions/setup-dotnet@v3
         with:
-          dotnet-version: '10.x'
+          dotnet-version: '11.x'
 
       - name: Restore Solution
         run: dotnet restore ${{ env.SOLUTION_NAME }}.sln

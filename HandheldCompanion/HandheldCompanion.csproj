@@ -2,32 +2,33 @@
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
 		<TargetFrameworks>net11.0-windows10.0.19041.0</TargetFrameworks>
-		<GenerateRuntimeConfigDevFile>true</GenerateRuntimeConfigDevFile>
 		<AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
 		<PlatformTarget>x64</PlatformTarget>
-		<AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
 		<Nullable>enable</Nullable>
 		<UseWPF>true</UseWPF>
 		<StartupObject>HandheldCompanion.App</StartupObject>
-		<OutputPath>$(SolutionDir)bin\$(Configuration)</OutputPath>
+		<OutputPath>$(MSBuildProjectDirectory)\..\bin\$(Configuration)\</OutputPath>
 		<ApplicationIcon>Resources\icon.ico</ApplicationIcon>
-		<Version>1.6.2.0</Version>
+		<Version>1.6.3.0</Version>
 		<Platforms>x64</Platforms>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-		<RunPostBuildEvent>OnBuildSuccess</RunPostBuildEvent>
 		<NeutralResourcesLanguage>en-US</NeutralResourcesLanguage>
-		<Prefer32Bit>false</Prefer32Bit>
-		<ServerGarbageCollection>true</ServerGarbageCollection>
+		<SelfContained>false</SelfContained>
+		<PublishTrimmed>false</PublishTrimmed>
+		<DebugType>portable</DebugType>
+		<DebugSymbols>true</DebugSymbols>
+		<ServerGarbageCollection>false</ServerGarbageCollection>
 		<ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
 	</PropertyGroup>
 	<PropertyGroup Condition="'$(Configuration)' == 'Debug'">
 		<ApplicationManifest>DEBUG.manifest</ApplicationManifest>
+		<GenerateRuntimeConfigDevFile>true</GenerateRuntimeConfigDevFile>
+		<Optimize>false</Optimize>
 	</PropertyGroup>
 	<PropertyGroup Condition="'$(Configuration)' == 'Release'">
 		<ApplicationManifest>RELEASE.manifest</ApplicationManifest>
-		<PublishTrimmed>false</PublishTrimmed>
+		<Optimize>true</Optimize>
 		<PublishReadyToRun>true</PublishReadyToRun>
-		<ReadyToRunUseCrossgen2>true</ReadyToRunUseCrossgen2>
 		<TieredCompilation>true</TieredCompilation>
 		<TieredPGO>true</TieredPGO>
 		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -35,22 +36,6 @@
 		<TieredCompilationQuickJit>true</TieredCompilationQuickJit>
 		<TieredCompilationQuickJitForLoops>true</TieredCompilationQuickJitForLoops>
 	</PropertyGroup>
-	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-		<DebugType>full</DebugType>
-		<Optimize>false</Optimize>
-		<DebugSymbols>true</DebugSymbols>
-		<DefineConstants>DEBUG;TRACE</DefineConstants>
-	</PropertyGroup>
-	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-		<DebugType>portable</DebugType>
-		<Optimize>true</Optimize>
-		<DebugSymbols>true</DebugSymbols>
-		<DefineConstants>TRACE</DefineConstants>
-	</PropertyGroup>
-	<ItemGroup>
-		<!-- Prevent Server GC from scaling back heaps during idle; avoids ramp-up latency on sudden load -->
-		<RuntimeHostConfigurationOption Include="System.GC.GarbageCollectionAdaptationMode" Value="0" Trim="true" />
-	</ItemGroup>
 	<ItemGroup>
 		<Page Remove="Properties\DesignTimeResources.xaml" />
 	</ItemGroup>
