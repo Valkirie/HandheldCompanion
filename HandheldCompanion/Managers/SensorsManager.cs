@@ -185,14 +185,13 @@ namespace HandheldCompanion.Managers
             if (Controller is null)
                 return;
 
-            if (!Controller.HasMotionSensor())
-                return;
-
-            ApplyCalibrationMode(Controller);
+            bool hasMotionSensor = Controller.HasMotionSensor();
+            if (hasMotionSensor)
+                ApplyCalibrationMode(Controller);
 
             if (sensorSelection == SensorFamily.Auto)
                 PickNextSensor(SensorFamily.Controller);
-            else if (sensorSelection == SensorFamily.Controller)
+            else if (sensorSelection == SensorFamily.Controller && hasMotionSensor)
                 ActivateSensor(SensorFamily.Controller);
         }
 
@@ -206,7 +205,7 @@ namespace HandheldCompanion.Managers
                 return;
 
             if (sensorSelection == SensorFamily.Auto)
-                PickNextSensor();
+                PickNextSensor(excludedController: Controller);
             else
                 StopListening();
         }
@@ -262,13 +261,14 @@ namespace HandheldCompanion.Managers
                 ActivateSensor(SensorFamily.None);
         }
 
-        private static void PickNextSensor(SensorFamily preferred = SensorFamily.None)
+        private static void PickNextSensor(SensorFamily preferred = SensorFamily.None, IController? excludedController = null)
         {
             if (sensorSelection != SensorFamily.Auto)
                 return;
 
             IController? controller = ControllerManager.GetTarget();
-            bool hasControllerSensor = controller?.HasMotionSensor() ?? false;
+            // Removal events can arrive before ControllerManager clears its target.
+            bool hasControllerSensor = controller != excludedController && (controller?.HasMotionSensor() ?? false);
             bool hasInternalSensor = IDevice.GetCurrent().Capabilities.HasFlag(DeviceCapabilities.InternalSensor);
             bool hasExternalSensor = USBSensor is not null;
 
