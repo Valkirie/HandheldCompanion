@@ -1,0 +1,54 @@
+{
+    "Repository":  "Valkirie/HandheldCompanion",
+    "Path":  "assets/controller-models",
+    "Packages":  [
+                     {
+                         "Model":  "8BitDoLite2",
+                         "File":  "8BitDoLite2.zip",
+                         "Sha256":  "724ccf46c2ab5907814012985ef022d09715cccce42c57245770aca6141f463b",
+                         "Size":  5479093
+                     },
+                     {
+                         "Model":  "DS4",
+                         "File":  "DS4.zip",
+                         "Sha256":  "7d66b81dc66c6e8cd78838fd12bbacf95fb8bddda838fe1df2cb3f6031d728e3",
+                         "Size":  7361552
+                     },
+                     {
+                         "Model":  "DualSense",
+                         "File":  "DualSense.zip",
+                         "Sha256":  "9016faf4fb9b52078983165a8c48d863b2260c44d96e9ae42295032b2f5a4c81",
+                         "Size":  9988441
+                     },
+                     {
+                         "Model":  "N64",
+                         "File":  "N64.zip",
+                         "Sha256":  "393289be39b868ef03cae902002e1e20ebb5f909e59d24b682493d9f04257dbb",
+                         "Size":  8766314
+                     },
+                     {
+                         "Model":  "SteamDeck",
+                         "File":  "SteamDeck.zip",
+                         "Sha256":  "ce93cb3da0ef9a98aa1838dd9f60badef0e7dd3001bf5e2d0ea05dcc289bef9a",
+                         "Size":  6124563
+                     },
+                     {
+                         "Model":  "ToyController",
+                         "File":  "ToyController.zip",
+                         "Sha256":  "eabf9c4575096fb5c130f27bd102bfed4305909a595afabad61aa26c5fe3a6f6",
+                         "Size":  4275061
+                     },
+                     {
+                         "Model":  "XBOX360",
+                         "File":  "XBOX360.zip",
+                         "Sha256":  "513017b0717f3f4a92055e4bb59daafcfae32b87ca5932cf9e3748a5a97d61fd",
+                         "Size":  5054491
+                     },
+                     {
+                         "Model":  "XBOXOne",
+                         "File":  "XBOXOne.zip",
+                         "Sha256":  "92c70b6bc8edf83c9f02880c2491bc90191b98ab15781457ab0e36885dceaf8f",
+                         "Size":  13719939
+                     }
+                 ]
+}
